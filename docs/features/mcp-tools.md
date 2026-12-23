@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-Grimorio exposes 40+ MCP tools over the `mcp` stdio server. Each tool is
+Grimorio exposes 170+ MCP tools over the `mcp` stdio server. Each tool is
 documented in its corresponding agent prompt under `agents/grimorio-*.md`
 and in its handler file under `internal/mcp/handlers/`.
 
@@ -44,6 +44,51 @@ and in its handler file under `internal/mcp/handlers/`.
 - `grimorio_update_faction_reputation` / `grimorio_faction_reputation_dashboard`
 - `grimorio_session_timeline` / `grimorio_list_quests` / `grimorio_update_quest_status`
 - `grimorio_evaluate_consequences` — deferred-effect resolution
+
+### Live Play Engine (`grimorio-dm`)
+The server-side play engine owns state and numbers; the DM narrates. Every roll,
+damage application and state change is journaled.
+
+**State, journal & resolution**
+- `live_state_get`, `live_state_patch`, `journal_append`, `journal_query`
+- `dice_roll`, `roll_history`, `check_resolve`, `attack_resolve` (cover, flanking, melee auto-crit, inspiration), `save_resolve`
+- `live_checkpoint_save`, `live_checkpoint_list`, `live_checkpoint_restore`
+- `state_health`, `journal_export`, `session_briefing`, `session_summarize`
+
+**Living character sheets**
+- `sheet_get`, `sheet_list`, `sheet_validate`, `sheet_update`, `sheet_damage`, `sheet_heal`
+- `sheet_condition_add` (optional `rounds`), `sheet_condition_remove`, `sheet_exhaustion_set`, `sheet_rest`
+- `sheet_level_up`, `xp_award`, `inspiration_award`
+- `inventory_add`, `inventory_remove`, `inventory_transfer`, `inventory_equip`, `inventory_attune`, `currency_apply`
+- `spell_slot_use`, `spell_slot_restore`, `feature_use`
+- `player_sheet_get`, `player_party_status`, `live_handout`
+
+**Character creation, spells & homebrew**
+- `create_character_lore`, `class_info`, `spell_lookup`, `spell_add`, `prepare_spells`, `subclass_select`, `cast_spell`
+- `generate_spell`, `generate_class`, `homebrew_list`, `homebrew_validate`
+- `feat_lookup`, `feat_select`, `multiclass_add`, `milestone_level_up`
+
+**Combat runtime**
+- `combat_start` (resistances, vulnerabilities, immunities, surprised), `combat_turn_next`, `combat_status`, `combat_end`
+- `combat_damage`, `combat_heal`, `combat_condition_add` (optional `rounds`), `combat_condition_remove`
+- `combat_multiattack`, `combat_opportunity_attack`, `combat_death_save`, `combat_stabilize`
+- `encounter_check`, `random_encounter`, `combat_morale_check`
+
+**Equipment catalog, shop & loot**
+- `item_lookup` (237 magic items, weapons, armor with prices), `shop_buy`, `shop_sell`, `loot_distribute`
+
+**World, time, travel & chases**
+- `time_advance`, `travel_day`, `downtime`, `renown_update`
+- `chase_start`, `chase_round`, `chase_end`, `chase_complication`
+- `weather_roll`, `madness_roll`, `rule_lookup`
+
+**Lore, canon, NPCs & relationships**
+- `lore_lookup` (canon + indexed markdown), `lore_reindex`, `canon_check` (dead/missing/transformed + key-item holder), `reveal_clue`, `record_decision`, `record_entity_change`
+- `npc_get`, `npc_list`, `npc_set_state`, `relationship_update`, `relationship_list`
+- `recap`, `dm_profile_get`, `dm_profile_set`, `scene_frame`, `npc_brief`, `repetition_check`, `spotlight_next`, `session_beat_plan`, `session_artifacts`
+
+**Reference data**
+- Complete SRD dataset embedded: 12 classes (one SRD archetype each), 319 spells, 237 magic items, 37 weapons, 18 armor, 29 feats. Tables and data live under `internal/rules5e/data/` and `docs/dmg-phb-mechanics-reference.md`.
 
 ### TTS / Narration (optional)
 - `grimorio_tts_speak`, `grimorio_tts_control`, `grimorio_set_dm_mode`,
@@ -90,6 +135,13 @@ internal/mcp/handlers/
   tactics.go       →  generate_tactics / get_tactics
   treasure.go      →  generate_treasure                    (v5.0)
   tts.go           →  tts_speak / tts_control / set_dm_mode
+  play.go          →  dice/sheet/combat/condition/feat/multiclass/milestone/renown/encounter tools
+  spell.go         →  cast_spell / prepare_spells / subclass_select
+  content.go       →  item_lookup / shop_buy / shop_sell / loot_distribute / feat_lookup
+  dmg.go           →  weather_roll / chase_complication / time_advance / travel_day / downtime / chase_start|round|end
+  homebrew.go      →  generate_spell / generate_class / homebrew_list / homebrew_validate
+  state_tools.go   →  state_health / session_briefing / session_summarize / journal_export
+  character_lore.go → create_character_lore / npc_* / relationship_* / canon_check / lore_*
 ```
 
 ## How Tools Are Wired

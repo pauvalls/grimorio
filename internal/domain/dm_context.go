@@ -42,11 +42,11 @@ func (d *DMContextPayload) Validate() error {
 
 // CanonContext provides the canonical source of truth for a campaign.
 type CanonContext struct {
-	Facts         []CanonFact         `json:"facts"`
-	Entities      []CanonEntity       `json:"entities"`
+	Facts         []CanonFact          `json:"facts"`
+	Entities      []CanonEntity        `json:"entities"`
 	Timeline      []CanonTimelineEvent `json:"timeline"`
-	Rules         []CanonRule         `json:"rules"`
-	Relationships []CanonRelationship `json:"relationships"`
+	Rules         []CanonRule          `json:"rules"`
+	Relationships []CanonRelationship  `json:"relationships"`
 }
 
 // Validate checks if the canon context is valid.
@@ -68,6 +68,7 @@ func (c *CanonContext) Validate() error {
 type NarrativeContext struct {
 	CurrentSession    int              `json:"current_session"`
 	CurrentChapter    string           `json:"current_chapter,omitempty"`
+	CurrentLocation   string           `json:"current_location,omitempty"`
 	CompletedChapters []string         `json:"completed_chapters,omitempty"`
 	PartyLevel        int              `json:"party_level,omitempty"`
 	XPTotal           int              `json:"xp_total,omitempty"`
@@ -78,6 +79,10 @@ type NarrativeContext struct {
 	DeadNPCs          []NPCDeathRecord `json:"dead_npcs"`
 	KeyItems          []KeyItem        `json:"key_items"`
 	SessionLog        []SessionRecord  `json:"session_log"`
+	PCStatuses        []PCStatus       `json:"pc_status,omitempty"`
+	LootAcquired      []string         `json:"loot_acquired,omitempty"`
+	PendingEffects    []DelayedEffect  `json:"pending_effects,omitempty"`
+	DMNotes           string           `json:"dm_notes,omitempty"`
 }
 
 // Validate checks if the narrative context is valid.

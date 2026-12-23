@@ -2,10 +2,12 @@ package services
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/pauvalls/grimorio/internal/domain"
 	"github.com/pauvalls/grimorio/internal/repository"
+	"github.com/pauvalls/grimorio/internal/rules5e"
 )
 
 // CharacterService handles character business logic
@@ -27,113 +29,113 @@ var hitDiceByClass = map[string]int{
 
 // classPrimaryStats defines the primary stats for each class (in priority order)
 var classPrimaryStats = map[string][]string{
-	"guerrero":   {"str", "con", "dex"},
-	"barbaro":    {"str", "con", "dex"},
-	"paladin":    {"str", "cha", "con"},
-	"ranger":     {"dex", "wis", "con"},
-	"clerigo":    {"wis", "con", "str"},
-	"druida":     {"wis", "con", "dex"},
-	"monje":      {"dex", "wis", "con"},
-	"picaro":     {"dex", "con", "cha"},
-	"brujo":      {"cha", "con", "dex"},
-	"bardo":      {"cha", "dex", "con"},
-	"hechicero":  {"cha", "con", "dex"},
-	"mago":       {"int", "con", "dex"},
-	"artifice":   {"int", "con", "dex"},
-	"sangre":     {"con", "str", "dex"},
+	"guerrero":  {"str", "con", "dex"},
+	"barbaro":   {"str", "con", "dex"},
+	"paladin":   {"str", "cha", "con"},
+	"ranger":    {"dex", "wis", "con"},
+	"clerigo":   {"wis", "con", "str"},
+	"druida":    {"wis", "con", "dex"},
+	"monje":     {"dex", "wis", "con"},
+	"picaro":    {"dex", "con", "cha"},
+	"brujo":     {"cha", "con", "dex"},
+	"bardo":     {"cha", "dex", "con"},
+	"hechicero": {"cha", "con", "dex"},
+	"mago":      {"int", "con", "dex"},
+	"artifice":  {"int", "con", "dex"},
+	"sangre":    {"con", "str", "dex"},
 }
 
 // raceBonuses defines racial ability score bonuses
 var raceBonuses = map[string]map[string]int{
-	"humano":     {"str": 1, "dex": 1, "con": 1, "int": 1, "wis": 1, "cha": 1},
-	"elfo":       {"dex": 2, "int": 1},
-	"enano":      {"con": 2, "str": 1},
-	"mediano":    {"dex": 2, "cha": 1},
-	"semielfo":   {"cha": 2, "dex": 1, "int": 1},
-	"semiorco":   {"str": 2, "con": 1},
-	"gnomo":      {"int": 2, "dex": 1},
-	"tiefling":   {"cha": 2, "int": 1},
-	"draconido":  {"str": 2, "cha": 1},
-	"trasgo":     {"dex": 2, "con": 1},
-	"firbolg":    {"wis": 2, "str": 1},
-	"gith":       {"int": 2, "str": 1},
+	"humano":    {"str": 1, "dex": 1, "con": 1, "int": 1, "wis": 1, "cha": 1},
+	"elfo":      {"dex": 2, "int": 1},
+	"enano":     {"con": 2, "str": 1},
+	"mediano":   {"dex": 2, "cha": 1},
+	"semielfo":  {"cha": 2, "dex": 1, "int": 1},
+	"semiorco":  {"str": 2, "con": 1},
+	"gnomo":     {"int": 2, "dex": 1},
+	"tiefling":  {"cha": 2, "int": 1},
+	"draconido": {"str": 2, "cha": 1},
+	"trasgo":    {"dex": 2, "con": 1},
+	"firbolg":   {"wis": 2, "str": 1},
+	"gith":      {"int": 2, "str": 1},
 }
 
 // classSkills defines class skill proficiencies
 var classSkills = map[string][]string{
-	"guerrero":   {"athletics", "intimidation", "survival", "perception"},
-	"barbaro":    {"athletics", "intimidation", "survival", "nature"},
-	"paladin":    {"athletics", "insight", "intimidation", "medicine", "persuasion", "religion"},
-	"ranger":     {"athletics", "insight", "investigation", "nature", "perception", "stealth", "survival"},
-	"clerigo":    {"history", "insight", "medicine", "persuasion", "religion"},
-	"druida":     {"arcana", "animal_handling", "insight", "medicine", "nature", "perception", "survival"},
-	"monje":      {"acrobatics", "athletics", "history", "insight", "religion", "stealth"},
-	"picaro":     {"acrobatics", "athletics", "deception", "insight", "intimidation", "investigation", "perception", "performance", "persuasion", "sleight_of_hand", "stealth"},
-	"brujo":      {"arcana", "deception", "history", "intimidation", "investigation", "nature", "religion"},
-	"bardo":      {"acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival"},
-	"hechicero":  {"arcana", "deception", "insight", "intimidation", "persuasion", "religion"},
-	"mago":       {"arcana", "history", "insight", "investigation", "medicine", "religion"},
-	"artifice":   {"arcana", "history", "investigation", "medicine", "nature", "perception", "sleight_of_hand"},
-	"sangre":     {"athletics", "intimidation", "survival", "medicine"},
+	"guerrero":  {"athletics", "intimidation", "survival", "perception"},
+	"barbaro":   {"athletics", "intimidation", "survival", "nature"},
+	"paladin":   {"athletics", "insight", "intimidation", "medicine", "persuasion", "religion"},
+	"ranger":    {"athletics", "insight", "investigation", "nature", "perception", "stealth", "survival"},
+	"clerigo":   {"history", "insight", "medicine", "persuasion", "religion"},
+	"druida":    {"arcana", "animal_handling", "insight", "medicine", "nature", "perception", "survival"},
+	"monje":     {"acrobatics", "athletics", "history", "insight", "religion", "stealth"},
+	"picaro":    {"acrobatics", "athletics", "deception", "insight", "intimidation", "investigation", "perception", "performance", "persuasion", "sleight_of_hand", "stealth"},
+	"brujo":     {"arcana", "deception", "history", "intimidation", "investigation", "nature", "religion"},
+	"bardo":     {"acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival"},
+	"hechicero": {"arcana", "deception", "insight", "intimidation", "persuasion", "religion"},
+	"mago":      {"arcana", "history", "insight", "investigation", "medicine", "religion"},
+	"artifice":  {"arcana", "history", "investigation", "medicine", "nature", "perception", "sleight_of_hand"},
+	"sangre":    {"athletics", "intimidation", "survival", "medicine"},
 }
 
 // backgroundSkills defines background skill proficiencies
 var backgroundSkills = map[string][]string{
-	"soldado":           {"athletics", "intimidation"},
-	"acolito":           {"insight", "religion"},
-	"criminal":          {"deception", "stealth"},
-	"sabio":             {"arcana", "history"},
-	"noble":             {"history", "persuasion"},
-	"artesano":          {"insight", "persuasion"},
-	"marinero":          {"athletics", "perception"},
-	"ermitano":          {"medicine", "religion"},
-	"charlatan":         {"deception", "sleight_of_hand"},
-	"heroe del pueblo":  {"animal_handling", "survival"},
-	"animador":          {"acrobatics", "performance"},
-	"gladiador":         {"athletics", "performance"},
-	"mercenario":        {"athletics", "perception"},
-	"pirata":            {"athletics", "perception"},
+	"soldado":          {"athletics", "intimidation"},
+	"acolito":          {"insight", "religion"},
+	"criminal":         {"deception", "stealth"},
+	"sabio":            {"arcana", "history"},
+	"noble":            {"history", "persuasion"},
+	"artesano":         {"insight", "persuasion"},
+	"marinero":         {"athletics", "perception"},
+	"ermitano":         {"medicine", "religion"},
+	"charlatan":        {"deception", "sleight_of_hand"},
+	"heroe del pueblo": {"animal_handling", "survival"},
+	"animador":         {"acrobatics", "performance"},
+	"gladiador":        {"athletics", "performance"},
+	"mercenario":       {"athletics", "perception"},
+	"pirata":           {"athletics", "perception"},
 }
 
 // classFeatures defines level 1 features for each class
 var classFeatures = map[string][]string{
-	"guerrero":   {"Fighting Style", "Second Wind"},
-	"barbaro":    {"Rage", "Unarmored Defense"},
-	"paladin":    {"Divine Sense", "Lay on Hands"},
-	"ranger":     {"Favored Enemy", "Natural Explorer"},
-	"clerigo":    {"Spellcasting", "Divine Domain"},
-	"druida":     {"Druidic", "Spellcasting"},
-	"monje":      {"Unarmored Defense", "Martial Arts"},
-	"picaro":     {"Expertise", "Sneak Attack", "Thieves' Cant"},
-	"brujo":      {"Otherworldly Patron", "Pact Magic"},
-	"bardo":      {"Bardic Inspiration", "Spellcasting", "Jack of All Trades"},
-	"hechicero":  {"Spellcasting", "Sorcerous Origin"},
-	"mago":       {"Spellcasting", "Arcane Recovery"},
-	"artifice":   {"Magical Tinkering", "Spellcasting"},
-	"sangre":     {"Blood Magic", "Hemomancy"},
+	"guerrero":  {"Fighting Style", "Second Wind"},
+	"barbaro":   {"Rage", "Unarmored Defense"},
+	"paladin":   {"Divine Sense", "Lay on Hands"},
+	"ranger":    {"Favored Enemy", "Natural Explorer"},
+	"clerigo":   {"Spellcasting", "Divine Domain"},
+	"druida":    {"Druidic", "Spellcasting"},
+	"monje":     {"Unarmored Defense", "Martial Arts"},
+	"picaro":    {"Expertise", "Sneak Attack", "Thieves' Cant"},
+	"brujo":     {"Otherworldly Patron", "Pact Magic"},
+	"bardo":     {"Bardic Inspiration", "Spellcasting", "Jack of All Trades"},
+	"hechicero": {"Spellcasting", "Sorcerous Origin"},
+	"mago":      {"Spellcasting", "Arcane Recovery"},
+	"artifice":  {"Magical Tinkering", "Spellcasting"},
+	"sangre":    {"Blood Magic", "Hemomancy"},
 }
 
 // classArmor defines base AC calculation for each class
 var classArmor = map[string]struct {
-	BaseAC     int
-	UseDEX     bool
-	DEXMax     int
-	Unarmored  bool
+	BaseAC    int
+	UseDEX    bool
+	DEXMax    int
+	Unarmored bool
 }{
-	"guerrero":   {BaseAC: 16, UseDEX: true, DEXMax: 2, Unarmored: false},  // chain mail
-	"barbaro":    {BaseAC: 10, UseDEX: true, DEXMax: 99, Unarmored: true}, // unarmored: 10 + DEX + CON
-	"paladin":    {BaseAC: 16, UseDEX: true, DEXMax: 2, Unarmored: false},  // chain mail
-	"ranger":     {BaseAC: 14, UseDEX: true, DEXMax: 2, Unarmored: false},  // leather
-	"clerigo":    {BaseAC: 14, UseDEX: true, DEXMax: 2, Unarmored: false},  // scale mail
-	"druida":     {BaseAC: 13, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather + shield
-	"monje":      {BaseAC: 10, UseDEX: true, DEXMax: 99, Unarmored: true},  // unarmored: 10 + DEX + WIS
-	"picaro":     {BaseAC: 12, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather
-	"brujo":      {BaseAC: 12, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather
-	"bardo":      {BaseAC: 12, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather
-	"hechicero":  {BaseAC: 10, UseDEX: true, DEXMax: 99, Unarmored: false}, // no armor
-	"mago":       {BaseAC: 10, UseDEX: true, DEXMax: 99, Unarmored: false}, // no armor
-	"artifice":   {BaseAC: 14, UseDEX: true, DEXMax: 2, Unarmored: false},  // scale mail
-	"sangre":     {BaseAC: 12, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather
+	"guerrero":  {BaseAC: 16, UseDEX: true, DEXMax: 2, Unarmored: false},  // chain mail
+	"barbaro":   {BaseAC: 10, UseDEX: true, DEXMax: 99, Unarmored: true},  // unarmored: 10 + DEX + CON
+	"paladin":   {BaseAC: 16, UseDEX: true, DEXMax: 2, Unarmored: false},  // chain mail
+	"ranger":    {BaseAC: 14, UseDEX: true, DEXMax: 2, Unarmored: false},  // leather
+	"clerigo":   {BaseAC: 14, UseDEX: true, DEXMax: 2, Unarmored: false},  // scale mail
+	"druida":    {BaseAC: 13, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather + shield
+	"monje":     {BaseAC: 10, UseDEX: true, DEXMax: 99, Unarmored: true},  // unarmored: 10 + DEX + WIS
+	"picaro":    {BaseAC: 12, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather
+	"brujo":     {BaseAC: 12, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather
+	"bardo":     {BaseAC: 12, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather
+	"hechicero": {BaseAC: 10, UseDEX: true, DEXMax: 99, Unarmored: false}, // no armor
+	"mago":      {BaseAC: 10, UseDEX: true, DEXMax: 99, Unarmored: false}, // no armor
+	"artifice":  {BaseAC: 14, UseDEX: true, DEXMax: 2, Unarmored: false},  // scale mail
+	"sangre":    {BaseAC: 12, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather
 }
 
 // assignStats assigns the standard array (15,14,13,12,10,8) based on class priorities
@@ -143,6 +145,11 @@ func assignStats(class string) domain.Stats {
 
 	// Get primary stats for class
 	primaries := classPrimaryStats[class]
+	if len(primaries) == 0 {
+		if ci := rules5e.Class(class); ci != nil && len(ci.Primary) > 0 {
+			primaries = ci.Primary
+		}
+	}
 	if len(primaries) == 0 {
 		primaries = []string{"str", "dex", "con"}
 	}
@@ -211,6 +218,9 @@ func applyRaceBonuses(stats *domain.Stats, race string) {
 func calculateHP(class string, con int, level int) int {
 	hitDie := hitDiceByClass[class]
 	if hitDie == 0 {
+		hitDie = rules5e.HitDieForClass(class)
+	}
+	if hitDie == 0 {
 		hitDie = 8
 	}
 
@@ -234,7 +244,13 @@ func calculateHP(class string, con int, level int) int {
 func calculateAC(class string, stats domain.Stats) int {
 	armor := classArmor[class]
 	if armor.BaseAC == 0 {
-		armor = classArmor["guerrero"] // default
+		// Unknown/custom class: unarmored 10 + DEX by default.
+		armor = struct {
+			BaseAC    int
+			UseDEX    bool
+			DEXMax    int
+			Unarmored bool
+		}{BaseAC: 10, UseDEX: true, DEXMax: 99, Unarmored: false}
 	}
 
 	dexMod := domain.CalculateModifier(stats.DEX)
@@ -390,32 +406,104 @@ func (s *CharacterService) CreateCharacter(campaignID, name, race, class string,
 	inventory := getClassInventory(class)
 
 	character := &domain.Character{
-		CampaignID: campaignID,
-		Name:       name,
-		Race:       race,
-		Class:      class,
-		Level:      level,
-		Background: background,
-		Alignment:  alignment,
-		Status:     "alive",
-		Stats:      stats,
+		SchemaVersion: "3.0",
+		CampaignID:    campaignID,
+		Name:          name,
+		Race:          race,
+		Class:         class,
+		Level:         level,
+		Background:    background,
+		Alignment:     alignment,
+		Status:        "alive",
+		Stats:         stats,
 		HP: domain.HP{
 			Current: hp,
 			Maximum: hp,
 		},
 		AC:            ac,
-		Proficiency:   2,
+		Proficiency:   rules5e.ProficiencyBonus(level),
 		Skills:        skills,
 		Inventory:     inventory,
 		Features:      features,
 		Relationships: []domain.Relationship{},
 	}
+	applyClassRulesToNewCharacter(character, class, level)
 
 	if err := s.repo.Save(character); err != nil {
 		return nil, fmt.Errorf("failed to create character: %w", err)
 	}
 
 	return character, nil
+}
+
+// applyClassRulesToNewCharacter fills derived sheet fields (hit dice, saves,
+// spell slots, features up to level and spells) from the rules5e tables.
+func applyClassRulesToNewCharacter(c *domain.Character, class string, level int) {
+	cls := rules5e.NormalizeClass(class)
+	if cls == "" {
+		return
+	}
+	c.Class = cls
+	c.SchemaVersion = "3.0"
+	if level < 1 {
+		level = 1
+	}
+	c.HitDice = domain.HitDice{Current: level, Maximum: level}
+	c.SavingThrows = rules5e.SavesForClass(cls)
+	c.SpellcastingAbility = rules5e.SpellcastingAbility(cls)
+	c.XP = rules5e.XPForLevel(level)
+	// Rebuild class features for all levels up to level, avoiding duplicates.
+	// This also covers custom/homebrew classes that have no static feature map.
+	seen := map[string]bool{}
+	var feats []domain.Feature
+	for lvl := 1; lvl <= level; lvl++ {
+		for _, f := range rules5e.FeaturesForLevel(cls, lvl) {
+			if seen[strings.ToLower(f.Name)] {
+				continue
+			}
+			seen[strings.ToLower(f.Name)] = true
+			feats = append(feats, domain.Feature{
+				Name: f.Name, Description: f.Description, Source: "class", Level: lvl,
+				Recharge: f.Recharge, UsesMax: f.UsesMax,
+			})
+		}
+	}
+	c.Features = feats
+	if slots := rules5e.SpellSlots(cls, level); slots != nil {
+		c.SpellSlots = map[string]domain.SlotPool{}
+		for lvl, max := range slots {
+			c.SpellSlots[strconv.Itoa(lvl)] = domain.SlotPool{Max: max}
+		}
+	}
+	if count, slotLvl := rules5e.PactMagic(cls, level); count > 0 {
+		c.PactMagic = map[string]domain.SlotPool{strconv.Itoa(slotLvl): {Max: count}}
+	}
+	if ability := rules5e.SpellcastingAbility(cls); ability != "" {
+		var score int
+		switch ability {
+		case "str":
+			score = c.Stats.STR
+		case "dex":
+			score = c.Stats.DEX
+		case "con":
+			score = c.Stats.CON
+		case "int":
+			score = c.Stats.INT
+		case "wis":
+			score = c.Stats.WIS
+		case "cha":
+			score = c.Stats.CHA
+		}
+		mod := rules5e.Modifier(score)
+		cantrips, spells := rules5e.DesiredSpells(cls, level, mod)
+		c.Spells = nil
+		for _, sp := range cantrips {
+			c.Spells = append(c.Spells, domain.Spell{Name: sp.Name, Level: 0, School: sp.School})
+		}
+		for _, sp := range spells {
+			c.Spells = append(c.Spells, domain.Spell{Name: sp.Name, Level: sp.Level, School: sp.School, Prepared: true})
+		}
+	}
 }
 
 // GetCharacter retrieves a character by name
@@ -497,8 +585,9 @@ func (s *CharacterService) GenerateWithBackstory(campaignID, name, race, class s
 	// Expand personality
 	character.Personality = s.generatePersonalityDepth(class, background, alignment)
 
-	// Generate spells for spellcasting classes
-	if s.isSpellcastingClass(class) {
+	// Generate spells for spellcasting classes only when the full-sheet rules
+	// did not already grant them (CreateCharacter now fills the 5e spell list).
+	if s.isSpellcastingClass(class) && len(character.Spells) == 0 {
 		character.Spells = s.generateSpellsForClass(class, level)
 	}
 
@@ -566,10 +655,10 @@ func (s *CharacterService) generateBackstoryHooks(class, background, alignment s
 
 	// Background-based hooks
 	bgHooks := map[string][]string{
-		"soldado": {"Deuda de honor con un compañero caído", "Conoce tácticas militares secretas"},
-		"acolito": {"Guarda un secreto de su orden religiosa", "Tiene conexiones con otros clérigos"},
+		"soldado":  {"Deuda de honor con un compañero caído", "Conoce tácticas militares secretas"},
+		"acolito":  {"Guarda un secreto de su orden religiosa", "Tiene conexiones con otros clérigos"},
 		"criminal": {"Perseguido por su antigua organización", "Conoce los bajos fondos de la ciudad"},
-		"sabio":   {"Investiga un conocimiento prohibido", "Mentor desaparecido misteriosamente"},
+		"sabio":    {"Investiga un conocimiento prohibido", "Mentor desaparecido misteriosamente"},
 	}
 
 	if bgHook, ok := bgHooks[background]; ok {
@@ -681,10 +770,10 @@ func (s *CharacterService) generatePersonalityDepth(class, background, alignment
 
 	// Bonds
 	bondMap := map[string][]string{
-		"soldado": {"Mi unidad militar", "Mi tierra natal"},
-		"acolito": {"Mi templo", "Mi deidad"},
+		"soldado":  {"Mi unidad militar", "Mi tierra natal"},
+		"acolito":  {"Mi templo", "Mi deidad"},
 		"criminal": {"Mi familia criminal", "Mi libertad"},
-		"sabio":   {"Mi investigación", "Mi mentor"},
+		"sabio":    {"Mi investigación", "Mi mentor"},
 	}
 
 	personality.Bonds = []string{"Mis compañeros de aventura", "Mi propósito"}
@@ -713,14 +802,14 @@ func (s *CharacterService) generateSpellsForClass(class string, level int) []dom
 
 	// Cantrips (level 0)
 	cantrips := map[string][]string{
-		"mago":       {"Fire Bolt", "Prestidigitation", "Mage Hand", "Detect Magic"},
-		"clerigo":    {"Sacred Flame", "Guidance", "Thaumaturgy", "Light"},
-		"druida":     {"Druidcraft", "Guidance", "Produce Flame", "Shillelagh"},
-		"brujo":      {"Eldritch Blast", "Mage Hand", "Prestidigitation", "Minor Illusion"},
-		"bardo":      {"Vicious Mockery", "Prestidigitation", "Mage Hand", "Minor Illusion"},
-		"hechicero":  {"Fire Bolt", "Prestidigitation", "Mage Hand", "Ray of Frost"},
-		"artifice":   {"Mage Hand", "Mending", "Guidance", "Spark"},
-		"sangre":     {"Blood Boil", "Prestidigitation", "Mage Hand", "Chill Touch"},
+		"mago":      {"Fire Bolt", "Prestidigitation", "Mage Hand", "Detect Magic"},
+		"clerigo":   {"Sacred Flame", "Guidance", "Thaumaturgy", "Light"},
+		"druida":    {"Druidcraft", "Guidance", "Produce Flame", "Shillelagh"},
+		"brujo":     {"Eldritch Blast", "Mage Hand", "Prestidigitation", "Minor Illusion"},
+		"bardo":     {"Vicious Mockery", "Prestidigitation", "Mage Hand", "Minor Illusion"},
+		"hechicero": {"Fire Bolt", "Prestidigitation", "Mage Hand", "Ray of Frost"},
+		"artifice":  {"Mage Hand", "Mending", "Guidance", "Spark"},
+		"sangre":    {"Blood Boil", "Prestidigitation", "Mage Hand", "Chill Touch"},
 	}
 
 	if cantripList, ok := cantrips[class]; ok {
@@ -762,13 +851,7 @@ func (s *CharacterService) generateSpellsForClass(class string, level int) []dom
 }
 
 func (s *CharacterService) isSpellcastingClass(class string) bool {
-	spellcastingClasses := []string{"mago", "clerigo", "druida", "brujo", "bardo", "hechicero", "artifice", "sangre"}
-	for _, c := range spellcastingClasses {
-		if strings.EqualFold(class, c) {
-			return true
-		}
-	}
-	return false
+	return rules5e.IsSpellcaster(class)
 }
 
 func min(a, b int) int {
