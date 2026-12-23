@@ -21,17 +21,21 @@ import (
 // maintenance, live state/journal, combat, lore/NPC management and the DM
 // expression profile.
 type PlayHandlers struct {
-	sheets    *services.SheetService
-	combat    *services.CombatService
-	lore      *services.LoreService
-	profile   *services.ProfileService
-	store     *play.Store
-	roller    *dice.Roller
-	knowledge *services.KnowledgeService
+	sheets     *services.SheetService
+	combat     *services.CombatService
+	lore       *services.LoreService
+	profile    *services.ProfileService
+	store      *play.Store
+	roller     *dice.Roller
+	knowledge  *services.KnowledgeService
+	continuity *services.ContinuityService
 }
 
 // SetKnowledgeService wires NPC knowledge/dialogue integration into play tools.
 func (h *PlayHandlers) SetKnowledgeService(k *services.KnowledgeService) { h.knowledge = k }
+
+// SetContinuityService wires scene_brief/scene_check integration into play tools.
+func (h *PlayHandlers) SetContinuityService(c *services.ContinuityService) { h.continuity = c }
 
 // NewPlayHandlers creates the play handlers.
 func NewPlayHandlers(
@@ -686,10 +690,26 @@ func (h *PlayHandlers) HandleJournalAppend() server.ToolHandlerFunc {
 		if data, ok := args["data"].(map[string]any); ok {
 			ev.Data = data
 		}
+		kindLower := strings.ToLower(strings.TrimSpace(kind))
+		// Integrate scene_check in the scene/save flow.
+		if h.continuity != nil && (kindLower == "scene" || kindLower == "narration" || kindLower == "scene_narration") && strings.TrimSpace(ev.Text) != "" {
+			check, cerr := h.continuity.SceneCheck(campaign, ev.Text)
+			if cerr == nil {
+				if valid, ok := check["valid"].(bool); ok && !valid {
+					return playJSON(map[string]any{
+						"saved": false, "error": "scene_check_failed",
+						"scene_check": check,
+					}), nil
+				}
+				if ev.Data == nil {
+					ev.Data = map[string]any{}
+				}
+				ev.Data["scene_check"] = check
+			}
+		}
 		// Integrate NPC dialogue validation in the scene/save flow.
 		npc := getStringArg(args, "npc")
 		if h.knowledge != nil && npc != "" {
-			kindLower := strings.ToLower(strings.TrimSpace(kind))
 			if kindLower == "dialogue" || kindLower == "npc_dialogue" || kindLower == "roleplay" {
 				check, cerr := h.knowledge.DialogueCheck(campaign, npc, ev.Text)
 				if cerr == nil {
