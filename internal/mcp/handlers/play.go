@@ -21,13 +21,21 @@ import (
 // maintenance, live state/journal, combat, lore/NPC management and the DM
 // expression profile.
 type PlayHandlers struct {
-	sheets  *services.SheetService
-	combat  *services.CombatService
-	lore    *services.LoreService
-	profile *services.ProfileService
-	store   *play.Store
-	roller  *dice.Roller
+	sheets     *services.SheetService
+	combat     *services.CombatService
+	lore       *services.LoreService
+	profile    *services.ProfileService
+	store      *play.Store
+	roller     *dice.Roller
+	knowledge  *services.KnowledgeService
+	continuity *services.ContinuityService
 }
+
+// SetKnowledgeService wires NPC knowledge/dialogue integration into play tools.
+func (h *PlayHandlers) SetKnowledgeService(k *services.KnowledgeService) { h.knowledge = k }
+
+// SetContinuityService wires scene_brief/scene_check integration into play tools.
+func (h *PlayHandlers) SetContinuityService(c *services.ContinuityService) { h.continuity = c }
 
 // NewPlayHandlers creates the play handlers.
 func NewPlayHandlers(
@@ -682,8 +690,48 @@ func (h *PlayHandlers) HandleJournalAppend() server.ToolHandlerFunc {
 		if data, ok := args["data"].(map[string]any); ok {
 			ev.Data = data
 		}
+		kindLower := strings.ToLower(strings.TrimSpace(kind))
+		// Integrate scene_check in the scene/save flow.
+		if h.continuity != nil && (kindLower == "scene" || kindLower == "narration" || kindLower == "scene_narration") && strings.TrimSpace(ev.Text) != "" {
+			check, cerr := h.continuity.SceneCheck(campaign, ev.Text)
+			if cerr == nil {
+				if valid, ok := check["valid"].(bool); ok && !valid {
+					return playJSON(map[string]any{
+						"saved": false, "error": "scene_check_failed",
+						"scene_check": check,
+					}), nil
+				}
+				if ev.Data == nil {
+					ev.Data = map[string]any{}
+				}
+				ev.Data["scene_check"] = check
+			}
+		}
+		// Integrate NPC dialogue validation in the scene/save flow.
+		npc := getStringArg(args, "npc")
+		if h.knowledge != nil && npc != "" {
+			if kindLower == "dialogue" || kindLower == "npc_dialogue" || kindLower == "roleplay" {
+				check, cerr := h.knowledge.DialogueCheck(campaign, npc, ev.Text)
+				if cerr == nil {
+					if valid, ok := check["valid"].(bool); ok && !valid {
+						return playJSON(map[string]any{
+							"saved": false, "error": "npc_dialogue_check_failed",
+							"npc": npc, "dialogue_check": check,
+						}), nil
+					}
+					if ev.Data == nil {
+						ev.Data = map[string]any{}
+					}
+					ev.Data["dialogue_check"] = check
+					ev.Data["npc"] = npc
+				}
+			}
+		}
 		if err := h.store.AppendEvent(ev); err != nil {
 			return playErr(err)
+		}
+		if h.knowledge != nil {
+			_, _ = h.knowledge.OnJournalEvent(campaign, kind, ev.Text, ev.Refs)
 		}
 		return playJSON(ev), nil
 	}
@@ -1416,9 +1464,16 @@ func (h *PlayHandlers) HandleNpcGet() server.ToolHandlerFunc {
 		if !ok {
 			return mcp.NewToolResultError("invalid arguments"), nil
 		}
-		res, err := h.lore.NpcGet(getStringArg(args, "campaign"), getStringArg(args, "npc"))
+		campaign := getStringArg(args, "campaign")
+		npc := getStringArg(args, "npc")
+		res, err := h.lore.NpcGet(campaign, npc)
 		if err != nil {
 			return playErr(err)
+		}
+		if h.knowledge != nil {
+			if summary, kerr := h.knowledge.NpcKnowledgeSummary(campaign, npc); kerr == nil {
+				res["knowledge"] = summary
+			}
 		}
 		return playJSON(res), nil
 	}

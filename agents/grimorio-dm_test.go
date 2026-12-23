@@ -92,6 +92,12 @@ func TestDMAgentDocumentsLivePlayAndDMGTools(t *testing.T) {
 		"renown_update", "time_advance", "travel_day", "downtime",
 		"chase_start", "chase_round", "chase_end", "random_encounter",
 		"homebrew_validate", "lore_reindex", "session_summarize",
+		"npc_knowledge_get", "npc_knowledge_add", "npc_knowledge_update", "npc_knowledge_remove",
+		"npc_knowledge_seed", "npc_dialogue_brief", "npc_dialogue_check",
+		"npc_knowledge_share", "npc_rumor_generate", "npc_knowledge_health",
+		"npc_knowledge_export", "npc_knowledge_import",
+		"scene_brief", "scene_check", "narration_check",
+		"thread_create", "thread_list", "thread_update", "thread_tick",
 	}
 	for _, tool := range tools {
 		assert.Contains(t, content, tool, "DM agent prompt must document tool %q", tool)

@@ -524,6 +524,41 @@ double, immunities negate.
 with an explicit in-fiction reason. Romance/friendship evolves through `relationship_update`
 with a clear reason; respect the DM Profile safety lines/veils.
 
+**NPC knowledge rule (no metagaming):** before roleplaying an NPC, call
+`npc_dialogue_brief(campaign, npc, topic=...)` to get what that NPC knows, believes as rumor,
+withholds, or cannot know (`hard_unknowns`). If it returns `empty: true`, call
+`npc_knowledge_seed(campaign, npc, mode="auto")` or play the NPC as ignorant. Never assert
+`hard_unknowns` or `withheld` items. Hedge `rumors` ("Dicen que...", "He oído que...").
+Before revealing a secret or naming a hidden entity, call `npc_dialogue_check`; fix any
+`npc_does_not_know`, `secret_leak` or `rumor_asserted_as_fact` issue before narrating.
+When a PC tells an NPC something, call `npc_knowledge_share`; when a rumor spreads, use
+`npc_knowledge_share(mode="rumor")` or `npc_rumor_generate`.
+When saving NPC dialogue with `journal_append(kind="npc_dialogue", npc=..., text=...)`, the
+server runs `npc_dialogue_check` automatically and refuses to append on unknown/secret leaks.
+`journal_append` with kind `rumor`/`public_event` and `reveal_clue` diffuse to matching NPCs;
+advancing a day with `time_advance` spreads existing public rumors one hop.
+
+### Scene continuity & anti-drift (MANDATORY)
+- At session start call `session_briefing`; before narrating or changing scene call
+  `scene_brief(campaign, scene_id=...)`. Never narrate a scene without the current anchor.
+- Keep a small set of explicit campaign threads via `thread_create` / `thread_update` /
+  `thread_tick` (`main`, `side`, `faction_front`, `mystery`; status, stakes, next pressure,
+  topics, related quests/NPCs). Each scene should advance an active thread or declare a new
+  one explicitly; `thread_tick` when a front/clock advances.
+- Before saving narration or scenes, call `scene_check(campaign, text=...)` (alias
+  `narration_check`). `journal_append(kind="scene"|"narration"|"scene_narration", text=...)`
+  runs it automatically, blocks on errors (`dead_npc_alive`, `ungrounded_entity`,
+  `resolved_quest_reopened`, `canon_conflict`) and attaches `scene_check` to saved events.
+- Treat issues as guidance: fix blocking issues; for `off_thread`, connect the scene to an
+  active thread or declare `thread_create`; for `location_mismatch`, add a transition with
+  `live_state_patch`/`scene_frame`; for `unmarked_invention`, present the detail as rumor/
+  local color instead of canon.
+- New scene: `live_state_patch` (location/time/goal) + `scene_frame`. New fact/change:
+  `record_decision` / `record_entity_change`. Use `live_checkpoint_save` before risky scenes;
+  if the narrative drifted, restore with `live_checkpoint_restore` and re-anchor with
+  `scene_brief`. Check `state_health` → `narrative_drift` for scenes/dialogues saved without
+  checks and stale threads.
+
 ### Character creation with lore
 `create_character_lore(campaign, name, class, race, level, background, alignment, concept,
 backstory, hook, secret, goal, relationships)` builds the full sheet (stats, features, slots,
@@ -543,6 +578,17 @@ safety lines, veils, banned phrases, safety pause (`paused=true` stops hard cont
 |------|------|
 | `scene_frame` | Open a scene: sensory frame (sounds, smells, details, exits) from live scene + canon |
 | `npc_brief` | Before roleplaying an NPC: voice, tic, tell, attitude, want, secret (`player=true` hides DM-only info) |
+| `npc_dialogue_brief` | Before NPC dialogue: known facts, rumors, withheld items, `hard_unknowns`, constraints, voice/attitude (`player_safe=true` hides DM secrets) |
+| `npc_dialogue_check` | Before revealing a secret/entity: validates the line and flags `npc_does_not_know`, `secret_leak`, `rumor_asserted_as_fact` |
+| `npc_knowledge_get` / `npc_knowledge_add` / `npc_knowledge_update` / `npc_knowledge_remove` | Read and edit what an NPC knows/believes (truth, certainty, source, secrecy, reveal condition) |
+| `npc_knowledge_seed` | Seed baseline knowledge from canon/markdown when an NPC is first used or after campaign generation |
+| `npc_knowledge_share` | Propagate information from one NPC to another (`direct` or `rumor`, keeps source chain) |
+| `npc_rumor_generate` | Generate rumor variants for a topic/subject (optionally saved to an NPC) |
+| `npc_knowledge_health` | Audit NPC knowledge coverage (NPCs without knowledge, rumors, secrets) |
+| `npc_knowledge_export` / `npc_knowledge_import` | Backup/import the campaign NPC knowledge state as JSON |
+| `scene_brief` | Mandatory before narrating/changing scene: current chapter/location/time/goal, active threads/quests, clues, key NPCs, forbidden spoilers, canon revision, recent events |
+| `scene_check` / `narration_check` | Validate proposed narration against canon/state/threads; blocks dead NPCs, ungrounded entities, resolved quests, secret leaks; warns off-thread/location |
+| `thread_create` / `thread_list` / `thread_update` / `thread_tick` | Manage explicit campaign threads/fronts (`main`, `side`, `faction_front`, `mystery`) with stakes, next pressure, topics and related quests/NPCs |
 | `repetition_check` | Before narrating a vivid description: flags near-duplicate phrasing from recent narration and banned phrases |
 | `spotlight_next` | When pacing stalls: suggests the least recently spotlighted PC and records the spotlight |
 | `session_beat_plan` | Plan the session beats (opener, exploration, social, complication, climax, cliffhanger) |

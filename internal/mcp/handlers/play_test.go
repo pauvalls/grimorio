@@ -16,16 +16,18 @@ import (
 )
 
 type playHandlerFixture struct {
-	play     *PlayHandlers
-	charLore *CharacterLoreHandlers
-	session  *SessionToolsHandlers
-	state    *StateHandlers
-	expr     *ExpressionHandlers
-	dmg      *DMGHandlers
-	homebrew *HomebrewHandlers
-	spell    *SpellHandlers
-	content  *ContentHandlers
-	campaign string
+	play      *PlayHandlers
+	charLore  *CharacterLoreHandlers
+	session   *SessionToolsHandlers
+	state     *StateHandlers
+	expr      *ExpressionHandlers
+	dmg       *DMGHandlers
+	homebrew  *HomebrewHandlers
+	spell     *SpellHandlers
+	content    *ContentHandlers
+	knowledge  *services.KnowledgeService
+	continuity *services.ContinuityService
+	campaign   string
 }
 
 func setupPlayHandlerFixture(t *testing.T) *playHandlerFixture {
@@ -52,8 +54,16 @@ func setupPlayHandlerFixture(t *testing.T) *playHandlerFixture {
 	stateHandlers := NewStateHandlers(stateService)
 	expressionService := services.NewExpressionService(lore, profile, store, charRepo)
 	expressionHandlers := NewExpressionHandlers(expressionService)
+	knowledgeService := services.NewKnowledgeService(dir, lore, expressionService)
+	continuityService := services.NewContinuityService(dir, lore, knowledgeService)
+	lore.SetKnowledgeService(knowledgeService)
+	stateService.SetKnowledgeService(knowledgeService)
+	stateService.SetContinuityService(continuityService)
+	playH.SetKnowledgeService(knowledgeService)
+	playH.SetContinuityService(continuityService)
 	rulesSvc := services.NewRulesService()
 	dmgService := services.NewDMGService(roller, store, sheets)
+	dmgService.SetKnowledgeService(knowledgeService)
 	dmgHandlers := NewDMGHandlers(dmgService, rulesSvc)
 	homebrewService := services.NewHomebrewService(dir, roller)
 	homebrewService.LoadAll()
@@ -75,7 +85,7 @@ func setupPlayHandlerFixture(t *testing.T) *playHandlerFixture {
 	if err := canonRepo.Save(campaign, doc); err != nil {
 		t.Fatal(err)
 	}
-	return &playHandlerFixture{play: playH, charLore: charLore, session: session, state: stateHandlers, expr: expressionHandlers, dmg: dmgHandlers, homebrew: homebrewHandlers, spell: spellHandlers, content: contentHandlers, campaign: campaign}
+	return &playHandlerFixture{play: playH, charLore: charLore, session: session, state: stateHandlers, expr: expressionHandlers, dmg: dmgHandlers, homebrew: homebrewHandlers, spell: spellHandlers, content: contentHandlers, knowledge: knowledgeService, continuity: continuityService, campaign: campaign}
 }
 
 func invokePlay(t *testing.T, h server.ToolHandlerFunc, name string, args map[string]any) string {

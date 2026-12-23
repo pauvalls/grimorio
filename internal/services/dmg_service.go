@@ -13,10 +13,14 @@ import (
 // table play: madness, weather and chase complications (DMG 2014, open-source
 // adapted reference).
 type DMGService struct {
-	roller *dice.Roller
-	store  *play.Store
-	sheets *SheetService
+	roller    *dice.Roller
+	store     *play.Store
+	sheets    *SheetService
+	knowledge *KnowledgeService
 }
+
+// SetKnowledgeService wires optional time-based rumor propagation.
+func (s *DMGService) SetKnowledgeService(k *KnowledgeService) { s.knowledge = k }
 
 // NewDMGService creates the DMG mechanics service.
 func NewDMGService(roller *dice.Roller, store *play.Store, sheets *SheetService) *DMGService {
@@ -339,6 +343,9 @@ func (s *DMGService) AdvanceTime(campaign string, days, hours, minutes int, reas
 		return nil, err
 	}
 	_ = s.store.AppendEvent(&play.Event{CampaignID: campaign, Kind: "time_passed", Text: fmt.Sprintf("Time advanced to %s", out["to"]), Data: out})
+	if s.knowledge != nil && totalDelta >= 24*60 {
+		_, _ = s.knowledge.OnTimeAdvanced(campaign, totalDelta/(24*60))
+	}
 	return out, nil
 }
 

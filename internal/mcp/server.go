@@ -239,7 +239,17 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	stateHandlers := handlers.NewStateHandlers(stateService)
 	expressionService := services.NewExpressionService(loreService, profileService, playStore, charRepo)
 	expressionHandlers := handlers.NewExpressionHandlers(expressionService)
+	knowledgeService := services.NewKnowledgeService(cfg.OutputDir, loreService, expressionService)
+	knowledgeHandlers := handlers.NewKnowledgeHandlers(knowledgeService)
+	continuityService := services.NewContinuityService(cfg.OutputDir, loreService, knowledgeService)
+	continuityHandlers := handlers.NewContinuityHandlers(continuityService)
 	dmgService := services.NewDMGService(playRoller, playStore, sheetService)
+	loreService.SetKnowledgeService(knowledgeService)
+	stateService.SetKnowledgeService(knowledgeService)
+	stateService.SetContinuityService(continuityService)
+	playHandlers.SetKnowledgeService(knowledgeService)
+	playHandlers.SetContinuityService(continuityService)
+	dmgService.SetKnowledgeService(knowledgeService)
 	rulesService := services.NewRulesService()
 	dmgHandlers := handlers.NewDMGHandlers(dmgService, rulesService)
 	homebrewService := services.NewHomebrewService(cfg.OutputDir, playRoller)
@@ -948,11 +958,12 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), playHandlers.HandleLiveStatePatch())
 
 	s.AddTool(mcp.NewTool("journal_append",
-		mcp.WithDescription("Append an event to the campaign journal"),
+		mcp.WithDescription("Append an event to the campaign journal. For kind=scene/narration/scene_narration runs scene_check before saving (blocks on canon/dead/quest drift); for kind=dialogue/npc_dialogue/roleplay with npc runs npc_dialogue_check; rumor/public_event/clue_revealed diffuse to matching NPC knowledge when configured."),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
-		mcp.WithString("kind", mcp.Required(), mcp.Description("Event kind, e.g. scene, note, decision")),
+		mcp.WithString("kind", mcp.Required(), mcp.Description("Event kind, e.g. scene, note, decision, dialogue, npc_dialogue, rumor, public_event")),
 		mcp.WithString("text", mcp.Description("Event text")),
 		mcp.WithString("actor", mcp.Description("Actor")),
+		mcp.WithString("npc", mcp.Description("Optional NPC id/name; enables NPC dialogue validation for dialogue kinds")),
 		mcp.WithString("visibility", mcp.Description("dm or player")),
 		mcp.WithNumber("session_num", mcp.Description("Session number")),
 		mcp.WithArray("refs", mcp.Description("Referenced entity/clue ids")),
@@ -1397,6 +1408,183 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithString("npc", mcp.Required(), mcp.Description("NPC id or name")),
 		mcp.WithBoolean("player", mcp.Description("Player-facing view: omit secret and DM-only notes")),
 	), expressionHandlers.HandleNpcBrief())
+
+	s.AddTool(mcp.NewTool("npc_knowledge_get",
+		mcp.WithDescription("Get what an NPC knows/believes, optionally filtered by topic. include_secret=false hides secret/dm_only entries."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("npc", mcp.Required(), mcp.Description("NPC id or name")),
+		mcp.WithString("topic", mcp.Description("Optional topic/keyword filter")),
+		mcp.WithBoolean("include_secret", mcp.Description("Include secret/dm_only items (default true)")),
+	), knowledgeHandlers.HandleNpcKnowledgeGet())
+
+	s.AddTool(mcp.NewTool("npc_knowledge_add",
+		mcp.WithDescription("Add a belief/knowledge item for an NPC (claim, truth_status, certainty, source, topics, secret_level, reveal condition)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("npc", mcp.Required(), mcp.Description("NPC id or name")),
+		mcp.WithString("claim", mcp.Required(), mcp.Description("Natural-language claim/belief")),
+		mcp.WithString("subject_id", mcp.Description("Optional canonical entity/fact/rumor id")),
+		mcp.WithArray("topics", mcp.Description("Optional topics/keywords")),
+		mcp.WithString("truth_status", mcp.Description("true | false | uncertain | partial")),
+		mcp.WithString("certainty", mcp.Description("confirmed | believed | rumor | suspicion | hearsay")),
+		mcp.WithString("source", mcp.Description("witnessed | told_by:<npc> | read | faction | legend | ...")),
+		mcp.WithNumber("learned_session", mcp.Description("Session number when learned")),
+		mcp.WithNumber("learned_day", mcp.Description("In-world day when learned")),
+		mcp.WithString("secret_level", mcp.Description("public | private | secret | dm_only")),
+		mcp.WithObject("reveal_condition", mcp.Description("Optional {min_trust, faction, session, flag}")),
+		mcp.WithString("notes", mcp.Description("Optional DM notes")),
+	), knowledgeHandlers.HandleNpcKnowledgeAdd())
+
+	s.AddTool(mcp.NewTool("npc_knowledge_update",
+		mcp.WithDescription("Update an existing NPC knowledge item by id (non-empty fields overwrite)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("id", mcp.Required(), mcp.Description("Knowledge item id")),
+		mcp.WithString("claim", mcp.Description("New claim")),
+		mcp.WithString("subject_id", mcp.Description("Subject id")),
+		mcp.WithArray("topics", mcp.Description("Topics")),
+		mcp.WithString("truth_status", mcp.Description("true | false | uncertain | partial")),
+		mcp.WithString("certainty", mcp.Description("confirmed | believed | rumor | suspicion | hearsay")),
+		mcp.WithString("source", mcp.Description("Source")),
+		mcp.WithNumber("learned_session", mcp.Description("Session when learned")),
+		mcp.WithNumber("learned_day", mcp.Description("Day when learned")),
+		mcp.WithString("secret_level", mcp.Description("public | private | secret | dm_only")),
+		mcp.WithObject("reveal_condition", mcp.Description("{min_trust, faction, session, flag}")),
+		mcp.WithString("notes", mcp.Description("DM notes")),
+	), knowledgeHandlers.HandleNpcKnowledgeUpdate())
+
+	s.AddTool(mcp.NewTool("npc_knowledge_remove",
+		mcp.WithDescription("Remove an NPC knowledge item by id"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("id", mcp.Required(), mcp.Description("Knowledge item id")),
+	), knowledgeHandlers.HandleNpcKnowledgeRemove())
+
+	s.AddTool(mcp.NewTool("npc_knowledge_seed",
+		mcp.WithDescription("Deterministically seed baseline NPC knowledge from canon facts/non-secret entities and/or NPC markdown 'what knows' blocks"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("npc", mcp.Description("Optional NPC id/name (default all canon NPCs)")),
+		mcp.WithString("mode", mcp.Description("canon | markdown | auto (default auto)"), mcp.DefaultString("auto")),
+		mcp.WithBoolean("force", mcp.Description("Seed even if NPC already has knowledge entries")),
+	), knowledgeHandlers.HandleNpcKnowledgeSeed())
+
+	s.AddTool(mcp.NewTool("npc_dialogue_brief",
+		mcp.WithDescription("Build the dialogue context for an NPC: voice/attitude + known facts, rumors, withheld secrets, hard unknowns and phrasing constraints. Use before roleplaying."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("npc", mcp.Required(), mcp.Description("NPC id or name")),
+		mcp.WithString("topic", mcp.Description("Optional topic filter")),
+		mcp.WithNumber("trust", mcp.Description("Listener trust level (defaults to best PC relationship strength)")),
+		mcp.WithString("listener_faction", mcp.Description("Optional listener faction for reveal conditions")),
+		mcp.WithBoolean("player_safe", mcp.Description("Hide DM-only/secret contents from the brief")),
+		mcp.WithNumber("max_items", mcp.Description("Max items per category (default 8)")),
+	), knowledgeHandlers.HandleNpcDialogueBrief())
+
+	s.AddTool(mcp.NewTool("npc_dialogue_check",
+		mcp.WithDescription("Validate a proposed NPC line against their knowledge: flags npc_does_not_know/secret_leak/rumor_asserted_as_fact with structured fixes"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("npc", mcp.Required(), mcp.Description("NPC id or name")),
+		mcp.WithString("text", mcp.Required(), mcp.Description("Proposed NPC dialogue/narration")),
+	), knowledgeHandlers.HandleNpcDialogueCheck())
+
+	s.AddTool(mcp.NewTool("npc_knowledge_share",
+		mcp.WithDescription("Share a belief from one NPC to another (direct or rumor mode degrades certainty and records source chain)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("from_npc", mcp.Required(), mcp.Description("Source NPC")),
+		mcp.WithString("to_npc", mcp.Required(), mcp.Description("Target NPC")),
+		mcp.WithString("item_id", mcp.Description("Existing knowledge item id to share")),
+		mcp.WithString("claim", mcp.Description("Claim to share when no item_id is provided")),
+		mcp.WithString("topic", mcp.Description("Optional topic")),
+		mcp.WithString("mode", mcp.Description("direct | rumor (default direct)")),
+		mcp.WithString("secret_level", mcp.Description("Override secret level on target item")),
+	), knowledgeHandlers.HandleNpcKnowledgeShare())
+
+	s.AddTool(mcp.NewTool("npc_rumor_generate",
+		mcp.WithDescription("Generate rumor variants about a topic/subject; optionally save them to an NPC"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("topic", mcp.Description("Topic/subject text")),
+		mcp.WithString("subject_id", mcp.Description("Canonical entity/fact id")),
+		mcp.WithString("npc", mcp.Description("Optional NPC to assign rumors to")),
+		mcp.WithNumber("count", mcp.Description("Number of variants (default 3)")),
+		mcp.WithBoolean("save", mcp.Description("Persist generated rumors to npc when provided")),
+	), knowledgeHandlers.HandleNpcRumorGenerate())
+
+	s.AddTool(mcp.NewTool("npc_knowledge_health",
+		mcp.WithDescription("Audit NPC knowledge coverage: total items, rumors, secrets and canon NPCs without knowledge entries"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), knowledgeHandlers.HandleKnowledgeHealth())
+
+	s.AddTool(mcp.NewTool("scene_brief",
+		mcp.WithDescription("Mandatory compact scene anchor: current chapter/location/time/goal, active threads/quests, known clues, key NPCs, forbidden spoilers, canon revision and recent events"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("scene_id", mcp.Description("Optional scene identifier")),
+	), continuityHandlers.HandleSceneBrief())
+
+	s.AddTool(mcp.NewTool("scene_check",
+		mcp.WithDescription("Validate proposed scene narration against canon/state/threads: flags ungrounded entities, dead NPCs, resolved quests, secret reveals, location mismatch and off-thread drift"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("text", mcp.Required(), mcp.Description("Proposed narration/scene text")),
+	), continuityHandlers.HandleSceneCheck())
+
+	s.AddTool(mcp.NewTool("narration_check",
+		mcp.WithDescription("Alias of scene_check: validate proposed narration for canon/state/thread drift"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("text", mcp.Required(), mcp.Description("Proposed narration text")),
+	), continuityHandlers.HandleSceneCheck())
+
+	s.AddTool(mcp.NewTool("thread_create",
+		mcp.WithDescription("Create an explicit campaign thread/front (main, side, faction_front, mystery) that scenes and sessions anchor to"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("title", mcp.Required(), mcp.Description("Thread title")),
+		mcp.WithString("kind", mcp.Description("main | side | faction_front | mystery")),
+		mcp.WithString("status", mcp.Description("open | ticking | resolved | abandoned")),
+		mcp.WithString("stakes", mcp.Description("What happens if ignored")),
+		mcp.WithString("next_pressure", mcp.Description("Next pressure/clock text")),
+		mcp.WithArray("topics", mcp.Description("Optional keywords")),
+		mcp.WithArray("related_quests", mcp.Description("Related quest ids")),
+		mcp.WithArray("related_npcs", mcp.Description("Related NPC ids/names")),
+		mcp.WithString("faction", mcp.Description("Related faction")),
+		mcp.WithBoolean("active", mcp.Description("Whether active (default true)")),
+	), continuityHandlers.HandleThreadCreate())
+
+	s.AddTool(mcp.NewTool("thread_list",
+		mcp.WithDescription("List campaign threads (optional status filter or active_only)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("status", mcp.Description("open | ticking | resolved | abandoned")),
+		mcp.WithBoolean("active_only", mcp.Description("Only active threads")),
+	), continuityHandlers.HandleThreadList())
+
+	s.AddTool(mcp.NewTool("thread_update",
+		mcp.WithDescription("Update a campaign thread (status, stakes, next_pressure, topics, related quests/NPCs, active)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("thread_id", mcp.Required(), mcp.Description("Thread id")),
+		mcp.WithString("title", mcp.Description("Title")),
+		mcp.WithString("kind", mcp.Description("main | side | faction_front | mystery")),
+		mcp.WithString("status", mcp.Description("open | ticking | resolved | abandoned")),
+		mcp.WithString("stakes", mcp.Description("Stakes")),
+		mcp.WithString("next_pressure", mcp.Description("Next pressure")),
+		mcp.WithArray("topics", mcp.Description("Topics")),
+		mcp.WithArray("related_quests", mcp.Description("Related quest ids")),
+		mcp.WithArray("related_npcs", mcp.Description("Related NPC ids/names")),
+		mcp.WithString("faction", mcp.Description("Faction")),
+		mcp.WithBoolean("active", mcp.Description("Active flag")),
+	), continuityHandlers.HandleThreadUpdate())
+
+	s.AddTool(mcp.NewTool("thread_tick",
+		mcp.WithDescription("Advance a campaign thread: increments tick count, marks it ticking and optionally sets next pressure/note"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("thread_id", mcp.Required(), mcp.Description("Thread id")),
+		mcp.WithString("note", mcp.Description("Pressure/note for this tick")),
+	), continuityHandlers.HandleThreadTick())
+
+	s.AddTool(mcp.NewTool("npc_knowledge_export",
+		mcp.WithDescription("Export the campaign NPC knowledge state as JSON (schema_version, revision, items)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), knowledgeHandlers.HandleNpcKnowledgeExport())
+
+	s.AddTool(mcp.NewTool("npc_knowledge_import",
+		mcp.WithDescription("Import NPC knowledge items from JSON (items array or exported state object); resolves NPC names/ids and skips duplicates unless replace=true"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithArray("items", mcp.Description("Array of knowledge item objects")),
+		mcp.WithObject("state", mcp.Description("Exported state object containing an items array")),
+		mcp.WithBoolean("replace", mcp.Description("Replace all existing knowledge instead of merging")),
+	), knowledgeHandlers.HandleNpcKnowledgeImport())
 
 	s.AddTool(mcp.NewTool("repetition_check",
 		mcp.WithDescription("Compare narration text against recent narration and banned phrases to avoid repeating phrasing"),

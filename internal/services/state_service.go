@@ -18,13 +18,21 @@ import (
 // StateService provides campaign state health, journal export, live
 // checkpoints, player-facing views and session artifacts.
 type StateService struct {
-	baseDir   string
-	chars     repository.CharacterRepository
-	canonRepo repository.CanonRepository
-	narrative *NarrativeStateService
-	store     *play.Store
-	sheets    *SheetService
+	baseDir    string
+	chars      repository.CharacterRepository
+	canonRepo  repository.CanonRepository
+	narrative  *NarrativeStateService
+	store      *play.Store
+	sheets     *SheetService
+	knowledge  *KnowledgeService
+	continuity *ContinuityService
 }
+
+// SetKnowledgeService wires NPC knowledge summary into session_briefing.
+func (s *StateService) SetKnowledgeService(k *KnowledgeService) { s.knowledge = k }
+
+// SetContinuityService wires threads and narrative drift into state health/briefing.
+func (s *StateService) SetContinuityService(c *ContinuityService) { s.continuity = c }
 
 // NewStateService creates the state service.
 func NewStateService(baseDir string, chars repository.CharacterRepository, canonRepo repository.CanonRepository, narrative *NarrativeStateService, store *play.Store, sheets *SheetService) *StateService {
@@ -137,6 +145,17 @@ func (s *StateService) Health(campaign string) (map[string]any, error) {
 	// Canon presence.
 	if !s.canonRepo.Exists(campaign) {
 		add("info", "canon_missing", "no canon.json yet for this campaign", campaign)
+	}
+	if s.continuity != nil {
+		if drift, derr := s.continuity.NarrativeDrift(campaign); derr == nil {
+			summary["narrative_drift"] = drift
+			if n, ok := drift["scenes_without_scene_check"].(int); ok && n > 0 {
+				add("warning", "scene_without_check", fmt.Sprintf("%d scene/narration events saved without scene_check", n), campaign)
+			}
+			if n, ok := drift["dialogues_without_dialogue_check"].(int); ok && n > 0 {
+				add("warning", "dialogue_without_check", fmt.Sprintf("%d dialogue events saved without npc_dialogue_check", n), campaign)
+			}
+		}
 	}
 
 	criticals, warnings := 0, 0
@@ -592,6 +611,30 @@ func (s *StateService) SessionBriefing(campaign string) (map[string]any, error) 
 			for _, ev := range events {
 				fmt.Fprintf(&text, "- #%d [%s] %s\n", ev.Seq, ev.Kind, ev.Text)
 			}
+		}
+	}
+	// Active campaign threads.
+	if s.continuity != nil {
+		if threads, terr := s.continuity.ThreadList(campaign, "", true); terr == nil {
+			b["active_threads"] = threads
+			if len(threads) > 0 {
+				fmt.Fprintf(&text, "\n## Active threads\n")
+				for _, t := range threads {
+					fmt.Fprintf(&text, "- [%s] %s (%s)", t.Kind, t.Title, t.Status)
+					if t.NextPressure != "" {
+						fmt.Fprintf(&text, " — pressure: %s", t.NextPressure)
+					}
+					text.WriteString("\n")
+				}
+			}
+		}
+	}
+	// NPC knowledge coverage summary.
+	if s.knowledge != nil {
+		if health, kerr := s.knowledge.KnowledgeHealth(campaign); kerr == nil {
+			b["npc_knowledge"] = health
+			without := health["npcs_without_knowledge"]
+			fmt.Fprintf(&text, "\n## NPC knowledge\n- %v items across %v NPCs; without knowledge: %v\n", health["total_items"], health["npcs_with_knowledge"], without)
 		}
 	}
 	b["briefing"] = strings.TrimSpace(text.String())

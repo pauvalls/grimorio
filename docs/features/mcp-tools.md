@@ -92,6 +92,8 @@ damage application and state change is journaled.
 **Lore, canon, NPCs & relationships**
 - `lore_lookup` (canon + indexed markdown), `lore_reindex`, `canon_check` (dead/missing/transformed + key-item holder), `reveal_clue`, `record_decision`, `record_entity_change`
 - `npc_get`, `npc_list`, `npc_set_state`, `relationship_update`, `relationship_list`
+- `npc_knowledge_get|add|update|remove`, `npc_knowledge_seed`, `npc_dialogue_brief`, `npc_dialogue_check`, `npc_knowledge_share`, `npc_rumor_generate`, `npc_knowledge_health`, `npc_knowledge_export|import` (see [NPC Knowledge](npc-knowledge.md))
+- `scene_brief`, `scene_check` / `narration_check`, `thread_create|list|update|tick` (see [DM Continuity](dm-continuity.md))
 - `recap`, `dm_profile_get`, `dm_profile_set`, `scene_frame`, `npc_brief`, `repetition_check`, `spotlight_next`, `session_beat_plan`, `session_artifacts`
 
 **Reference data**
