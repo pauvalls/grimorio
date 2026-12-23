@@ -371,7 +371,7 @@ func (s *DMGService) TravelDay(campaign, terrain, pace string, days, navigatorMo
 	if pace == "" {
 		pace = "normal"
 	}
-	baseMiles := 24
+	var baseMiles int
 	switch pace {
 	case "slow":
 		baseMiles = 18

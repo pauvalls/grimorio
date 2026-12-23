@@ -969,7 +969,7 @@ func SkillModifier(skill string, scores map[string]int, proficient map[string]bo
 func SaveModifier(ability string, scores map[string]int, proficient []string, pb int) int {
 	mod := Modifier(scores[strings.ToLower(ability)])
 	for _, p := range proficient {
-		if strings.ToLower(p) == strings.ToLower(ability) {
+		if strings.EqualFold(p, ability) {
 			mod += pb
 			break
 		}

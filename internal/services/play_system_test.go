@@ -276,7 +276,6 @@ func TestSheetInventoryCurrencyXP(t *testing.T) {
 	if _, err := f.sheets.InventoryRemove(testCampaign, "Sera", "Potion of Healing", 99); err == nil {
 		t.Fatal("expected error removing more than available")
 	}
-	ch, _ = f.sheets.Get(testCampaign, "Sera")
 	for i := 0; i < 4; i++ {
 		if _, err := f.sheets.InventoryAdd(testCampaign, "Sera", "Ring "+string(rune('A'+i)), 1, "misc", "", 0); err != nil {
 			t.Fatal(err)
@@ -1330,7 +1329,6 @@ func TestCastSpellEndToEnd(t *testing.T) {
 	}
 
 	// Healing spell applies to sheet.
-	aria, _ = f.sheets.Get(testCampaign, "Aria")
 	if _, _, err := f.sheets.Damage(testCampaign, "Aria", 10, DamageOptions{}); err != nil {
 		t.Fatal(err)
 	}

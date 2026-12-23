@@ -2,7 +2,6 @@ package services
 
 import (
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 
@@ -214,8 +213,4 @@ func (s *EquipmentService) DistributeLoot(campaign string, coins domain.Currency
 		_ = s.store.AppendEvent(&play.Event{CampaignID: campaign, Kind: "loot_distributed", Text: fmt.Sprintf("Loot distributed among %s", strings.Join(names, ", ")), Data: map[string]any{"coins": coins, "items": len(items), "recipients": names}, Visibility: play.VisibilityPlayer, Refs: names})
 	}
 	return map[string]any{"campaign": campaign, "recipients": names, "per_recipient": perRecipient}, nil
-}
-
-func round2(v float64) float64 {
-	return math.Round(v*100) / 100
 }

@@ -112,17 +112,6 @@ func TestKeepHighLow(t *testing.T) {
 	if len(term.Kept) != 3 || len(term.Results) != 4 {
 		t.Fatalf("kh3 should keep 3 of 4: results=%v kept=%v", term.Results, term.Kept)
 	}
-	lowest := term.Results[0]
-	for _, v := range term.Results {
-		if v < lowest {
-			lowest = v
-		}
-	}
-	for _, v := range term.Kept {
-		if v == lowest && term.Results[0] != v {
-			// fine; lowest could appear twice, just ensure sum matches kept
-		}
-	}
 	sum := 0
 	for _, v := range term.Kept {
 		sum += v

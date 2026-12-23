@@ -249,16 +249,6 @@ func inferSchool(theme string) string {
 	return ""
 }
 
-func pickDiceExpr(list []string, level int) string {
-	if level < 0 {
-		level = 0
-	}
-	if level >= len(list) {
-		level = len(list) - 1
-	}
-	return list[level]
-}
-
 func extraDice(diceExpr string) string {
 	// "2d10" -> "1d10" (one extra die of the same size)
 	idx := strings.Index(diceExpr, "d")
@@ -267,8 +257,6 @@ func extraDice(diceExpr string) string {
 	}
 	return "1" + diceExpr[idx:]
 }
-
-var cantripScale = map[string][]string{"5th": {"1d10", "1d6"}, "11th": {"1d10", "1d6"}, "17th": {"1d10", "1d6"}}
 
 // GenerateSpell creates a DMG-balanced homebrew spell, persists it for the
 // campaign and returns it ready for play.
@@ -772,7 +760,7 @@ func (s *HomebrewService) GenerateClass(campaign string, opts ClassGenOptions) (
 		for _, f := range featureMap[lvl] {
 			names = append(names, f.Name)
 		}
-		tb.WriteString(fmt.Sprintf("| %d | +%d | %s |\n", lvl, rules5e.ProficiencyBonus(lvl), strings.Join(names, ", ")))
+		fmt.Fprintf(&tb, "| %d | +%d | %s |\n", lvl, rules5e.ProficiencyBonus(lvl), strings.Join(names, ", "))
 	}
 	roleBlurb := map[string]string{
 		"martial":    "You stand at the front line, trading blows and protecting your allies.",

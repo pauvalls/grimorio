@@ -245,9 +245,7 @@ func AnalyzeSpell(sp SRDSpell, slotLevel, casterLevel int) SpellResolution {
 	}
 	key := strings.ToLower(strings.TrimSpace(sp.Name))
 	if conds, ok := spellConditionOverrides[key]; ok {
-		for _, c := range conds {
-			res.TargetConditions = append(res.TargetConditions, c)
-		}
+		res.TargetConditions = append(res.TargetConditions, conds...)
 	}
 	if selfConds, ok := spellSelfOverrides[key]; ok {
 		res.SelfConditions = append(res.SelfConditions, selfConds...)

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -48,7 +47,8 @@ func newGoldenClient(t *testing.T, bin, home string) *goldenClient {
 		done := make(chan error, 1)
 		go func() { done <- gc.cmd.Wait() }()
 		select {
-		case <-done:
+		case err := <-done:
+			_ = err
 		case <-time.After(3 * time.Second):
 			_ = gc.cmd.Process.Kill()
 		}
@@ -293,7 +293,6 @@ func TestGoldenSessionEndToEnd(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(campaigns, campaign, "artifacts", "session-1.md")); err != nil {
 		t.Fatalf("artifact file missing: %v", err)
 	}
-	_ = fmt.Sprintf("golden session completed")
 }
 
 func minInt(a, b int) int {

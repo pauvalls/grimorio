@@ -342,7 +342,7 @@ func (s *SpellService) Cast(opts CastSpellOptions) (map[string]any, error) {
 	}
 	results := []map[string]any{}
 	targets := opts.Targets
-	if len(targets) == 0 && (res.HealExpr != "" || len(res.SelfConditions) > 0) && res.Attack == false && res.SaveAbility == "" {
+	if len(targets) == 0 && (res.HealExpr != "" || len(res.SelfConditions) > 0) && !res.Attack && res.SaveAbility == "" {
 		if res.HealExpr != "" {
 			targets = []string{opts.Caster}
 		}
@@ -644,7 +644,7 @@ func (s *SpellService) Cast(opts CastSpellOptions) (map[string]any, error) {
 		}
 		_ = s.store.AppendEvent(&play.Event{
 			CampaignID: opts.Campaign, Kind: "spell_cast", Actor: opts.Caster, Text: summary,
-			Data: map[string]any{"spell": opts.Spell.Name, "slot_level": slotLevel, "targets": results, "save_dc": out["save_dc"], "projectiles": res.Projectiles, "self_conditions": selfApplied},
+			Data:       map[string]any{"spell": opts.Spell.Name, "slot_level": slotLevel, "targets": results, "save_dc": out["save_dc"], "projectiles": res.Projectiles, "self_conditions": selfApplied},
 			Visibility: visibility, Refs: append([]string{opts.Spell.Name}, targets...),
 		})
 	}

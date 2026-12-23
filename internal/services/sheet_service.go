@@ -1205,15 +1205,15 @@ func (s *SheetService) DeathSave(campaign, name string) (*domain.Character, *Dea
 		return nil, nil, err
 	}
 	out := &DeathSaveOutcome{Roll: res.Total}
-	switch {
-	case res.Total == 20:
+	switch res.Total {
+	case 20:
 		out.Natural20 = true
 		out.Regained = true
 		c.HP.Current = 1
 		removeCondition(c, "unconscious")
 		removeCondition(c, "stable")
 		c.DeathSaves = domain.DeathSaves{}
-	case res.Total == 1:
+	case 1:
 		out.Natural1 = true
 		c.DeathSaves.Failures += 2
 	default:

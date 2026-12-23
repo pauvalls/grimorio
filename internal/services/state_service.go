@@ -617,7 +617,6 @@ func (s *StateService) SummarizeSession(campaign string, sessionNum int, apply b
 	if sessionNum <= 0 {
 		sessionNum = 1
 	}
-	parts := []string{}
 	// Session log decisions.
 	type decisionRow struct {
 		Description string
@@ -692,7 +691,6 @@ func (s *StateService) SummarizeSession(campaign string, sessionNum int, apply b
 	if len(summary) > 1500 {
 		summary = summary[:1497] + "..."
 	}
-	parts = append(parts, summary)
 	out := map[string]any{
 		"campaign": campaign, "session_num": sessionNum, "summary": summary,
 		"event_count": len(eventTexts), "applied": false, "existing_summary": existingSummary,
