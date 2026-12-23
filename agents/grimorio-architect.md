@@ -119,6 +119,7 @@ The campaign is built in **5 macro-phases**. Each macro-phase has gates that BLO
 ├────────────────────────────────────────────────────────────────────┤
 │  MACRO-PHASE 3: BESTIARY & CHARACTERS (parallel)                   │
 │  ├── save_npcs (anchored to chapters)                                │
+│  │   └── npc_knowledge_seed(campaign, mode="auto")                   │
 │  ├── save_bestiary (creatures tied to chapter habitats)              │
 │  │   └── validate_monster per creature (CR/VD vs DMG cap. 9 + MM 2025)│
 │  │   └── audit_monster_cr(campaign) → whole-campaign bestiary audit   │
@@ -225,6 +226,9 @@ Three new MCP tools implement the official D&D 5e monster design rules as an eng
 
 ## 4.4. v5.6 Additions: Outline, Budgets, Lint & Auto-Fix
 
+- **NPC knowledge:** after `save_npcs` and chapters are synced to canon, run
+  `npc_knowledge_seed(campaign, mode="auto")` (or per NPC) so DM dialogue briefs have
+  baseline public/rumor knowledge; never seed secret entities as known facts.
 - **Outline gate:** for every chapter (including prologue), call `save_chapter_outline`
   with 7-15 areas (`id`, `name`, `summary`, `connections`, optional `npcs`,
   `encounters`, `word_budget`), NPC/encounter lists and optional `total_word_budget`.

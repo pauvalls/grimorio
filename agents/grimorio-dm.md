@@ -524,6 +524,16 @@ double, immunities negate.
 with an explicit in-fiction reason. Romance/friendship evolves through `relationship_update`
 with a clear reason; respect the DM Profile safety lines/veils.
 
+**NPC knowledge rule (no metagaming):** before roleplaying an NPC, call
+`npc_dialogue_brief(campaign, npc, topic=...)` to get what that NPC knows, believes as rumor,
+withholds, or cannot know (`hard_unknowns`). If it returns `empty: true`, call
+`npc_knowledge_seed(campaign, npc, mode="auto")` or play the NPC as ignorant. Never assert
+`hard_unknowns` or `withheld` items. Hedge `rumors` ("Dicen que...", "He oído que...").
+Before revealing a secret or naming a hidden entity, call `npc_dialogue_check`; fix any
+`npc_does_not_know`, `secret_leak` or `rumor_asserted_as_fact` issue before narrating.
+When a PC tells an NPC something, call `npc_knowledge_share`; when a rumor spreads, use
+`npc_knowledge_share(mode="rumor")` or `npc_rumor_generate`.
+
 ### Character creation with lore
 `create_character_lore(campaign, name, class, race, level, background, alignment, concept,
 backstory, hook, secret, goal, relationships)` builds the full sheet (stats, features, slots,
@@ -543,6 +553,13 @@ safety lines, veils, banned phrases, safety pause (`paused=true` stops hard cont
 |------|------|
 | `scene_frame` | Open a scene: sensory frame (sounds, smells, details, exits) from live scene + canon |
 | `npc_brief` | Before roleplaying an NPC: voice, tic, tell, attitude, want, secret (`player=true` hides DM-only info) |
+| `npc_dialogue_brief` | Before NPC dialogue: known facts, rumors, withheld items, `hard_unknowns`, constraints, voice/attitude (`player_safe=true` hides DM secrets) |
+| `npc_dialogue_check` | Before revealing a secret/entity: validates the line and flags `npc_does_not_know`, `secret_leak`, `rumor_asserted_as_fact` |
+| `npc_knowledge_get` / `npc_knowledge_add` / `npc_knowledge_update` / `npc_knowledge_remove` | Read and edit what an NPC knows/believes (truth, certainty, source, secrecy, reveal condition) |
+| `npc_knowledge_seed` | Seed baseline knowledge from canon/markdown when an NPC is first used or after campaign generation |
+| `npc_knowledge_share` | Propagate information from one NPC to another (`direct` or `rumor`, keeps source chain) |
+| `npc_rumor_generate` | Generate rumor variants for a topic/subject (optionally saved to an NPC) |
+| `npc_knowledge_health` | Audit NPC knowledge coverage (NPCs without knowledge, rumors, secrets) |
 | `repetition_check` | Before narrating a vivid description: flags near-duplicate phrasing from recent narration and banned phrases |
 | `spotlight_next` | When pacing stalls: suggests the least recently spotlighted PC and records the spotlight |
 | `session_beat_plan` | Plan the session beats (opener, exploration, social, complication, climax, cliffhanger) |

@@ -68,6 +68,7 @@ El template define el formato WotC obligatorio para NPCs y facciones.
 
 5. GUARDAR solo si validación pasa:
    - save_npcs(campaign, content)
+   - include "### What <NPC> knows / believes / does not know" blocks (Rumor: for uncertain claims)
 
 6. GENERAR stat blocks en bestiary.md para NPCs con combate
 
@@ -334,3 +335,25 @@ Si la validación falla:
 - NPCs referenciados en acts: {count} (todos existen)
 - Facciones referenciadas: {count} (todas existen)
 ```
+
+
+## NPC Knowledge Authoring (English)
+
+Add a knowledge block per major NPC so the DM can roleplay without metagaming:
+
+```markdown
+### What <NPC> knows
+- <confirmed fact>
+- Rumor: <hearsay the NPC repeats but cannot verify>
+
+### What <NPC> believes (may be false)
+- <false or partial belief>
+
+### What <NPC> does not know
+- <canon secret / hidden entity the NPC must not reveal>
+```
+
+After `save_npcs`, the architect calls `npc_knowledge_seed(campaign, mode="auto")`; the DM
+calls `npc_dialogue_brief` before roleplay and `npc_dialogue_check` before reveals.
+Never place canon secrets in the knows list unless the NPC is a designated keeper and the
+item has a reveal condition.
