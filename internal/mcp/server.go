@@ -242,6 +242,10 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	knowledgeService := services.NewKnowledgeService(cfg.OutputDir, loreService, expressionService)
 	knowledgeHandlers := handlers.NewKnowledgeHandlers(knowledgeService)
 	dmgService := services.NewDMGService(playRoller, playStore, sheetService)
+	loreService.SetKnowledgeService(knowledgeService)
+	stateService.SetKnowledgeService(knowledgeService)
+	playHandlers.SetKnowledgeService(knowledgeService)
+	dmgService.SetKnowledgeService(knowledgeService)
 	rulesService := services.NewRulesService()
 	dmgHandlers := handlers.NewDMGHandlers(dmgService, rulesService)
 	homebrewService := services.NewHomebrewService(cfg.OutputDir, playRoller)
@@ -950,11 +954,12 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), playHandlers.HandleLiveStatePatch())
 
 	s.AddTool(mcp.NewTool("journal_append",
-		mcp.WithDescription("Append an event to the campaign journal"),
+		mcp.WithDescription("Append an event to the campaign journal. For kind=dialogue/npc_dialogue/roleplay with npc, runs npc_dialogue_check before saving (blocks on unknown/secret leak) and attaches the check; rumor/public_event/clue_revealed diffuse to matching NPC knowledge when configured."),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
-		mcp.WithString("kind", mcp.Required(), mcp.Description("Event kind, e.g. scene, note, decision")),
+		mcp.WithString("kind", mcp.Required(), mcp.Description("Event kind, e.g. scene, note, decision, dialogue, npc_dialogue, rumor, public_event")),
 		mcp.WithString("text", mcp.Description("Event text")),
 		mcp.WithString("actor", mcp.Description("Actor")),
+		mcp.WithString("npc", mcp.Description("Optional NPC id/name; enables NPC dialogue validation for dialogue kinds")),
 		mcp.WithString("visibility", mcp.Description("dm or player")),
 		mcp.WithNumber("session_num", mcp.Description("Session number")),
 		mcp.WithArray("refs", mcp.Description("Referenced entity/clue ids")),
@@ -1500,6 +1505,19 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithDescription("Audit NPC knowledge coverage: total items, rumors, secrets and canon NPCs without knowledge entries"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 	), knowledgeHandlers.HandleKnowledgeHealth())
+
+	s.AddTool(mcp.NewTool("npc_knowledge_export",
+		mcp.WithDescription("Export the campaign NPC knowledge state as JSON (schema_version, revision, items)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), knowledgeHandlers.HandleNpcKnowledgeExport())
+
+	s.AddTool(mcp.NewTool("npc_knowledge_import",
+		mcp.WithDescription("Import NPC knowledge items from JSON (items array or exported state object); resolves NPC names/ids and skips duplicates unless replace=true"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithArray("items", mcp.Description("Array of knowledge item objects")),
+		mcp.WithObject("state", mcp.Description("Exported state object containing an items array")),
+		mcp.WithBoolean("replace", mcp.Description("Replace all existing knowledge instead of merging")),
+	), knowledgeHandlers.HandleNpcKnowledgeImport())
 
 	s.AddTool(mcp.NewTool("repetition_check",
 		mcp.WithDescription("Compare narration text against recent narration and banned phrases to avoid repeating phrasing"),

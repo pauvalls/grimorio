@@ -24,7 +24,11 @@ type StateService struct {
 	narrative *NarrativeStateService
 	store     *play.Store
 	sheets    *SheetService
+	knowledge *KnowledgeService
 }
+
+// SetKnowledgeService wires NPC knowledge summary into session_briefing.
+func (s *StateService) SetKnowledgeService(k *KnowledgeService) { s.knowledge = k }
 
 // NewStateService creates the state service.
 func NewStateService(baseDir string, chars repository.CharacterRepository, canonRepo repository.CanonRepository, narrative *NarrativeStateService, store *play.Store, sheets *SheetService) *StateService {
@@ -592,6 +596,14 @@ func (s *StateService) SessionBriefing(campaign string) (map[string]any, error) 
 			for _, ev := range events {
 				fmt.Fprintf(&text, "- #%d [%s] %s\n", ev.Seq, ev.Kind, ev.Text)
 			}
+		}
+	}
+	// NPC knowledge coverage summary.
+	if s.knowledge != nil {
+		if health, kerr := s.knowledge.KnowledgeHealth(campaign); kerr == nil {
+			b["npc_knowledge"] = health
+			without := health["npcs_without_knowledge"]
+			fmt.Fprintf(&text, "\n## NPC knowledge\n- %v items across %v NPCs; without knowledge: %v\n", health["total_items"], health["npcs_with_knowledge"], without)
 		}
 	}
 	b["briefing"] = strings.TrimSpace(text.String())

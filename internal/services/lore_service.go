@@ -42,7 +42,11 @@ type LoreService struct {
 	chars        repository.CharacterRepository
 	store        *play.Store
 	baseDir      string
+	knowledge    *KnowledgeService
 }
+
+// SetKnowledgeService wires optional knowledge propagation hooks.
+func (s *LoreService) SetKnowledgeService(k *KnowledgeService) { s.knowledge = k }
 
 // NewLoreService creates a LoreService. An optional campaigns base directory
 // enables indexed search over campaign markdown files.
@@ -218,6 +222,9 @@ func (s *LoreService) RevealClue(campaign, clueID, description, sourceAct string
 		return nil, err
 	}
 	s.journal(&play.Event{CampaignID: campaign, Kind: "clue_revealed", SessionNum: session, Text: fmt.Sprintf("Clue revealed: %s — %s", clueID, description), Visibility: play.VisibilityPlayer, Refs: []string{clueID}})
+	if s.knowledge != nil {
+		_, _ = s.knowledge.OnClueRevealed(campaign, clueID, description)
+	}
 	return st, nil
 }
 

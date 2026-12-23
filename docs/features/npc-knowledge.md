@@ -36,6 +36,17 @@ not contradict canon.
 | `npc_knowledge_share` | Share a belief between NPCs (`direct` keeps certainty; `rumor` degrades certainty and records `rumor_from:<npc>`) |
 | `npc_rumor_generate` | Generate rumor variants for a topic/subject (optionally saved to an NPC) |
 | `npc_knowledge_health` | Report coverage (NPCs without knowledge), rumors and secrets |
+| `npc_knowledge_export` / `npc_knowledge_import` | JSON backup/restore of the campaign knowledge state (merge or replace) |
+
+### Integration points
+
+- `npc_get` includes a `knowledge` summary (`count`, `known`, `rumors`, `secrets`, `topics`, `hard_unknowns`).
+- `session_briefing` includes `npc_knowledge` coverage (`total_items`, NPCs without knowledge, rumors/secrets) and a text section.
+- `journal_append(kind="dialogue"|"npc_dialogue"|"roleplay", npc=...)` runs `npc_dialogue_check` before saving; blocking issues return `saved:false` with structured issues instead of appending. Passing dialogues attach `dialogue_check` to event data.
+- `reveal_clue` diffuses the revealed clue as a rumor to NPCs with matching topics (source `revealed_clue:<id>`).
+- `journal_append` with kind `rumor`/`public_event`/`clue_revealed` diffuses to matching existing-knowledge NPCs.
+- `time_advance` (and travel/downtime that advance a day+) spreads existing public rumors one hop to NPCs sharing topics (source `rumor_from:<npc>`), capped at 30 additions.
+- Metrics: `npc_dialogue_brief` and `npc_dialogue_check` emit events into `state/run_metrics.jsonl` (`metrics_summary`).
 
 ## Example: guard, lighthouse and Néboa
 

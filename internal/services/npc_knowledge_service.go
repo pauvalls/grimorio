@@ -235,6 +235,304 @@ func itemsForNPC(st *domain.NPCKnowledgeState, npcID, npcName string) []domain.N
 	return out
 }
 
+func (s *KnowledgeService) recordMetric(campaign, phase, tool string, start time.Time, outcome string, issues int) {
+	if s.baseDir == "" || campaign == "" {
+		return
+	}
+	_ = NewMetricsService(s.baseDir).Record(RunMetric{
+		Campaign: campaign, Phase: phase, Tool: tool,
+		DurationMS: time.Since(start).Milliseconds(), Issues: issues, Outcome: outcome,
+	})
+}
+
+// NpcKnowledgeSummary returns compact counts/lists for npc_get/session_briefing.
+func (s *KnowledgeService) NpcKnowledgeSummary(campaign, npc string) (map[string]any, error) {
+	if campaign == "" || npc == "" {
+		return nil, fmt.Errorf("campaign and npc are required")
+	}
+	s.mu.Lock()
+	st, err := s.loadState(campaign)
+	s.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	id, name, _ := s.resolveNPC(campaign, npc)
+	items := itemsForNPC(st, id, name)
+	known, rumors, secrets := 0, 0, 0
+	topics := map[string]bool{}
+	for _, it := range items {
+		if isRumorItem(it) {
+			rumors++
+		} else {
+			known++
+		}
+		if it.SecretLevel == domain.KnowledgeSecretSecret || it.SecretLevel == domain.KnowledgeSecretDMOnly {
+			secrets++
+		}
+		for _, t := range it.Topics {
+			topics[t] = true
+		}
+	}
+	topicList := make([]string, 0, len(topics))
+	for t := range topics {
+		topicList = append(topicList, t)
+	}
+	sort.Strings(topicList)
+	hard := secretEntityUnknowns(s.canonDoc(campaign), items)
+	if len(hard) > 10 {
+		hard = hard[:10]
+	}
+	return map[string]any{
+		"npc_id": id, "name": name, "count": len(items),
+		"known": known, "rumors": rumors, "secrets": secrets,
+		"topics": topicList, "hard_unknowns": hard,
+	}, nil
+}
+
+// KnowledgeExport returns a copy of the campaign knowledge state for backup/import.
+func (s *KnowledgeService) KnowledgeExport(campaign string) (*domain.NPCKnowledgeState, error) {
+	if campaign == "" {
+		return nil, fmt.Errorf("campaign is required")
+	}
+	s.mu.Lock()
+	st, err := s.loadState(campaign)
+	s.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	out := *st
+	out.Items = append([]domain.NPCKnowledgeItem{}, st.Items...)
+	return &out, nil
+}
+
+// KnowledgeImport merges (or replaces) items from a JSON export. NPC ids/names
+// are resolved against canon when possible; duplicate ids/claims are skipped.
+func (s *KnowledgeService) KnowledgeImport(campaign string, items []domain.NPCKnowledgeItem, replace bool) (map[string]any, error) {
+	if campaign == "" {
+		return nil, fmt.Errorf("campaign is required")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.loadState(campaign)
+	if err != nil {
+		return nil, err
+	}
+	if replace {
+		st.Items = []domain.NPCKnowledgeItem{}
+	}
+	existing := map[string]bool{}
+	ids := map[string]bool{}
+	for _, it := range st.Items {
+		existing[strings.ToLower(it.NPCID)+"|"+strings.ToLower(it.SubjectID)+"|"+strings.ToLower(it.Claim)] = true
+		ids[strings.ToLower(it.ID)] = true
+	}
+	imported, skipped := 0, 0
+	now := time.Now().UTC()
+	for _, it := range items {
+		id, name, _ := s.resolveNPC(campaign, it.NPCID)
+		if strings.TrimSpace(id) != "" {
+			it.NPCID = id
+		} else if strings.TrimSpace(name) != "" {
+			it.NPCID = name
+		}
+		if err := it.Validate(); err != nil {
+			skipped++
+			continue
+		}
+		key := strings.ToLower(it.NPCID) + "|" + strings.ToLower(it.SubjectID) + "|" + strings.ToLower(it.Claim)
+		if existing[key] {
+			skipped++
+			continue
+		}
+		if it.ID == "" || ids[strings.ToLower(it.ID)] {
+			it.ID = nextKnowledgeID(st, it.NPCID)
+		}
+		if it.CreatedAt.IsZero() {
+			it.CreatedAt = now
+		}
+		it.UpdatedAt = now
+		st.Items = append(st.Items, it)
+		existing[key] = true
+		ids[strings.ToLower(it.ID)] = true
+		imported++
+	}
+	if err := s.saveState(st); err != nil {
+		return nil, err
+	}
+	s.recordEvent(campaign, "npc_knowledge_import", fmt.Sprintf("Imported %d knowledge entries (%d skipped)", imported, skipped), map[string]any{"imported": imported, "skipped": skipped, "replace": replace})
+	return map[string]any{
+		"campaign": campaign, "imported": imported, "skipped": skipped,
+		"replace": replace, "total_items": len(st.Items), "revision": st.Revision,
+	}, nil
+}
+
+// diffuseClaimLocked copies a claim as a rumor to existing-knowledge NPCs whose
+// topics/role/faction overlap the claim keywords. Caller must hold s.mu.
+func (s *KnowledgeService) diffuseClaimLocked(st *domain.NPCKnowledgeState, doc *domain.CanonDocument, claim, subjectID, source, certainty, secretLevel string, excludeNPC string, maxAdd int) int {
+	if strings.TrimSpace(claim) == "" || maxAdd <= 0 {
+		return 0
+	}
+	keywords := knowledgeKeywords(claim)
+	if len(keywords) == 0 {
+		return 0
+	}
+	added := 0
+	existing := map[string]bool{}
+	for _, it := range st.Items {
+		existing[strings.ToLower(it.NPCID)+"|"+strings.ToLower(it.SubjectID)+"|"+strings.ToLower(it.Claim)] = true
+	}
+	targets := []struct{ id, name, role, faction string }{}
+	if doc != nil {
+		for _, e := range doc.Entities {
+			if e.Type != domain.EntityTypeNPC {
+				continue
+			}
+			faction, _ := e.Properties["faction"].(string)
+			targets = append(targets, struct{ id, name, role, faction string }{e.ID, e.Name, e.Role, faction})
+		}
+	}
+	for _, target := range targets {
+		if added >= maxAdd {
+			break
+		}
+		if strings.EqualFold(target.id, excludeNPC) || strings.EqualFold(target.name, excludeNPC) {
+			continue
+		}
+		tItems := itemsForNPC(st, target.id, target.name)
+		if len(tItems) == 0 {
+			continue // optional diffusion: only NPCs already modelled with knowledge
+		}
+		hay := strings.ToLower(target.name + " " + target.role + " " + target.faction)
+		for _, ti := range tItems {
+			hay += " " + strings.ToLower(ti.Claim+" "+strings.Join(ti.Topics, " ")+" "+ti.SubjectID)
+		}
+		match := false
+		for _, kw := range keywords {
+			if len(kw) >= 4 && strings.Contains(hay, kw) {
+				match = true
+				break
+			}
+		}
+		if !match {
+			continue
+		}
+		key := strings.ToLower(target.id) + "|" + strings.ToLower(subjectID) + "|" + strings.ToLower(claim)
+		if existing[key] {
+			continue
+		}
+		it := domain.NPCKnowledgeItem{
+			NPCID: target.id, Claim: claim, SubjectID: subjectID,
+			Topics: append([]string{}, keywords...), TruthStatus: domain.KnowledgeTruthTrue,
+			Certainty: certainty, Source: source, SecretLevel: secretLevel,
+		}
+		if it.Certainty == "" {
+			it.Certainty = domain.KnowledgeCertaintyRumor
+		}
+		if it.SecretLevel == "" {
+			it.SecretLevel = domain.KnowledgeSecretPublic
+		}
+		domain.NormalizeKnowledgeItem(&it)
+		if err := it.Validate(); err != nil {
+			continue
+		}
+		it.ID = nextKnowledgeID(st, target.id)
+		now := time.Now().UTC()
+		it.CreatedAt, it.UpdatedAt = now, now
+		st.Items = append(st.Items, it)
+		existing[key] = true
+		added++
+	}
+	return added
+}
+
+// OnClueRevealed diffuses a revealed clue as a rumor to relevant NPCs.
+func (s *KnowledgeService) OnClueRevealed(campaign, clueID, description string) (int, error) {
+	if campaign == "" || strings.TrimSpace(description) == "" {
+		return 0, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.loadState(campaign)
+	if err != nil {
+		return 0, err
+	}
+	doc := s.canonDoc(campaign)
+	added := s.diffuseClaimLocked(st, doc, description, "clue:"+clueID, "revealed_clue:"+clueID, domain.KnowledgeCertaintyRumor, domain.KnowledgeSecretPublic, "", 20)
+	if added > 0 {
+		if err := s.saveState(st); err != nil {
+			return 0, err
+		}
+	}
+	return added, nil
+}
+
+// OnJournalEvent diffuses public rumor/clue events appended to the journal.
+func (s *KnowledgeService) OnJournalEvent(campaign, kind, text string, refs []string) (int, error) {
+	if campaign == "" || strings.TrimSpace(text) == "" {
+		return 0, nil
+	}
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "rumor", "public_event", "clue_revealed":
+	default:
+		return 0, nil
+	}
+	subject := ""
+	if len(refs) > 0 {
+		subject = "journal:" + refs[0]
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.loadState(campaign)
+	if err != nil {
+		return 0, err
+	}
+	doc := s.canonDoc(campaign)
+	added := s.diffuseClaimLocked(st, doc, text, subject, "journal:"+kind, domain.KnowledgeCertaintyRumor, domain.KnowledgeSecretPublic, "", 20)
+	if added > 0 {
+		if err := s.saveState(st); err != nil {
+			return 0, err
+		}
+	}
+	return added, nil
+}
+
+// OnTimeAdvanced spreads existing public rumors one hop through matching NPCs.
+func (s *KnowledgeService) OnTimeAdvanced(campaign string, days int) (int, error) {
+	if campaign == "" || days <= 0 {
+		return 0, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.loadState(campaign)
+	if err != nil {
+		return 0, err
+	}
+	doc := s.canonDoc(campaign)
+	snapshot := append([]domain.NPCKnowledgeItem{}, st.Items...)
+	added := 0
+	for _, it := range snapshot {
+		if added >= 30 {
+			break
+		}
+		if it.SecretLevel != domain.KnowledgeSecretPublic || !isRumorItem(it) {
+			continue
+		}
+		source := it.NPCID
+		certainty := domain.KnowledgeCertaintyRumor
+		if it.Certainty == domain.KnowledgeCertaintyHearsay {
+			certainty = domain.KnowledgeCertaintyRumor
+		}
+		n := s.diffuseClaimLocked(st, doc, it.Claim, it.SubjectID, "rumor_from:"+source, certainty, domain.KnowledgeSecretPublic, source, 30-added)
+		added += n
+	}
+	if added > 0 {
+		if err := s.saveState(st); err != nil {
+			return 0, err
+		}
+	}
+	return added, nil
+}
+
 // KnowledgeAdd adds a belief/knowledge item for an NPC.
 func (s *KnowledgeService) KnowledgeAdd(campaign string, item domain.NPCKnowledgeItem) (*domain.NPCKnowledgeItem, error) {
 	if campaign == "" {
@@ -530,6 +828,7 @@ func secretEntityUnknowns(doc *domain.CanonDocument, items []domain.NPCKnowledge
 // DialogueBrief bundles everything the DM needs to roleplay an NPC without
 // leaking knowledge they don't have.
 func (s *KnowledgeService) DialogueBrief(campaign, npc, topic string, trust int, listenerFaction string, playerSafe bool, maxItems int) (map[string]any, error) {
+	start := time.Now()
 	if campaign == "" || npc == "" {
 		return nil, fmt.Errorf("campaign and npc are required")
 	}
@@ -644,6 +943,7 @@ func (s *KnowledgeService) DialogueBrief(campaign, npc, topic string, trust int,
 		out["empty"] = true
 		out["warning"] = "No knowledge entries for this NPC/topic yet. Call npc_knowledge_seed before roleplaying or keep the NPC ignorant."
 	}
+	s.recordMetric(campaign, "npc_dialogue_brief", "npc_dialogue_brief", start, "ok", len(hardUnknowns))
 	return out, nil
 }
 
@@ -665,6 +965,7 @@ func containsHedge(text string) bool {
 
 // DialogueCheck validates a proposed NPC line against their knowledge.
 func (s *KnowledgeService) DialogueCheck(campaign, npc, text string) (map[string]any, error) {
+	start := time.Now()
 	if campaign == "" || npc == "" || strings.TrimSpace(text) == "" {
 		return nil, fmt.Errorf("campaign, npc and text are required")
 	}
@@ -759,6 +1060,11 @@ func (s *KnowledgeService) DialogueCheck(campaign, npc, text string) (map[string
 			blocking++
 		}
 	}
+	outcome := "valid"
+	if blocking > 0 {
+		outcome = "invalid"
+	}
+	s.recordMetric(campaign, "npc_dialogue_check", "npc_dialogue_check", start, outcome, len(issues))
 	return map[string]any{
 		"campaign": campaign, "npc_id": id, "name": name,
 		"valid": blocking == 0, "issues": issues, "hedged": hasHedge,

@@ -533,6 +533,10 @@ Before revealing a secret or naming a hidden entity, call `npc_dialogue_check`; 
 `npc_does_not_know`, `secret_leak` or `rumor_asserted_as_fact` issue before narrating.
 When a PC tells an NPC something, call `npc_knowledge_share`; when a rumor spreads, use
 `npc_knowledge_share(mode="rumor")` or `npc_rumor_generate`.
+When saving NPC dialogue with `journal_append(kind="npc_dialogue", npc=..., text=...)`, the
+server runs `npc_dialogue_check` automatically and refuses to append on unknown/secret leaks.
+`journal_append` with kind `rumor`/`public_event` and `reveal_clue` diffuse to matching NPCs;
+advancing a day with `time_advance` spreads existing public rumors one hop.
 
 ### Character creation with lore
 `create_character_lore(campaign, name, class, race, level, background, alignment, concept,
@@ -560,6 +564,7 @@ safety lines, veils, banned phrases, safety pause (`paused=true` stops hard cont
 | `npc_knowledge_share` | Propagate information from one NPC to another (`direct` or `rumor`, keeps source chain) |
 | `npc_rumor_generate` | Generate rumor variants for a topic/subject (optionally saved to an NPC) |
 | `npc_knowledge_health` | Audit NPC knowledge coverage (NPCs without knowledge, rumors, secrets) |
+| `npc_knowledge_export` / `npc_knowledge_import` | Backup/import the campaign NPC knowledge state as JSON |
 | `repetition_check` | Before narrating a vivid description: flags near-duplicate phrasing from recent narration and banned phrases |
 | `spotlight_next` | When pacing stalls: suggests the least recently spotlighted PC and records the spotlight |
 | `session_beat_plan` | Plan the session beats (opener, exploration, social, complication, climax, cliffhanger) |

@@ -2,10 +2,13 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/pauvalls/grimorio/internal/dice"
 	"github.com/pauvalls/grimorio/internal/domain"
 	"github.com/pauvalls/grimorio/internal/play"
 	"github.com/pauvalls/grimorio/internal/repository"
@@ -33,6 +36,7 @@ func newKnowledgeFixture(t *testing.T) *knowledgeFixture {
 	profile := NewProfileService(dir)
 	expr := NewExpressionService(lore, profile, store, charRepo)
 	svc := NewKnowledgeService(dir, lore, expr)
+	lore.SetKnowledgeService(svc)
 
 	doc := &domain.CanonDocument{
 		SchemaVersion: domain.SchemaVersionV2,
@@ -273,4 +277,127 @@ func TestKnowledgeSeedMarkdownAndAuto(t *testing.T) {
 		t.Fatalf("rumor search failed: %+v", items)
 	}
 	_ = context.Background()
+}
+
+func TestKnowledgePropagationHooksAndBriefingSummary(t *testing.T) {
+	f := newKnowledgeFixture(t)
+	// Guard already has knowledge about the lighthouse; clue diffusion should reach him.
+	if _, err := f.svc.KnowledgeAdd(knowledgeCampaign, domain.NPCKnowledgeItem{
+		NPCID: "npc-tome", Claim: "El faro lleva tres años encendido", SubjectID: "fact-luz",
+		Topics: []string{"faro", "luz"}, TruthStatus: "true", Certainty: "confirmed", SecretLevel: "public",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.KnowledgeAdd(knowledgeCampaign, domain.NPCKnowledgeItem{
+		NPCID: "npc-sailor", Claim: "Xoán conoce el faro y el puerto", SubjectID: "self",
+		Topics: []string{"faro", "puerto"}, TruthStatus: "true", Certainty: "confirmed", SecretLevel: "public",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.lore.RevealClue(knowledgeCampaign, "clue-faro", "El faro emite una luz verde que no guía a los barcos", "act-1", false); err != nil {
+		t.Fatalf("RevealClue: %v", err)
+	}
+	guardItems, _ := f.svc.KnowledgeGet(knowledgeCampaign, "npc-tome", "clue-faro", true)
+	if guardItems["count"].(int) != 1 {
+		t.Fatalf("expected clue hook to add knowledge to guard: %+v", guardItems)
+	}
+	first := guardItems["items"].([]map[string]any)[0]
+	if first["source"] != "revealed_clue:clue-faro" || first["certainty"] != "rumor" {
+		t.Fatalf("clue diffusion metadata wrong: %+v", first)
+	}
+
+	// Time advance spreads existing public rumor to NPCs sharing a topic.
+	rumor, err := f.svc.KnowledgeAdd(knowledgeCampaign, domain.NPCKnowledgeItem{
+		NPCID: "npc-tome", Claim: "El faro atrae barcos perdidos", SubjectID: "rumor-faro",
+		Topics: []string{"faro", "barcos"}, TruthStatus: "uncertain", Certainty: "rumor", SecretLevel: "public",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dmg := NewDMGService(dice.NewSeeded(3), f.lore.store, nil)
+	dmg.SetKnowledgeService(f.svc)
+	if _, err := dmg.AdvanceTime(knowledgeCampaign, 1, 0, 0, "test day"); err != nil {
+		t.Fatalf("AdvanceTime: %v", err)
+	}
+	sailorItems, _ := f.svc.KnowledgeGet(knowledgeCampaign, "npc-sailor", "barcos", true)
+	if sailorItems["count"].(int) == 0 {
+		t.Fatalf("expected time hook to spread rumor to sailor: %+v", sailorItems)
+	}
+	foundSpread := false
+	for _, raw := range sailorItems["items"].([]map[string]any) {
+		if raw["source"] == "rumor_from:npc-tome" && raw["id"] != rumor.ID {
+			foundSpread = true
+		}
+	}
+	if !foundSpread {
+		t.Fatalf("time propagation metadata missing: %+v", sailorItems["items"])
+	}
+
+	// session_briefing includes knowledge summary.
+	stateSvc := NewStateService(f.dir, f.lore.chars, f.lore.canonRepo, f.lore.stateService, f.lore.store, nil)
+	stateSvc.SetKnowledgeService(f.svc)
+	brief, err := stateSvc.SessionBriefing(knowledgeCampaign)
+	if err != nil {
+		t.Fatalf("SessionBriefing: %v", err)
+	}
+	if brief["npc_knowledge"] == nil || !strings.Contains(brief["briefing"].(string), "NPC knowledge") {
+		t.Fatalf("briefing missing NPC knowledge summary: %+v", brief)
+	}
+
+	// npc_get-style summary.
+	sum, err := f.svc.NpcKnowledgeSummary(knowledgeCampaign, "npc-tome")
+	if err != nil || sum["count"].(int) < 2 || sum["rumors"].(int) < 1 {
+		t.Fatalf("summary wrong: %v %+v", err, sum)
+	}
+
+	// Metrics record brief + check.
+	if _, err := f.svc.DialogueBrief(knowledgeCampaign, "npc-tome", "", 0, "", false, 8); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.DialogueCheck(knowledgeCampaign, "npc-tome", "Dicen que el faro atrae barcos perdidos."); err != nil {
+		t.Fatal(err)
+	}
+	metrics, err := NewMetricsService(f.dir).Summary(knowledgeCampaign)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(metrics)
+	if !strings.Contains(string(raw), "npc_dialogue_brief") || !strings.Contains(string(raw), "npc_dialogue_check") {
+		t.Fatalf("knowledge metrics missing: %s", raw)
+	}
+}
+
+func TestKnowledgeExportImportService(t *testing.T) {
+	f := newKnowledgeFixture(t)
+	if _, err := f.svc.KnowledgeAdd(knowledgeCampaign, domain.NPCKnowledgeItem{
+		NPCID: "npc-tome", Claim: "El faro lleva tres años", SubjectID: "fact-luz",
+		Topics: []string{"faro"}, TruthStatus: "true", Certainty: "confirmed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	exported, err := f.svc.KnowledgeExport(knowledgeCampaign)
+	if err != nil || len(exported.Items) != 1 || exported.Revision == 0 {
+		t.Fatalf("export wrong: %v %+v", err, exported)
+	}
+	// Importing same state skips duplicate.
+	res, err := f.svc.KnowledgeImport(knowledgeCampaign, exported.Items, false)
+	if err != nil || res["imported"].(int) != 0 || res["skipped"].(int) != 1 {
+		t.Fatalf("idempotent import wrong: %v %+v", err, res)
+	}
+	// Replace import resolves NPC name to canonical ID.
+	res2, err := f.svc.KnowledgeImport(knowledgeCampaign, []domain.NPCKnowledgeItem{{
+		NPCID: "Guardia Tome", Claim: "El puerto cierra de noche", SubjectID: "fact-puerto",
+		Topics: []string{"puerto"}, TruthStatus: "true", Certainty: "believed",
+	}}, true)
+	if err != nil || res2["imported"].(int) != 1 || res2["total_items"].(int) != 1 {
+		t.Fatalf("replace import wrong: %v %+v", err, res2)
+	}
+	got, _ := f.svc.KnowledgeGet(knowledgeCampaign, "npc-tome", "", true)
+	if got["count"].(int) != 1 {
+		t.Fatalf("expected only replaced item: %+v", got)
+	}
+	items := got["items"].([]map[string]any)
+	if items[0]["npc_id"] != "npc-tome" {
+		t.Fatalf("import did not resolve npc name: %+v", items[0])
+	}
 }

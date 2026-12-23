@@ -235,3 +235,55 @@ func (h *KnowledgeHandlers) HandleKnowledgeHealth() server.ToolHandlerFunc {
 		return playJSON(res), nil
 	}
 }
+
+// HandleNpcKnowledgeExport handles npc_knowledge_export.
+func (h *KnowledgeHandlers) HandleNpcKnowledgeExport() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		st, err := h.service.KnowledgeExport(getStringArg(args, "campaign"))
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(st), nil
+	}
+}
+
+// HandleNpcKnowledgeImport handles npc_knowledge_import.
+func (h *KnowledgeHandlers) HandleNpcKnowledgeImport() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		items := []domain.NPCKnowledgeItem{}
+		collect := func(list []any) {
+			for _, raw := range list {
+				m, ok := raw.(map[string]any)
+				if !ok {
+					continue
+				}
+				items = append(items, knowledgeItemFromArgs(m))
+			}
+		}
+		if state, ok := args["state"].(map[string]any); ok {
+			if list, ok := state["items"].([]any); ok {
+				collect(list)
+			}
+		}
+		if list, ok := args["items"].([]any); ok {
+			collect(list)
+		}
+		if len(items) == 0 {
+			return mcp.NewToolResultError("items (or state.items) array is required"), nil
+		}
+		res, err := h.service.KnowledgeImport(campaign, items, getBoolArg(args, "replace"))
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(res), nil
+	}
+}
