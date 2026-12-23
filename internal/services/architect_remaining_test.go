@@ -351,3 +351,58 @@ func lintFixtureAreas(start, end, total int) string {
 	}
 	return sb.String()
 }
+
+func TestOutlineRequiredBlocksFinalize(t *testing.T) {
+	svc, tmpDir := setupChapterPartsTest(t)
+	if err := os.Remove(filepath.Join(tmpDir, "test-campaign", "chapters", ".outlines", "chapter_01.json")); err != nil {
+		t.Fatal(err)
+	}
+	parts := []struct{ name, content string }{
+		{"opener", "# Cap\n\n***Trait.***\n"},
+		{"areas-1", generateTestAreas(1, 4, 8)},
+		{"areas-2", generateTestAreas(5, 8, 8)},
+		{"closing", "## Cierre\n\nDone.\n"},
+	}
+	for _, p := range parts {
+		if _, err := svc.SaveChapterPart("test-campaign", 1, p.name, p.content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := svc.FinalizeChapterWithOptions("test-campaign", 1, "No Outline", FinalizeChapterOptions{})
+	if err == nil {
+		t.Fatal("expected finalize to require outline")
+	}
+	verr, ok := err.(*ChapterValidationError)
+	if !ok {
+		t.Fatalf("expected ChapterValidationError, got %T: %v", err, err)
+	}
+	found := false
+	for _, issue := range verr.Issues {
+		if issue.Code == "outline_missing" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected outline_missing issue, got %+v", verr.Issues)
+	}
+	lint, lerr := svc.LintChapter("test-campaign", 1)
+	if lerr != nil {
+		t.Fatal(lerr)
+	}
+	if lint.Valid {
+		t.Fatalf("expected lint invalid without outline: %+v", lint)
+	}
+	lintMissing := false
+	for _, issue := range lint.Issues {
+		if issue.Code == "outline_missing" {
+			lintMissing = true
+		}
+	}
+	if !lintMissing {
+		t.Fatalf("expected lint outline_missing, got %+v", lint.Issues)
+	}
+	seedChapterOutline(t, svc, 1, 8)
+	if _, err := svc.FinalizeChapterWithOptions("test-campaign", 1, "With Outline", FinalizeChapterOptions{}); err != nil {
+		t.Fatalf("finalize after saving outline: %v", err)
+	}
+}

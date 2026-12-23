@@ -179,11 +179,11 @@ func TestArchitectConfigOutlineAndMetricsMiddlewareHandlers(t *testing.T) {
 	if txt := toolText(t, setRes); !strings.Contains(txt, `"chapter_min_areas":8`) && !strings.Contains(txt, `"chapter_min_areas": 8`) {
 		t.Fatalf("config_set output unexpected: %s", txt)
 	}
-	getRes, err := configHandlers.HandleGet()(ctx, newToolRequest("architect_config_get", map[string]any{"campaign_id": "outline-handlers"}))
+	getRes, err := configHandlers.HandleGet()(ctx, newToolRequest("architect_config_get", map[string]any{"campaign_id": "outline-handlers", "phase": "chapter"}))
 	if err != nil || getRes.IsError {
 		t.Fatalf("architect_config_get failed: %v %v", err, getRes)
 	}
-	if txt := toolText(t, getRes); !strings.Contains(txt, "fast-model") || !strings.Contains(txt, "chapter_min_areas") {
+	if txt := toolText(t, getRes); !strings.Contains(txt, "fast-model") || !strings.Contains(txt, "chapter_min_areas") || !strings.Contains(txt, "model_configured") {
 		t.Fatalf("config_get output unexpected: %s", txt)
 	}
 

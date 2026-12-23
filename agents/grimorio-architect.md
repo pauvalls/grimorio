@@ -63,9 +63,12 @@ Urban Fantasy · Gothic Horror · Maritime Adventure · Dungeon Crawl · Politic
 After foundation canon exists and before dispatching content writers, call
 `campaign_brief(campaign_id=...)` and prepend its `brief` text (plus `canon_revision`)
 to every content subagent prompt alongside `LANG:`. Also call
-`architect_config_get(campaign_id=...)` so prompts use the campaign's area/word
-budgets and optional `phase_models` profiles. Never let a writer invent names,
-dates, roles or faction memberships that conflict with the brief.
+`architect_config_get(campaign_id=..., phase="...")` so prompts use the campaign's
+area/word budgets and optional `phase_models` profiles. If `model_configured` is true
+for a phase and the runtime's `subagent` tool accepts a `model` parameter, pass
+`model=<returned model>` on that subagent call (otherwise use the runtime default).
+Never let a writer invent names, dates, roles or faction memberships that conflict
+with the brief.
 
 ## 2. Workflow Overview (Chapter-Sequential)
 

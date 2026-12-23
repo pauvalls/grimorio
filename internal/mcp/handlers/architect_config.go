@@ -62,7 +62,13 @@ func (h *ArchitectConfigHandlers) HandleGet() server.ToolHandlerFunc {
 		if err != nil {
 			return playErr(err)
 		}
-		return playJSON(map[string]any{"campaign": campaign, "config": cfg}), nil
+		out := map[string]any{"campaign": campaign, "config": cfg}
+		if phase := strings.TrimSpace(getStringArg(args, "phase")); phase != "" {
+			out["phase"] = strings.ToLower(phase)
+			out["model"] = cfg.ModelForPhase(phase)
+			out["model_configured"] = cfg.ModelForPhase(phase) != ""
+		}
+		return playJSON(out), nil
 	}
 }
 

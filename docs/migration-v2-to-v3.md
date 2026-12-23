@@ -138,7 +138,7 @@ rm VERSION
 
 ### Player-Facing Maps
 - Automatic secret feature redaction
-- Multiple export formats (SVG, PDF, PNG)
+- Multiple export formats (detailed PNG, PDF; legacy SVG accepted for old maps)
 - Blind and fog-of-war variants
 
 ### Session Zero Guide

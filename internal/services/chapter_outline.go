@@ -148,7 +148,7 @@ func ValidateChapterOutline(outline *ChapterOutline, cfg ArchitectConfig) *Chapt
 }
 
 func (s *CampaignService) outlinePath(campaignID string, chapterNum int) string {
-	return filepath.Join(s.baseDir, campaignID, "chapters", ".draft", fmt.Sprintf("chapter_%02d", chapterNum), "outline.json")
+	return filepath.Join(s.baseDir, campaignID, "chapters", ".outlines", fmt.Sprintf("chapter_%02d.json", chapterNum))
 }
 
 // SaveChapterOutline validates and persists a chapter outline.

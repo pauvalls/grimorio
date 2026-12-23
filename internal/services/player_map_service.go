@@ -3,7 +3,10 @@ package services
 import (
 	"context"
 	"fmt"
+	"strings"
+
 	"github.com/pauvalls/grimorio/internal/domain"
+	"github.com/pauvalls/grimorio/internal/raster"
 )
 
 // PlayerMapService generates player-facing maps with secrets redacted.
@@ -55,13 +58,58 @@ func (s *PlayerMapService) GeneratePlayerVariant(ctx context.Context, campaignID
 	return playerMap, nil
 }
 
-// ExportMap exports a map in the specified format.
+// ExportMap exports a map in the specified format. For repository
+// implementations that need a campaign id, prefer ExportMapWithCampaign or
+// ExportMapPNG.
 func (s *PlayerMapService) ExportMap(ctx context.Context, mapID string, format string, includeGrid bool) ([]byte, error) {
+	return s.exportMap(ctx, "", mapID, format, includeGrid)
+}
+
+// ExportMapWithCampaign exports a map using an explicit campaign id.
+func (s *PlayerMapService) ExportMapWithCampaign(ctx context.Context, campaignID, mapID, format string, includeGrid bool) ([]byte, error) {
+	return s.exportMap(ctx, campaignID, mapID, format, includeGrid)
+}
+
+// ExportMapPNG renders a player map as detailed PNG bytes.
+func (s *PlayerMapService) ExportMapPNG(ctx context.Context, campaignID, mapID string, includeGrid bool) ([]byte, error) {
+	return s.exportMap(ctx, campaignID, mapID, "png", includeGrid)
+}
+
+func (s *PlayerMapService) exportMap(ctx context.Context, campaignID, mapID, format string, includeGrid bool) ([]byte, error) {
+	format = strings.ToLower(strings.TrimSpace(format))
+	if format == "" {
+		format = "png"
+	}
 	if !isValidExportFormat(format) {
 		return nil, fmt.Errorf("invalid export format: %s", format)
 	}
-	// TODO: Implement actual export
-	return []byte{}, nil
+	if format != "png" {
+		return nil, fmt.Errorf("export format %q is not supported; use png", format)
+	}
+	pm, err := s.mapRepo.Read(ctx, campaignID, mapID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load map: %w", err)
+	}
+	if pm == nil {
+		return nil, fmt.Errorf("map %s not found", mapID)
+	}
+	features := make([]raster.PlayerMapFeature, 0, len(pm.IncludedFeatures))
+	for _, f := range pm.IncludedFeatures {
+		if f.IsSecret {
+			continue // defense in depth: never render secret features
+		}
+		pf := raster.PlayerMapFeature{ID: f.ID, Type: f.Type, Label: f.Label}
+		if f.Coordinates != nil {
+			pf.X = f.Coordinates.X
+			pf.Y = f.Coordinates.Y
+			pf.HasCoords = true
+		}
+		features = append(features, pf)
+	}
+	return raster.GeneratePlayerMapPNG(raster.PlayerMapConfig{
+		Title: pm.Title, Description: pm.Description, Scale: pm.Scale,
+		GridVisible: includeGrid, Features: features,
+	})
 }
 
 // GetPlayerMapsByArea retrieves player maps for an area.

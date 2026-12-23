@@ -510,6 +510,27 @@ func (s *CampaignService) FinalizeChapterWithOptions(campaignID string, chapterN
 	wordCount := validators.CountWords(content)
 	issues := ValidateChapterContentWithConfig(content, chapterNum, opts.IsPrologue, cfg)
 	issues = append(issues, ValidateChapterLinks(campaignDir, relFile, content)...)
+	if cfg.Normalize().OutlineRequired {
+		outline, oerr := s.GetChapterOutline(campaignID, chapterNum)
+		if oerr != nil || outline == nil {
+			issues = append(issues, domain.CheckResult{
+				Rule: "chapter_outline", Passed: false, Severity: "error",
+				Code:         "outline_missing",
+				Message:      "outline_required is enabled but no chapter outline was saved",
+				SuggestedFix: "Call save_chapter_outline before generating prose/finalizing",
+			})
+		} else {
+			ov := ValidateChapterOutline(outline, cfg)
+			for _, oi := range ov.Issues {
+				if oi.Passed {
+					continue
+				}
+				if oi.Severity == "error" || oi.Severity == "critical" {
+					issues = append(issues, oi)
+				}
+			}
+		}
+	}
 	if blocking := filterBlockingIssues(issues); len(blocking) > 0 {
 		return nil, &ChapterValidationError{Issues: issues}
 	}
@@ -639,11 +660,12 @@ func (s *CampaignService) LintChapter(campaignID string, chapterNum int) (*Chapt
 			out.Valid = len(out.Issues) == 0
 		}
 	} else if cfg.Normalize().OutlineRequired {
-		out.Warnings = append(out.Warnings, domain.CheckResult{
-			Rule: "chapter_outline", Passed: false, Severity: "warning",
-			Code: "outline_missing", Message: "no chapter outline saved for this chapter",
+		out.Issues = append(out.Issues, domain.CheckResult{
+			Rule: "chapter_outline", Passed: false, Severity: "error",
+			Code: "outline_missing", Message: "outline_required is enabled but no chapter outline was saved",
 			SuggestedFix: "Call save_chapter_outline before generating prose",
 		})
+		out.Valid = len(out.Issues) == 0
 	}
 	return out, nil
 }

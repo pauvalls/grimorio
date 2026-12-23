@@ -592,4 +592,8 @@ M3/M4 follow-up implemented in the same branch:
 - **M4 guardrails:** golden pipeline test (`TestGoldenArchitectPipeline`), CLI/outline/
   config auto-fix tests and `BenchmarkArchitectChapterLint`; CI already runs `-race`
   over all non-cmd packages and the benchmark workflow.
+- **Follow-up hardening:** `outline_required` now blocks `finalize_chapter` and flags
+  `lint_chapter` when enabled; `architect_config_get(phase=...)` resolves
+  `model`/`model_configured` for orchestrator dispatch; `PlayerMapService` exports
+  detailed PNG (`ExportMapPNG`/`ExportMapWithCampaign`, legacy `ExportMap` forwards).
 

@@ -22,6 +22,27 @@ func newLintService(t *testing.T) (*services.CampaignService, string) {
 	if _, err := svc.CreateCampaign("lint-campaign", "Lint Campaign", "setting", ""); err != nil {
 		t.Fatal(err)
 	}
+	areas := make([]services.ChapterOutlineArea, 0, 8)
+	for i := 1; i <= 8; i++ {
+		next := i + 1
+		if next > 8 {
+			next = 1
+		}
+		prev := i - 1
+		if prev < 1 {
+			prev = 8
+		}
+		areas = append(areas, services.ChapterOutlineArea{
+			ID: fmt.Sprintf("%d", i), Name: fmt.Sprintf("Area %d", i), Summary: "Scene",
+			Connections: []string{fmt.Sprintf("%d", next), fmt.Sprintf("%d", prev)}, WordBudget: 450,
+		})
+	}
+	if res, err := svc.SaveChapterOutline(&services.ChapterOutline{
+		CampaignID: "lint-campaign", ChapterNum: 1, Title: "Lint Chapter",
+		Areas: areas, TotalWordBudget: 3600,
+	}); err != nil || !res.Validation.Valid {
+		t.Fatalf("seed outline: %v %+v", err, res)
+	}
 	return svc, baseDir
 }
 

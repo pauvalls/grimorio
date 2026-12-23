@@ -986,9 +986,11 @@ For each creature the bestiary agent drafts:
   `<campaign>/chapters/.draft/chapter_NN/outline.json` (areas count, duplicate IDs,
   connection targets, bidirectional links, optional word budgets). Outline must be
   valid before prose; cartography can start from the approved outline.
-- **Config:** `architect_config_get` / `architect_config_set` store
+- **Config:** `architect_config_get(campaign_id, phase)` / `architect_config_set` store
   `state/architect_config.json` (chapter/area word budgets, min subtraits,
-  `phase_models` map, `outline_required`).
+  `phase_models` map, `outline_required`). When `model_configured` is true and the
+  runtime `subagent` tool accepts `model`, pass that configured model; otherwise use
+  the runtime default.
 - **Lint/CLI:** `lint_chapter` tool or `grimorio lint-chapter --campaign X --chapter N --json`
   returns `{valid, source, areas, word_count, issues, warnings, outline}` and exits
   1 when invalid.

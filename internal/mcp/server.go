@@ -314,8 +314,9 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), chapterPartHandlers.HandleLintChapter())
 
 	s.AddTool(mcp.NewTool("architect_config_get",
-		mcp.WithDescription("Get per-campaign architect budgets (areas, words, subtraits) and phase model profiles"),
+		mcp.WithDescription("Get per-campaign architect budgets (areas, words, subtraits) and phase model profiles. Pass phase to resolve the configured model for a generation phase."),
 		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+		mcp.WithString("phase", mcp.Description("Optional generation phase (foundation, lore, setting-guide, introduction, outline, chapter, patch, gate, art, export) to resolve its model profile")),
 	), architectConfigHandlers.HandleGet())
 
 	s.AddTool(mcp.NewTool("architect_config_set",

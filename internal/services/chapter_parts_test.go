@@ -28,8 +28,39 @@ func setupChapterPartsTest(t *testing.T) (*CampaignService, string) {
 	if err != nil {
 		t.Fatalf("Failed to create test campaign: %v", err)
 	}
+	seedChapterOutline(t, svc, 1, 8)
+	seedChapterOutline(t, svc, 2, 10)
 
 	return svc, tmpDir
+}
+
+func seedChapterOutline(t *testing.T, svc *CampaignService, chapter, areaCount int) {
+	t.Helper()
+	areas := make([]ChapterOutlineArea, 0, areaCount)
+	for i := 1; i <= areaCount; i++ {
+		next := i + 1
+		if next > areaCount {
+			next = 1
+		}
+		prev := i - 1
+		if prev < 1 {
+			prev = areaCount
+		}
+		areas = append(areas, ChapterOutlineArea{
+			ID: fmt.Sprintf("%d", i), Name: fmt.Sprintf("Area %d", i), Summary: "Planned scene",
+			Connections: []string{fmt.Sprintf("%d", next), fmt.Sprintf("%d", prev)}, WordBudget: 450,
+		})
+	}
+	res, err := svc.SaveChapterOutline(&ChapterOutline{
+		CampaignID: "test-campaign", ChapterNum: chapter, Title: fmt.Sprintf("Chapter %d", chapter),
+		Areas: areas, TotalWordBudget: areaCount * 400,
+	})
+	if err != nil {
+		t.Fatalf("seedChapterOutline(%d): %v", chapter, err)
+	}
+	if !res.Validation.Valid {
+		t.Fatalf("seedChapterOutline(%d) invalid: %+v", chapter, res.Validation.Issues)
+	}
 }
 
 func TestSaveChapterPart_CreatesDraftDir(t *testing.T) {

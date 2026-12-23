@@ -14,6 +14,10 @@ lang: en/es
 
 # Walkthrough: La Hoja de Vlad
 
+> **Historic example (v5.0–v5.4):** this walkthrough uses legacy SVG map assets; new campaigns generate detailed PNG maps/dividers/flowcharts via `internal/raster`. Legacy SVG files remain supported for compiling old campaigns.
+
+
+
 > A real-world end-to-end example of generating a Grimorio campaign —
 > from a one-sentence idea to a print-ready WotC-style PDF.
 
