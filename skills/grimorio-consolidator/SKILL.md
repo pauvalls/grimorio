@@ -51,7 +51,7 @@ Each check produces a `CheckResult` (validation engine) or `HealthFinding`
 | `consolidation_stat_block_consistency` | error | Same boss with conflicting CR across bestiary/acts; bestiary wins |
 | `consolidation_event_canonical_location` | error | Key events ("Murder of X", "Fall of Y", …) described in multiple acts |
 | `consolidation_entity_uniqueness` | warning | Similar entity names (Levenshtein ≥ 0.85 or token-Jaccard ≥ 0.8) |
-| `consolidation_map_assets_exist` | error | Map/SVG references that don't resolve to a file |
+| `consolidation_map_assets_exist` | error | Map/PNG references that don't resolve to a file |
 | `consolidation_no_duplicate_files` | warning | Two files with byte-identical content (kept by the auto-fix, the second is removed) |
 | `consolidation_generated_file_freshness` | warning | `campaign.md` / `INDEX.md` older than the newest source |
 

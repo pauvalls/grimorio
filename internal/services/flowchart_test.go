@@ -1,8 +1,11 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image/png"
+	"os"
 	"strings"
 	"testing"
 
@@ -171,7 +174,7 @@ type mockActRepo struct {
 	acts []domain.Act
 }
 
-func (m *mockActRepo) Save(act *domain.Act) error           { return nil }
+func (m *mockActRepo) Save(act *domain.Act) error { return nil }
 func (m *mockActRepo) Read(campaignID string, number int) (*domain.Act, error) {
 	return nil, fmt.Errorf("not found")
 }
@@ -230,15 +233,14 @@ func TestFlowchartService_GenerateMermaid_FromActRepo(t *testing.T) {
 	}
 }
 
-func TestFlowchartService_GenerateSVG(t *testing.T) {
+func TestFlowchartService_GenerateAndWritePNG(t *testing.T) {
 	ctx := context.Background()
 	canonRepo := repository.NewMemoryCanonRepository()
-
-	svc := NewFlowchartService(canonRepo, nil)
-
+	baseDir := t.TempDir()
+	svc := NewFlowchartService(canonRepo, nil, baseDir)
 	doc := &domain.CanonDocument{
 		SchemaVersion: domain.SchemaVersionV2,
-		CampaignID:    "svg-campaign",
+		CampaignID:    "png-campaign",
 		Entities: []domain.CanonEntity{
 			{ID: "act-1", Name: "Act 1", Type: domain.EntityTypeLocation, Role: "act"},
 			{ID: "act-2", Name: "Act 2", Type: domain.EntityTypeLocation, Role: "act"},
@@ -247,35 +249,22 @@ func TestFlowchartService_GenerateSVG(t *testing.T) {
 			{ID: "rel-1", From: "act-1", To: "act-2", Type: domain.RelationshipTypeAlly},
 		},
 	}
-	_ = canonRepo.Save("svg-campaign", doc)
-
-	t.Run("generates valid SVG XML", func(t *testing.T) {
-		svg, err := svc.GenerateSVG(ctx, "svg-campaign", "overview")
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-
-		if !strings.HasPrefix(svg, "<svg") {
-			t.Fatalf("expected SVG to start with '<svg', got: %s", svg)
-		}
-		if !strings.Contains(svg, "</svg>") {
-			t.Fatalf("expected SVG to contain closing tag")
-		}
-	})
-
-	t.Run("no acts returns error in SVG", func(t *testing.T) {
-		doc := &domain.CanonDocument{
-			SchemaVersion: domain.SchemaVersionV2,
-			CampaignID:    "svg-no-acts",
-			Entities: []domain.CanonEntity{
-				{ID: "npc-1", Name: "Random NPC", Type: domain.EntityTypeNPC},
-			},
-		}
-		_ = canonRepo.Save("svg-no-acts", doc)
-
-		_, err := svc.GenerateSVG(ctx, "svg-no-acts", "overview")
-		if err == nil {
-			t.Fatalf("expected error for campaign with no acts in SVG")
-		}
-	})
+	_ = canonRepo.Save("png-campaign", doc)
+	data, path, err := svc.WriteFlowchartPNG(ctx, "png-campaign", "overview")
+	if err != nil {
+		t.Fatalf("WriteFlowchartPNG: %v", err)
+	}
+	if _, err := png.Decode(bytes.NewReader(data)); err != nil {
+		t.Fatalf("invalid PNG: %v", err)
+	}
+	if path == "" || !strings.HasSuffix(path, "flowchart.png") {
+		t.Fatalf("unexpected path: %q", path)
+	}
+	fileData, err := os.ReadFile(path)
+	if err != nil || len(fileData) == 0 {
+		t.Fatalf("flowchart.png not written: %v", err)
+	}
+	if _, err := png.Decode(bytes.NewReader(fileData)); err != nil {
+		t.Fatalf("written PNG invalid: %v", err)
+	}
 }

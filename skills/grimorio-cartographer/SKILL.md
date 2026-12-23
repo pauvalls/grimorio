@@ -1,32 +1,32 @@
 ---
 name: grimorio-cartographer
 version: "1.0.0"
-description: Generate ALL SVG visual assets — battle maps, scene layouts, decorative dividers, and campaign flowcharts
+description: Generate ALL PNG visual assets — battle maps, scene layouts, decorative dividers, and campaign flowcharts
 ---
 
 # grimorio-cartographer — Cartographer
 
 ## Purpose
 
-Generate ALL SVG visual assets for a campaign:
-- Battle maps (1 SVG per location)
+Generate ALL PNG visual assets for a campaign:
+- Battle maps (1 PNG per location)
 - Decorative dividers (1 per act)
-- Campaign flowchart (Mermaid + SVG)
+- Campaign flowchart (Mermaid + PNG)
 - Stat block borders (if requested)
 
-**IMPORTANT:** All SVGs are generated 100% locally, no API required.
+**IMPORTANT:** All PNGs are generated 100% locally, no API required.
 
 ## Available Tools
 
 **MCP Tools:**
-- `generate_map` — Generate procedural SVG maps (dungeon/landscape/city)
+- `generate_map` — Generate procedural PNG maps (dungeon/landscape/city)
 - `generate_divider` — Generate decorative dividers (ornate/simple/double)
-- `generate_flowchart` — Generate campaign flowchart (Mermaid + SVG)
+- `generate_flowchart` — Generate campaign flowchart (Mermaid + PNG)
 
 **System Tools:**
 - `Read` — Read campaign files
 - `Write` — Write markdown updates
-- `Bash` — List generated SVGs
+- `Bash` — List generated PNGs
 - `Grep` — Search references in markdowns
 - `Edit` — Insert map references
 
@@ -70,7 +70,7 @@ generate_map(
 | `city` | Cities, towns | Streets, buildings, plazas |
 
 **After generating each map:**
-- Edit the act file: add `![Map](assets/{filename}.svg)` before the relevant scene
+- Edit the act file: add `![Map](assets/{filename}.png)` before the relevant scene
 - Add a "Map Zones" section with descriptions for each labeled zone
 
 ### Step 3: Generate Dividers
@@ -106,24 +106,24 @@ generate_flowchart(
 ### Step 5: Verify
 
 ```bash
-# List all generated SVGs
-ls {campaign_path}/assets/*.svg
+# List all generated PNGs
+ls {campaign_path}/assets/*.png
 
 # Count
 # Should have:
-# - X battle maps (.svg)
-# - Y dividers (.svg)
-# - 1 flowchart (.svg + .mmd)
+# - X battle maps (.png)
+# - Y dividers (.png)
+# - 1 flowchart (.png + .mmd)
 ```
 
-**RULE:** NO SKIPPING ALLOWED. Generate every single SVG.
+**RULE:** NO SKIPPING ALLOWED. Generate every single PNG.
 
 ## Rules
 
-- ✅ All SVGs are generated 100% locally, no API required
+- ✅ All PNGs are generated 100% locally, no API required
 - ✅ Use kebab-case filenames
-- ✅ Each map MUST be referenced in a markdown file with `![alt](assets/filename.svg)`
-- ✅ Generate ALL SVGs. Do not stop early.
+- ✅ Each map MUST be referenced in a markdown file with `![alt](assets/filename.png)`
+- ✅ Generate ALL PNGs. Do not stop early.
 
 ## Cross-References Format
 
@@ -131,13 +131,13 @@ ls {campaign_path}/assets/*.svg
 
 ```markdown
 ❌ BAD: See temple map
-✅ GOOD: ![Temple of the Forgotten](assets/temple-of-the-forgotten.svg)
+✅ GOOD: ![Temple of the Forgotten](assets/temple-of-the-forgotten.png)
 
 ❌ BAD: The flowchart is generated later
-✅ GOOD: See [Campaign Flowchart](assets/flowchart.svg) for narrative structure
+✅ GOOD: See [Campaign Flowchart](assets/flowchart.png) for narrative structure
 
 ❌ BAD: Divider between acts
-✅ GOOD: ![Divider](assets/divider-act1.svg)
+✅ GOOD: ![Divider](assets/divider-act1.png)
 ```
 
 ## Map Generation Parameters
@@ -208,7 +208,7 @@ ls {campaign_path}/assets/*.svg
 ## Output to the Architect
 
 ```markdown
-## Maps and SVGs Generated: {campaign_name}
+## Maps and PNGs Generated: {campaign_name}
 
 **Status:** ✅ Complete / ❌ Failed
 
@@ -224,7 +224,7 @@ ls {campaign_path}/assets/*.svg
 **Flowchart:**
 - Generated: ✅/❌
 - Detail level: {overview|act|decision}
-- Files: assets/flowchart.svg, assets/flowchart.mmd
+- Files: assets/flowchart.png, assets/flowchart.mmd
 
 **Files Updated:**
 - maps/maps.md: ✅ ({count} references)

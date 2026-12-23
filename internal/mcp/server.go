@@ -108,7 +108,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		canonRepo, narrativeStateRepo, charRepo, npcRepo, questRepo,
 		monsterRepo, areaRepoV3, factionRepo, sessionPrepService, cfg.OutputDir,
 	)
-	flowchartService := services.NewFlowchartService(canonRepo, actRepo)
+	flowchartService := services.NewFlowchartService(canonRepo, actRepo, cfg.OutputDir)
 	hookService := services.NewPlayerHookService(charRepo, canonRepo)
 	prologueService := services.NewPrologueService(cfg.OutputDir, canonRepo)
 	_ = adaptationPatchService
@@ -499,7 +499,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 
 	// Asset generation
 	s.AddTool(mcp.NewTool("generate_map",
-		mcp.WithDescription("Generate a procedural SVG battle map and optionally link it to a markdown file"),
+		mcp.WithDescription("Generate a detailed procedural PNG battle map (2x resolution) and optionally link it to a markdown file"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name")),
 		mcp.WithString("filename", mcp.Required(), mcp.Description("Output filename (without extension)")),
 		mcp.WithString("style", mcp.Description("Map style: dungeon, landscape, city"), mcp.DefaultString("dungeon")),
@@ -512,7 +512,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), assetHandlers.HandleGenerateMap())
 
 	s.AddTool(mcp.NewTool("generate_divider",
-		mcp.WithDescription("Generate a decorative SVG divider and optionally link it to a markdown file"),
+		mcp.WithDescription("Generate a decorative PNG divider with transparent background and optionally link it to a markdown file"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name")),
 		mcp.WithString("filename", mcp.Required(), mcp.Description("Output filename")),
 		mcp.WithString("style", mcp.Description("Divider style: ornate, simple, double"), mcp.DefaultString("ornate")),
@@ -649,7 +649,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), sessionPrepHandlers.HandleGenerateSessionPrep())
 
 	s.AddTool(mcp.NewTool("generate_flowchart",
-		mcp.WithDescription("Generate a campaign flowchart in Mermaid and SVG"),
+		mcp.WithDescription("Generate a campaign flowchart in Mermaid and detailed PNG (written to <campaign>/flowchart.png)"),
 		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("detail_level", mcp.Description("Detail level: overview, act, decision"), mcp.DefaultString("overview")),
 	), flowchartHandlers.HandleGenerateFlowchart())

@@ -598,15 +598,19 @@ func (c *Compiler) generatePrologue() string {
 	return htmlResult
 }
 
-// generateFlowchartEmbed embeds the flowchart SVG if available
+// generateFlowchartEmbed embeds the flowchart PNG (preferred) or legacy SVG.
 func (c *Compiler) generateFlowchartEmbed() string {
-	path := filepath.Join(c.CampaignDir, "flowchart.svg")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "" // no flowchart, skip
+	pngPath := filepath.Join(c.CampaignDir, "flowchart.png")
+	if data, err := os.ReadFile(pngPath); err == nil && len(data) > 0 {
+		encoded := base64.StdEncoding.EncodeToString(data)
+		return fmt.Sprintf(`<h2 id="sec-flowchart">Campaign Flowchart</h2><div class="flowchart"><img src="data:image/png;base64,%s" alt="Campaign Flowchart" class="campaign-image"></div>`, encoded)
 	}
-
-	return fmt.Sprintf(`<h2 id="sec-flowchart">Campaign Flowchart</h2><div class="flowchart">%s</div>`, string(data))
+	// Legacy SVG fallback for existing campaigns.
+	svgPath := filepath.Join(c.CampaignDir, "flowchart.svg")
+	if data, err := os.ReadFile(svgPath); err == nil && len(data) > 0 {
+		return fmt.Sprintf(`<h2 id="sec-flowchart">Campaign Flowchart</h2><div class="flowchart">%s</div>`, string(data))
+	}
+	return ""
 }
 
 // generateDMSidebar generates a DM-only sidebar with tips and secrets for an area.

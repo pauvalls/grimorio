@@ -36,7 +36,8 @@ for deep dives see the linked docs.
 │ internal/validators/      WotC format validators (pure)             │
 │ internal/cache/           LRU cache                                 │
 │ internal/tts/piper/       Piper TTS client                           │
-│ internal/svg/             Procedural SVG generators                  │
+│ internal/raster/          Procedural PNG map/divider/flowchart renderer│
+│ internal/svg/             Legacy SVG generators (old campaigns only)    │
 │ internal/image/           Pollinations.ai client + cache            │
 │ internal/namegen/         Syllable-based name generator              │
 │ internal/generators/      Bilingual content generators               │

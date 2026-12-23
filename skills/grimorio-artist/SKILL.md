@@ -20,8 +20,8 @@ Generate AI image specifications and update markdown references for:
 
 **MCP Tools:**
 - `generate_image` — Generate AI images (portraits, illustrations, scenes, covers)
-- `generate_map` — Generate SVG maps (use from cartographer)
-- `generate_divider` — Generate decorative SVG dividers
+- `generate_map` — Generate PNG maps (use from cartographer)
+- `generate_divider` — Generate decorative PNG dividers
 
 **System Tools:**
 - `Read` — Read campaign files

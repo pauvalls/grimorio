@@ -1,7 +1,9 @@
 package services
 
 import (
+	"bytes"
 	"fmt"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -277,12 +279,12 @@ func TestGenerateImage_AllProvidersFail(t *testing.T) {
 func TestGenerateMap_Success(t *testing.T) {
 	service, tmpDir := setupTestAssetService(t)
 
-	path, err := service.GenerateMap("test", "dungeon.svg", "dungeon", "The Dark Cave", 5, []string{"Entrance", "Boss"})
+	path, err := service.GenerateMap("test", "dungeon", "dungeon", "The Dark Cave", 5, []string{"Entrance", "Boss"})
 	if err != nil {
 		t.Fatalf("GenerateMap() error: %v", err)
 	}
 
-	expectedPath := filepath.Join(tmpDir, "test", "assets", "dungeon.svg")
+	expectedPath := filepath.Join(tmpDir, "test", "assets", "dungeon.png")
 	if path != expectedPath {
 		t.Errorf("GenerateMap() path = %s, want %s", path, expectedPath)
 	}
@@ -292,24 +294,23 @@ func TestGenerateMap_Success(t *testing.T) {
 		t.Fatalf("GenerateMap() file not found at %s: %v", path, err)
 	}
 
-	if !strings.Contains(string(data), "<svg") {
-		t.Error("GenerateMap() file should contain SVG markup")
+	if !bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) {
+		t.Error("GenerateMap() file should be a PNG")
 	}
-
-	if !strings.Contains(string(data), "The Dark Cave") {
-		t.Error("GenerateMap() file should contain the title")
+	if _, err := png.Decode(bytes.NewReader(data)); err != nil {
+		t.Errorf("GenerateMap() produced invalid PNG: %v", err)
 	}
 }
 
 func TestGenerateDivider_Success(t *testing.T) {
 	service, tmpDir := setupTestAssetService(t)
 
-	path, err := service.GenerateDivider("test", "divider.svg", "ornate", 600)
+	path, err := service.GenerateDivider("test", "divider", "ornate", 600)
 	if err != nil {
 		t.Fatalf("GenerateDivider() error: %v", err)
 	}
 
-	expectedPath := filepath.Join(tmpDir, "test", "assets", "divider.svg")
+	expectedPath := filepath.Join(tmpDir, "test", "assets", "divider.png")
 	if path != expectedPath {
 		t.Errorf("GenerateDivider() path = %s, want %s", path, expectedPath)
 	}
@@ -319,8 +320,11 @@ func TestGenerateDivider_Success(t *testing.T) {
 		t.Fatalf("GenerateDivider() file not found at %s: %v", path, err)
 	}
 
-	if !strings.Contains(string(data), "<svg") {
-		t.Error("GenerateDivider() file should contain SVG markup")
+	if !bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")) {
+		t.Error("GenerateDivider() file should be a PNG")
+	}
+	if _, err := png.Decode(bytes.NewReader(data)); err != nil {
+		t.Errorf("GenerateDivider() produced invalid PNG: %v", err)
 	}
 }
 

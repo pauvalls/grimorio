@@ -294,7 +294,7 @@ Trend). Fix remaining issues with patch_chapter_part.")
 ```
 subagent(agent="grimorio-cartographer", prompt="LANG: en
 
-Generate SVG assets for CHAPTER {N} of '{campaign-name}' at {campaign-path}.
+Generate PNG assets for CHAPTER {N} of '{campaign-name}' at {campaign-path}.
 
 Read: chapters/chapter-{N}/*.md (extract location names from areas)
 
@@ -682,7 +682,7 @@ MCP: generate_flowchart(campaign_id='{campaign-name}', detail_level='act')
 - Chapters: {n}
 - NPCs: {n} | Monsters: {n} | Encounters: {n}
 - Quests: {n} | Pre-gens: {n}
-- AI Images: {n} | SVG Maps: {n}
+- AI Images: {n} | PNG Maps: {n}
 - Handouts: {n} | Random tables: {n}
 
 **Validation:**
@@ -821,7 +821,7 @@ A score below 70 means the campaign needs work. Don't ship it.
 - Chapters: {n}
 - NPCs: {n} | Monsters: {n} | Encounters: {n}
 - Quests: {n} | Pre-gens: {n}
-- AI Images: {n} | SVG Maps: {n}
+- AI Images: {n} | PNG Maps: {n}
 - Handouts: {n} | Random tables: {n}
 
 **Health Score:** {X}/100

@@ -20,7 +20,7 @@ El template define el formato WotC obligatorio para descripciones de ubicaciones
 
 **MCP Tools (USAR para guardar contenido):**
 - `save_maps` — Guardar descripciones de mapas
-- `generate_map` — Generar mapas SVG procedurales (battle maps)
+- `generate_map` — Generar mapas PNG procedurales (battle maps)
 - `validate_canon` — Validar contra canon.json
 - `check_consistency` — Chequeo de consistencia
 - `process_consistency_gate` — Validación batch con auto-retry
@@ -43,9 +43,9 @@ El template define el formato WotC obligatorio para descripciones de ubicaciones
 3. GENERAR descripciones de ubicaciones:
    - Descripción general (2-3 párrafos)
    - Zonas numeradas con elementos interactivos
-   - Mapa sugerido para generación SVG
+   - Mapa sugerido para generación PNG
 
-4. GENERAR mapas SVG (si corresponde):
+4. GENERAR mapas PNG (si corresponde):
    - generate_map() para cada ubicación principal
    - Estilo: dungeon/landscape/city
    - Labels: nombres de zonas
@@ -206,7 +206,7 @@ ELSE:
 
 ## Map Generation with MCP
 
-### Battle Maps SVG
+### Battle Maps PNG
 
 ```python
 generate_map(
@@ -294,7 +294,7 @@ Si la validación falla:
 - Total: {count} ubicaciones descritas
 - Zonas: {count} zonas en total
 
-**Mapas SVG:**
+**Mapas PNG:**
 - Generados: {count} mapas
 - Estilo dungeon: {count}
 - Estilo landscape: {count}

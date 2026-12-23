@@ -45,7 +45,7 @@ go build -ldflags "-s -w -X main.version=dev -X main.commit=abc123 -X main.date=
   5. `wkhtmltopdf` (legacy fallback)
 - Pass `pdfEngine: ""` (empty string) to `compiler.New()` for auto-detection
 - `htmlToPDF()` branches on `isChromiumEngine()` — Chromium uses `--headless --print-to-pdf`, wkhtmltopdf uses legacy flags
-- SVG images are embedded as relative paths for both engines (no base64 needed for SVG)
+- PNG images are embedded as base64 data URIs for both engines; legacy SVG files are kept as relative paths for old campaigns
 
 **Tests skip if no PDF engine is available**: Use `compiler.IsPDFEngineAvailable()` to gate integration tests.
 

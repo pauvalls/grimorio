@@ -292,7 +292,7 @@ Final report:
 - Chapters: {n}
 - NPCs: {n} | Monsters: {n} | Encounters: {n}
 - Quests: {n} | Pre-gens: {n}
-- AI Images: {n} | SVG Maps: {n}
+- AI Images: {n} | PNG Maps: {n}
 - Handouts: {n} | Random tables: {n}
 
 **Health Score:** {X}/100 (Canon's overall)
