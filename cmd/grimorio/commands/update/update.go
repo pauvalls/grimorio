@@ -247,6 +247,19 @@ func discoverInstallDirs(cliBinary, homeDir string) ([]string, error) {
 
 	add(cliBinary)
 
+	// Standard user binary path installed by install.sh. This can be a
+	// symlink or a copy of the canonical binary; include it so a stale copy
+	// is repaired regardless of which path invoked the updater.
+	localBin := filepath.Join(homeDir, ".local", "bin", "grimorio")
+	if goos := runtime.GOOS; goos == "windows" {
+		localBin += ".exe"
+	}
+	if _, err := os.Lstat(localBin); err == nil {
+		add(localBin)
+	} else if !os.IsNotExist(err) {
+		return nil, fmt.Errorf("checking CLI binary at %s: %w", localBin, err)
+	}
+
 	// MCP binary at $HOME/.grimorio/grimorio (canonical install path)
 	mcpBinary := filepath.Join(homeDir, ".grimorio", "grimorio")
 	if goos := runtime.GOOS; goos == "windows" {

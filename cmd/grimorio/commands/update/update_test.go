@@ -1827,3 +1827,36 @@ func TestDiscoverInstallDirs_DeduplicatesSamePath(t *testing.T) {
 		t.Fatalf("same CLI/MCP path should be deduplicated, got %v", dirs)
 	}
 }
+
+func TestDiscoverInstallDirsIncludesLocalBinCopy(t *testing.T) {
+	home := t.TempDir()
+	localDir := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(localDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	localBin := filepath.Join(localDir, "grimorio")
+	if err := os.WriteFile(localBin, []byte("#!/bin/sh\necho ok\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	canonicalDir := filepath.Join(home, ".grimorio")
+	if err := os.MkdirAll(canonicalDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	canonical := filepath.Join(canonicalDir, "grimorio")
+	if err := os.WriteFile(canonical, []byte("#!/bin/sh\necho ok\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	dirs, err := discoverInstallDirs(canonical, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundLocal := false
+	for _, d := range dirs {
+		if d == localBin {
+			foundLocal = true
+		}
+	}
+	if !foundLocal {
+		t.Fatalf("expected local bin copy %s in install dirs, got %v", localBin, dirs)
+	}
+}
