@@ -4,6 +4,52 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [v5.5.0] - 2026-12-23
+
+### Docs
+
+- Update changelog for v5.4.4
+- Document the OpenCode V2 install and update flow 28) (readme)
+- Rewrite the readme as a focused entry point 32) (readme)
+
+### Feat
+
+- Switch Chromium to --no-pdf-header-footer + --paper=A4 (compiler)
+- Add @page A4 rule with content:none margin boxes (css)
+- Column-span: all on 4 DM callout classes (css)
+- Relax dmSidebarPrefixRe to accept optional colon (compiler)
+- Warn once per file on no-colon DM Sidebar variant (compiler)
+- Re-process inline markdown inside extracted HTML blocks (compiler)
+- Wrap generateAdventureRoster output in .roster-wrap (compiler)
+- GenerateHandouts early-return on nil renderer (compiler)
+- Add .roster-wrap column-span rule (css)
+- Wrap flushTable output in .table-wrap (compiler)
+- Move column-span: all from table to .table-wrap (css)
+- List break protection (ul, ol, li) (css)
+- H1 break-after: avoid + column-break-after: avoid (css)
+- Add break-before auto to ul/ol for long-list overflow safety (css)
+- Update monster stat block styling to match reference design 20) (css)
+- Migrate agent and skill templates to OpenCode V2 25) (agents)
+- Install assets and config in the OpenCode V2 layout 30) (update)
+- Write the OpenCode V2 layout and keep merges non-destructive 31) (install)
+- DM play engine with tactical combat, economy, progression and world tools 34) (play)
+
+### Fix
+
+- Add plugin binary path to discoverInstallDirs 22) (update)
+- Repair Arkanum PDF layout rendering 24) (compiler)
+- Rewrite the Windows installer for OpenCode V2 33) (install)
+
+### Refactor
+
+- Extract buildChromiumCmd for testability (compiler)
+- Thread filePath through markdownToHTMLWithID for stderr debounce (compiler)
+
+### Test
+
+- Integration test for table integrity across page breaks (compiler)
+- Check the result channel in narrator tests 29) (piper)
+
 ## [v5.4.4] - 2026-06-30
 
 ### Docs
