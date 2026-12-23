@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
@@ -15,38 +16,67 @@ import (
 	"time"
 )
 
-// downloadFile downloads a URL to a local file.
+// downloadFile downloads a URL to a local file with per-request timeouts and retries.
 func downloadFile(url, dest string, client *http.Client) error {
 	if client == nil {
 		client = &http.Client{Timeout: 5 * time.Minute}
 	}
 
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		return fmt.Errorf("creating download request: %w", err)
+	var lastErr error
+	for attempt := 1; attempt <= 3; attempt++ {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			cancel()
+			return fmt.Errorf("creating download request: %w", err)
+		}
+		req.Header.Set("User-Agent", "grimorio-updater")
+		resp, err := client.Do(req)
+		if err != nil {
+			cancel()
+			lastErr = fmt.Errorf("downloading %s: %w", url, err)
+			if attempt < 3 {
+				sleepBackoff(attempt)
+				continue
+			}
+			return lastErr
+		}
+		if resp.StatusCode != http.StatusOK {
+			_ = resp.Body.Close()
+			cancel()
+			lastErr = fmt.Errorf("download returned status %d for %s", resp.StatusCode, url)
+			if (resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500) && attempt < 3 {
+				sleepBackoff(attempt)
+				continue
+			}
+			return lastErr
+		}
+		out, err := os.Create(dest)
+		if err != nil {
+			_ = resp.Body.Close()
+			cancel()
+			return fmt.Errorf("creating dest file %s: %w", dest, err)
+		}
+		_, copyErr := io.Copy(out, resp.Body)
+		closeErr := out.Close()
+		_ = resp.Body.Close()
+		cancel()
+		if copyErr != nil {
+			_ = os.Remove(dest)
+			lastErr = fmt.Errorf("writing download to %s: %w", dest, copyErr)
+			if attempt < 3 {
+				sleepBackoff(attempt)
+				continue
+			}
+			return lastErr
+		}
+		if closeErr != nil {
+			_ = os.Remove(dest)
+			return fmt.Errorf("closing download %s: %w", dest, closeErr)
+		}
+		return nil
 	}
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("downloading %s: %w", url, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("download returned status %d for %s", resp.StatusCode, url)
-	}
-
-	out, err := os.Create(dest)
-	if err != nil {
-		return fmt.Errorf("creating dest file %s: %w", dest, err)
-	}
-	defer func() { _ = out.Close() }()
-
-	if _, err := io.Copy(out, resp.Body); err != nil {
-		return fmt.Errorf("writing download to %s: %w", dest, err)
-	}
-
-	return nil
+	return lastErr
 }
 
 // verifyChecksum computes the SHA256 of filePath and compares it to expectedHash.

@@ -208,7 +208,7 @@ ELSE:
 ✅ RIGHT: The NPCs are in [NPCs and Factions](npcs/npcs_and_factions.md)
 
 ❌ WRONG: The flowchart is generated later
-✅ RIGHT: The flowchart is auto-generated with `generate_flowchart` (see [Campaign Flowchart](assets/flowchart.svg))
+✅ RIGHT: The flowchart is auto-generated with `generate_flowchart` (see [Campaign Flowchart](assets/flowchart.png))
 ```
 
 ## Writing Standards

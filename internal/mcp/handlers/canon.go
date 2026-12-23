@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -20,6 +22,7 @@ type CanonHandlers struct {
 	validationEngine *services.ValidationEngine
 	gateService      *services.ConsistencyGateService
 	campaignService  *services.CampaignService
+	metrics          *services.MetricsService
 }
 
 // NewCanonHandlers creates new canon handlers
@@ -29,14 +32,30 @@ func NewCanonHandlers(
 	validationEngine *services.ValidationEngine,
 	gateService *services.ConsistencyGateService,
 	campaignService *services.CampaignService,
+	metrics ...*services.MetricsService,
 ) *CanonHandlers {
-	return &CanonHandlers{
+	h := &CanonHandlers{
 		canonService:     canonService,
 		stateService:     stateService,
 		validationEngine: validationEngine,
 		gateService:      gateService,
 		campaignService:  campaignService,
 	}
+	if len(metrics) > 0 {
+		h.metrics = metrics[0]
+	}
+	return h
+}
+
+func (h *CanonHandlers) recordMetric(campaign, phase, tool string, start time.Time, bytesIn, files, issues int, outcome string) {
+	if h.metrics == nil {
+		return
+	}
+	_ = h.metrics.Record(services.RunMetric{
+		Campaign: campaign, Phase: phase, Tool: tool,
+		DurationMS: time.Since(start).Milliseconds(),
+		BytesIn:    bytesIn, FilesScanned: files, Issues: issues, Outcome: outcome,
+	})
 }
 
 // HandleGenerateAdventureBible handles the generate_adventure_bible tool
@@ -155,10 +174,50 @@ func (h *CanonHandlers) HandleValidateCanon() server.ToolHandlerFunc {
 			return mcp.NewToolResultError("campaign_id is required"), nil
 		}
 
+		start := time.Now()
 		proposalID := getStringArg(args, "proposal_id")
 		proposalType := getStringArg(args, "proposal_type")
 		content := getStringArg(args, "content")
 		factionContext := getStringArg(args, "faction_context")
+		mode := strings.ToLower(strings.TrimSpace(getStringArg(args, "mode")))
+		files := getStringSliceArg(args, "files")
+		severityMin := getStringArg(args, "severity_min")
+		includeAnalyzers := getBoolArgDefault(args, "include_analyzers", true)
+		autoFix := getBoolArg(args, "auto_fix")
+
+		// File-scan mode (GATE 1): no inline proposal content required.
+		if mode == "files" || (content == "" && mode != "content") {
+			opts := services.CampaignValidationOptions{
+				ProposalID: proposalID, ProposalType: proposalType, Files: files,
+				IncludeAnalyzers: includeAnalyzers, SeverityMin: severityMin, AutoFix: autoFix,
+			}
+			report, err := h.validationEngine.ValidateCampaignFiles(ctx, campaignID, opts)
+			if err != nil {
+				return ToToolResult(err), nil
+			}
+			out := map[string]any{
+				"artifact_id": report.ArtifactID, "artifact_type": report.ArtifactType,
+				"overall_status": report.OverallStatus, "canon_revision": report.CanonRevision,
+				"files_scanned": report.FilesScanned, "checks": report.Checks,
+				"issues": report.Issues, "suggestions": report.Suggestions,
+				"applied_fixes": report.AppliedFixes,
+			}
+			outcome := "approved"
+			if report.OverallStatus != "approved" {
+				outcome = report.OverallStatus
+			}
+			h.recordMetric(campaignID, "gate1_validate_canon", "validate_canon", start, len(content), report.FilesScanned, len(report.Issues), outcome)
+			if h.metrics != nil {
+				if sum, serr := h.metrics.Summary(campaignID); serr == nil {
+					out["metrics_summary"] = sum
+				}
+			}
+			jsonBytes, err := json.MarshalIndent(out, "", "  ")
+			if err != nil {
+				return mcp.NewToolResultError(fmt.Sprintf("failed to marshal report: %v", err)), nil
+			}
+			return mcp.NewToolResultText(string(jsonBytes)), nil
+		}
 
 		proposal := domain.ContentProposal{
 			ID:             proposalID,
@@ -171,6 +230,7 @@ func (h *CanonHandlers) HandleValidateCanon() server.ToolHandlerFunc {
 		if err != nil {
 			return ToToolResult(err), nil
 		}
+		h.recordMetric(campaignID, "validate_canon", "validate_canon", start, len(content), 0, len(report.Issues), report.OverallStatus)
 
 		jsonBytes, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
@@ -311,11 +371,11 @@ func (h *CanonHandlers) HandleUpdateNarrativeState() server.ToolHandlerFunc {
 					})
 				case map[string]any:
 					update.NewQuests = append(update.NewQuests, domain.QuestState{
-						ID:       getStringArg(v, "id"),
-						Name:     getStringArg(v, "name"),
-						Status:   getStringArg(v, "status"),
+						ID:        getStringArg(v, "id"),
+						Name:      getStringArg(v, "name"),
+						Status:    getStringArg(v, "status"),
 						SourceAct: getStringArg(v, "source_act"),
-						GiverNPC: getStringArg(v, "giver_npc"),
+						GiverNPC:  getStringArg(v, "giver_npc"),
 					})
 				}
 			}
@@ -471,13 +531,13 @@ func (h *CanonHandlers) HandleUpdateNarrativeState() server.ToolHandlerFunc {
 		}
 
 		result := map[string]any{
-			"updated":           true,
-			"campaign_id":       campaignID,
-			"current_session":   state.CurrentSession,
-			"active_quests":     len(state.ActiveQuests),
-			"revealed_clues":    len(state.RevealedClues),
-			"dead_npcs":         len(state.DeadNPCs),
-			"warnings":          warnings,
+			"updated":         true,
+			"campaign_id":     campaignID,
+			"current_session": state.CurrentSession,
+			"active_quests":   len(state.ActiveQuests),
+			"revealed_clues":  len(state.RevealedClues),
+			"dead_npcs":       len(state.DeadNPCs),
+			"warnings":        warnings,
 		}
 
 		jsonBytes, err := json.MarshalIndent(result, "", "  ")
@@ -489,7 +549,36 @@ func (h *CanonHandlers) HandleUpdateNarrativeState() server.ToolHandlerFunc {
 	}
 }
 
-// HandleCheckConsistency handles the check_consistency tool
+// HandleCampaignBrief handles the campaign_brief tool: compact locked canon
+// summary injected into architect subagent prompts.
+func (h *CanonHandlers) HandleCampaignBrief() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := request.Params.Arguments.(map[string]any)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaignID := getStringArg(args, "campaign_id")
+		if campaignID == "" {
+			campaignID = getStringArg(args, "campaign")
+		}
+		if campaignID == "" {
+			return mcp.NewToolResultError("campaign_id is required"), nil
+		}
+		start := time.Now()
+		res, err := h.validationEngine.CanonBrief(ctx, campaignID, getIntArg(args, "max_tokens"))
+		if err != nil {
+			return ToToolResult(err), nil
+		}
+		h.recordMetric(campaignID, "campaign_brief", "campaign_brief", start, 0, 0, 0, "ok")
+		jsonBytes, err := json.MarshalIndent(res, "", "  ")
+		if err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("failed to marshal brief: %v", err)), nil
+		}
+		return mcp.NewToolResultText(string(jsonBytes)), nil
+	}
+}
+
+// HandleCheckConsistency handles the check_consistency tool// HandleCheckConsistency handles the check_consistency tool
 func (h *CanonHandlers) HandleCheckConsistency() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := request.Params.Arguments.(map[string]any)
@@ -508,15 +597,35 @@ func (h *CanonHandlers) HandleCheckConsistency() server.ToolHandlerFunc {
 		}
 
 		scope := domain.ConsistencyScope(scopeStr)
-
+		start := time.Now()
 		report, err := h.validationEngine.CheckConsistency(ctx, campaignID, scope)
 		if err != nil {
 			return ToToolResult(err), nil
 		}
+		outcome := report.OverallHealth
+		if outcome == "" {
+			if len(report.Issues) > 0 {
+				outcome = "issues"
+			} else {
+				outcome = "ok"
+			}
+		}
+		h.recordMetric(campaignID, "check_consistency_"+scopeStr, "check_consistency", start, 0, 0, len(report.Issues), outcome)
 
 		jsonBytes, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("failed to marshal report: %v", err)), nil
+		}
+		if h.metrics != nil {
+			var payload map[string]any
+			if uerr := json.Unmarshal(jsonBytes, &payload); uerr == nil {
+				if sum, serr := h.metrics.Summary(campaignID); serr == nil {
+					payload["metrics_summary"] = sum
+					if rendered, rerr := json.MarshalIndent(payload, "", "  "); rerr == nil {
+						jsonBytes = rendered
+					}
+				}
+			}
 		}
 
 		return mcp.NewToolResultText(string(jsonBytes)), nil

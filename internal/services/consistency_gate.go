@@ -60,10 +60,21 @@ func (s *ConsistencyGateService) ProcessBatch(
 	}
 	defer s.releaseLock(proposal.CampaignID, proposal.BatchID)
 
+	// If this batch already reached the terminal retry state, return the
+	// stored terminal result instead of validating again.
+	key := proposal.CampaignID + ":" + proposal.BatchID
+	s.mu.RLock()
+	if prev, ok := s.results[key]; ok && prev != nil && prev.Terminal {
+		s.mu.RUnlock()
+		return prev, nil
+	}
+	s.mu.RUnlock()
+
 	// 2. Transition to validating
 	result := &domain.GateResult{
 		BatchID: proposal.BatchID,
 		Status:  domain.GateStatusValidating,
+		Attempt: proposal.Attempt,
 	}
 
 	// 3. Validate each artifact; collect reports
@@ -96,8 +107,10 @@ func (s *ConsistencyGateService) ProcessBatch(
 		result.Status = domain.GateStatusRejected
 		result.Suggestions = s.aggregateSuggestions(result.Reports)
 		result.RetryPrompt = s.renderRetryPrompt(proposal, result.Suggestions)
-		if proposal.Attempt >= s.maxRetries {
+		if proposal.Attempt > s.maxRetries {
 			result.RetryPrompt += "\n[Maximum retries exceeded. Human review required.]"
+			result.RetryExhausted = true
+			result.Terminal = true
 		}
 	default:
 		result.Status = domain.GateStatusApproved
@@ -111,7 +124,7 @@ func (s *ConsistencyGateService) ProcessBatch(
 
 	// Store result for retrieval
 	s.mu.Lock()
-	s.results[proposal.CampaignID+":"+proposal.BatchID] = result
+	s.results[key] = result
 	s.mu.Unlock()
 
 	return result, nil

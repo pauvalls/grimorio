@@ -17,6 +17,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11 -bor [Net.SecurityProtocolType]::Tls
+} catch { }
 
 # ============================================================================
 # CONFIGURATION
@@ -86,16 +89,23 @@ function Get-ArchiveName {
 # ============================================================================
 function Get-LatestTag {
     $apiUrl = "https://api.github.com/repos/$RepoOwner/$RepoName/releases/latest"
-    try {
-        $response = Invoke-RestMethod -Uri $apiUrl -Headers @{
-            'Accept' = 'application/vnd.github.v3+json'
-        } -TimeoutSec 30
-        return $response.tag_name
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        try {
+            $response = Invoke-RestMethod -Uri $apiUrl -Headers @{
+                'Accept'    = 'application/vnd.github.v3+json'
+                'User-Agent' = 'grimorio-installer'
+            } -TimeoutSec 30
+            if ($response -and $response.tag_name) { return $response.tag_name }
+        }
+        catch {
+            if ($attempt -ge 3) {
+                Write-Warn "Could not fetch latest tag from GitHub API: $($_.Exception.Message)"
+                return $null
+            }
+            Start-Sleep -Milliseconds (250 * $attempt)
+        }
     }
-    catch {
-        Write-Warn "Could not fetch latest tag from GitHub API: $($_.Exception.Message)"
-        return $null
-    }
+    return $null
 }
 
 # ============================================================================
@@ -108,7 +118,12 @@ function Download-Release {
     )
 
     $archiveName = Get-ArchiveName -Platform $Platform
-    $baseUrl = "https://github.com/$RepoOwner/$RepoName/releases/download/$Tag"
+    if ([string]::IsNullOrWhiteSpace($Tag) -or $Tag -eq 'latest') {
+        $baseUrl = "https://github.com/$RepoOwner/$RepoName/releases/latest/download"
+    }
+    else {
+        $baseUrl = "https://github.com/$RepoOwner/$RepoName/releases/download/$Tag"
+    }
     $archiveUrl = "$baseUrl/$archiveName"
     $checksumUrl = "$baseUrl/checksums.txt"
 
@@ -116,17 +131,29 @@ function Download-Release {
     New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
 
     Write-Log "Downloading $archiveName..."
-    try {
-        Invoke-WebRequest -Uri $archiveUrl -OutFile (Join-Path $tmpDir $archiveName) -TimeoutSec 120
+    $downloaded = $false
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        try {
+            Invoke-WebRequest -Uri $archiveUrl -OutFile (Join-Path $tmpDir $archiveName) -TimeoutSec 120 -UseBasicParsing
+            $downloaded = $true
+            break
+        }
+        catch {
+            if ($attempt -ge 3) {
+                Remove-Item -Recurse -Force $tmpDir -ErrorAction SilentlyContinue
+                Write-ErrorAndExit "Failed to download $archiveName`: $($_.Exception.Message)"
+            }
+            Start-Sleep -Milliseconds (250 * $attempt)
+        }
     }
-    catch {
+    if (-not $downloaded) {
         Remove-Item -Recurse -Force $tmpDir -ErrorAction SilentlyContinue
-        Write-ErrorAndExit "Failed to download $archiveName`: $($_.Exception.Message)"
+        Write-ErrorAndExit "Failed to download $archiveName"
     }
 
     Write-Log "Downloading checksums.txt..."
     try {
-        Invoke-WebRequest -Uri $checksumUrl -OutFile (Join-Path $tmpDir 'checksums.txt') -TimeoutSec 30
+        Invoke-WebRequest -Uri $checksumUrl -OutFile (Join-Path $tmpDir 'checksums.txt') -TimeoutSec 30 -UseBasicParsing
     }
     catch {
         Write-Warn "Could not download checksums.txt"
@@ -220,11 +247,12 @@ function Install-Binary {
 
     # Remove old binary
     $targetBinary = Join-Path $InstallDir $BinaryName
+    $tmpBinary = Join-Path $InstallDir ("$BinaryName.new.$PID")
+    Copy-Item -Path $sourceBinary -Destination $tmpBinary -Force
     if (Test-Path $targetBinary) {
         Remove-Item -Force $targetBinary
     }
-
-    Copy-Item -Path $sourceBinary -Destination $targetBinary -Force
+    Move-Item -Path $tmpBinary -Destination $targetBinary -Force
     Write-Success "Binary installed: $targetBinary"
 }
 
@@ -501,19 +529,51 @@ function Test-PDFEngine {
 # ============================================================================
 # VERIFY INSTALLATION
 # ============================================================================
+function Get-InstalledVersionOutput {
+    param([string]$BinaryPath)
+    if (-not (Test-Path $BinaryPath)) {
+        return $null
+    }
+    try {
+        return (& $BinaryPath --version 2>$null | Select-Object -First 1)
+    }
+    catch {
+        return $null
+    }
+}
+
+function Get-VersionTagFromOutput {
+    param([string]$Output)
+    if (-not $Output) { return $null }
+    if ($Output -match 'version\s+(v[^\s(]+)') { return $matches[1] }
+    return $null
+}
+
 function Test-Installation {
+    param([string]$ExpectedVersion = '')
     $binary = Join-Path $InstallDir $BinaryName
     if (-not (Test-Path $binary)) {
         Write-ErrorAndExit "Installation verification failed: binary not found at $binary"
     }
 
-    try {
-        $version = & $binary --version 2>$null | Select-Object -First 1
-        Write-Log "Installed version: $version"
+    $versionOutput = Get-InstalledVersionOutput -BinaryPath $binary
+    if (-not $versionOutput) {
+        Write-ErrorAndExit "Installation verification failed: could not run $binary --version"
     }
-    catch {
-        Write-Warn "Could not verify version: $($_.Exception.Message)"
+    Write-Log "Installed version: $versionOutput"
+
+    if ($ExpectedVersion -and $ExpectedVersion -ne 'latest') {
+        $installed = Get-VersionTagFromOutput -Output $versionOutput
+        if ($installed) {
+            $want = $ExpectedVersion.TrimStart('v')
+            $got = $installed.TrimStart('v')
+            if ($want -ne $got) {
+                Write-Warn "Installed version $installed does not match expected $ExpectedVersion"
+                return $false
+            }
+        }
     }
+    return $true
 }
 
 # ============================================================================
@@ -526,23 +586,23 @@ function Write-Metadata {
     }
 
     $platform = Get-PlatformInfo
-    $version = 'unknown'
-    try {
-        $binary = Join-Path $InstallDir $BinaryName
-        $version = & $binary --version 2>$null | Select-Object -First 1
-    }
-    catch { }
+    $binary = Join-Path $InstallDir $BinaryName
+    $versionOutput = Get-InstalledVersionOutput -BinaryPath $binary
+    $version = Get-VersionTagFromOutput -Output $versionOutput
+    if (-not $version) { $version = 'unknown' }
+    if (-not $versionOutput) { $versionOutput = 'unknown' }
 
     $metadata = @{
-        version     = $version
-        installedAt = (Get-Date -Format 'yyyy-MM-ddTHH:mm:ssZ')
-        installDir  = $InstallDir
-        os          = $platform.OS
-        arch        = $platform.Arch
+        version       = $version
+        versionOutput = $versionOutput
+        installedAt   = (Get-Date -Format 'yyyy-MM-ddTHH:mm:ssZ')
+        installDir    = $InstallDir
+        os            = $platform.OS
+        arch          = $platform.Arch
     } | ConvertTo-Json -Depth 3
 
     $metaPath = Join-Path $metaDir 'install-meta.json'
-    $metadata | Out-File -FilePath $metaPath -Encoding utf8 -Force
+    Write-Utf8NoBom -Path $metaPath -Content ($metadata + "`n")
     Write-Log "Install metadata written to $metaPath"
 }
 
@@ -618,8 +678,10 @@ function Install-Grimorio {
     # Metadata
     Write-Metadata
 
-    # Verify
-    Test-Installation
+    # Verify installed version matches release
+    if (-not (Test-Installation -ExpectedVersion $tag)) {
+        Write-ErrorAndExit "Installation verification failed: installed version does not match $tag"
+    }
 
     # Cleanup
     Remove-Item -Recurse -Force $downloadInfo.TempDir -ErrorAction SilentlyContinue
@@ -643,60 +705,62 @@ function Update-Grimorio {
         return
     }
 
-    # Get current version
-    $currentVersion = 'unknown'
-    try {
-        $currentVersion = & $binary --version 2>$null | Select-Object -First 1
-    }
-    catch { }
-    Write-Log "Current version: $currentVersion"
+    $currentOutput = Get-InstalledVersionOutput -BinaryPath $binary
+    $currentVersion = Get-VersionTagFromOutput -Output $currentOutput
+    if (-not $currentVersion) { $currentVersion = 'unknown' }
+    Write-Log "Current version: $currentVersion ($currentOutput)"
 
     $platform = Get-PlatformInfo
     $tag = Get-LatestTag
-    if (-not $tag) { $tag = 'latest' }
+    if (-not $tag) {
+        Write-ErrorAndExit "Could not fetch latest release tag from GitHub"
+    }
+    Write-Log "Latest release: $tag"
 
     if ($tag -eq $currentVersion) {
         Write-Success "Already up to date ($currentVersion)"
+        if (-not (Test-Installation -ExpectedVersion $tag)) {
+            Write-ErrorAndExit "Installed binary does not report $tag"
+        }
         return
     }
 
     Write-Log "Updating to: $tag"
 
-    # Download and extract
     $downloadInfo = Download-Release -Tag $tag -Platform $platform
-    $checksumsPath = Join-Path $downloadInfo.TempDir 'checksums.txt'
-    Test-Checksum -ArchivePath $downloadInfo.ArchivePath -ChecksumsPath $checksumsPath
-    $extractedDir = Expand-GrimorioArchive -ArchivePath $downloadInfo.ArchivePath -TempDir $downloadInfo.TempDir
+    try {
+        $checksumsPath = Join-Path $downloadInfo.TempDir 'checksums.txt'
+        Test-Checksum -ArchivePath $downloadInfo.ArchivePath -ChecksumsPath $checksumsPath
+        $extractedDir = Expand-GrimorioArchive -ArchivePath $downloadInfo.ArchivePath -TempDir $downloadInfo.TempDir
 
-    # Backup current binary
-    $backupPath = Join-Path $InstallDir 'grimorio.backup'
-    if (Test-Path $binary) {
-        Copy-Item -Path $binary -Destination $backupPath -Force
+        $backupPath = Join-Path $InstallDir "grimorio.backup.$PID"
+        if (Test-Path $binary) {
+            Copy-Item -Path $binary -Destination $backupPath -Force
+        }
+
+        $sourceBinary = Join-Path $extractedDir $BinaryName
+        $tmpBinary = Join-Path $InstallDir ("$BinaryName.new.$PID")
+        Copy-Item -Path $sourceBinary -Destination $tmpBinary -Force
+        Remove-Item -Force $binary -ErrorAction SilentlyContinue
+        Move-Item -Path $tmpBinary -Destination $binary -Force
+
+        if (-not (Test-Installation -ExpectedVersion $tag)) {
+            if (Test-Path $backupPath) {
+                Copy-Item -Path $backupPath -Destination $binary -Force
+                Remove-Item -Force $backupPath -ErrorAction SilentlyContinue
+            }
+            Write-ErrorAndExit "Update verification failed; previous binary restored"
+        }
+
+        Install-Plugins -SourceDir $extractedDir
+        Merge-OpenCodeConfig
+        Write-Metadata
+        Remove-Item -Force $backupPath -ErrorAction SilentlyContinue
+        Write-Success "Update complete! Installed version: $tag"
     }
-
-    # Replace binary
-    $sourceBinary = Join-Path $extractedDir $BinaryName
-    Copy-Item -Path $sourceBinary -Destination $binary -Force
-
-    # Update plugins
-    Install-Plugins -SourceDir $extractedDir
-
-    # Update config
-    Merge-OpenCodeConfig
-
-    # Update metadata
-    Write-Metadata
-
-    # Clean backup on success
-    if (Test-Path $backupPath) {
-        Remove-Item -Force $backupPath
+    finally {
+        Remove-Item -Recurse -Force $downloadInfo.TempDir -ErrorAction SilentlyContinue
     }
-
-    # Cleanup
-    Remove-Item -Recurse -Force $downloadInfo.TempDir -ErrorAction SilentlyContinue
-
-    Write-Success "Update complete!"
-    Write-Log "Run 'grimorio --version' to verify"
 }
 
 # ============================================================================

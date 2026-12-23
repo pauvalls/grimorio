@@ -1,7 +1,9 @@
 package services
 
 import (
+	"bytes"
 	"context"
+	"image/png"
 	"os"
 	"testing"
 
@@ -162,5 +164,51 @@ func TestPlayerMapService_RedactSecretFeatures_NilInput(t *testing.T) {
 	_, err := svc.RedactSecretFeatures(context.Background(), nil)
 	if err == nil {
 		t.Error("expected error for nil dmMap, got nil")
+	}
+}
+
+func TestPlayerMapService_ExportMapPNG(t *testing.T) {
+	repo := newMockPlayerMapRepo()
+	svc := NewPlayerMapService(repo)
+	dmMap := &domain.PlayerMap{
+		ID: "dm_map_export", SourceMapID: "dm_map_export", CampaignID: "campaign-1", AreaID: "area_1",
+		Title: "Crypt of the Player", Description: "A safe player-facing map", GridVisible: true, Scale: "1 square = 5 feet",
+		IncludedFeatures: []domain.MapFeature{
+			{ID: "f1", Type: "room", Label: "Entry Hall", Coordinates: &domain.Point{X: 0.3, Y: 0.4}},
+			{ID: "f2", Type: "door", Label: "Oak Door", Coordinates: &domain.Point{X: 0.55, Y: 0.4}},
+			{ID: "f3", Type: "stairs", Label: "Down", IsSecret: false, Coordinates: &domain.Point{X: 0.75, Y: 0.65}},
+			{ID: "f4", Type: "room", Label: "Crypto Room", Coordinates: &domain.Point{X: 0.2, Y: 0.7}},
+			{ID: "f5", Type: "decoration", Label: "Old Tree", Coordinates: &domain.Point{X: 0.8, Y: 0.25}},
+			{ID: "f6", Type: "hazard", Label: "Pit", Coordinates: &domain.Point{X: 0.45, Y: 0.8}},
+			{ID: "f7", Type: "furniture", Label: "Table"},
+		},
+	}
+	if err := repo.Create(context.Background(), "campaign-1", dmMap); err != nil {
+		t.Fatal(err)
+	}
+	data, err := svc.ExportMapWithCampaign(context.Background(), "campaign-1", "dm_map_export", "png", true)
+	if err != nil {
+		t.Fatalf("ExportMapWithCampaign: %v", err)
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("invalid PNG: %v", err)
+	}
+	if img.Bounds().Dx() < 900 || img.Bounds().Dy() < 650 {
+		t.Fatalf("unexpected PNG bounds: %v", img.Bounds())
+	}
+	// Legacy signature also works with the mock repository.
+	legacy, err := svc.ExportMap(context.Background(), "dm_map_export", "png", false)
+	if err != nil || len(legacy) == 0 {
+		t.Fatalf("legacy ExportMap png failed: %v", err)
+	}
+	if _, err := svc.ExportMapWithCampaign(context.Background(), "campaign-1", "dm_map_export", "svg", true); err == nil {
+		t.Fatal("expected svg export to be rejected in favor of png")
+	}
+	if _, err := svc.ExportMapWithCampaign(context.Background(), "campaign-1", "dm_map_export", "bmp", true); err == nil {
+		t.Fatal("expected invalid format error")
+	}
+	if _, err := svc.ExportMapWithCampaign(context.Background(), "campaign-1", "missing", "png", true); err == nil {
+		t.Fatal("expected missing map error")
 	}
 }

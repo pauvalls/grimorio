@@ -26,7 +26,14 @@ and in its handler file under `internal/mcp/handlers/`.
 - `grimorio_generate_handouts` / `grimorio_export_handout`
 
 ### Validation & Consistency
-- `grimorio_check_consistency` — full / lore_only / structure scope
+- `grimorio_check_consistency` — full / lore_only / wotc scope; loads campaign files once per call for all analyzers
+- `grimorio_validate_canon` — content mode or `mode="files"` campaign markdown scan with cross-file analyzers; returns structured issues (`code`, `severity`, `file`, `line`, `entity`, `suggested_fix`, `auto_fixable`) and `auto_fix`
+- `campaign_brief` — compact locked-canon brief (entities, factions, timeline, rules, forbidden terms, `canon_revision`) for subagent prompts
+- `patch_chapter_part` — exact literal edits or section replacement on chapter draft parts
+- `metrics_record` / `metrics_summary` — per-phase timing/issues/outcome telemetry in `state/run_metrics.jsonl`
+- `save_chapter_outline` / `get_chapter_outline` / `lint_chapter` — outline plan gate, outline readback and read-only chapter lint
+- `architect_config_get` / `architect_config_set` — per-campaign word/area/subtrait budgets and phase model profiles
+- `patch_chapter_part` — literal edits or section replacement on chapter draft parts; `finalize_chapter(auto_fix=true)` mechanical fixes
 - `grimorio_process_consistency_gate` — proposal-level gate
 - `grimorio_validate_canon` — `domain.ValidationReport`
 - `grimorio_visualize_relationship_graph` — D3 entity graph
@@ -136,6 +143,9 @@ internal/mcp/handlers/
   treasure.go      →  generate_treasure                    (v5.0)
   tts.go           →  tts_speak / tts_control / set_dm_mode
   play.go          →  dice/sheet/combat/condition/feat/multiclass/milestone/renown/encounter tools
+  chapter_parts.go →  save_chapter_part / patch_chapter_part / finalize_chapter
+  canon.go         →  validate_canon / campaign_brief / check_consistency / validate_canon files mode
+  metrics.go       →  metrics_record / metrics_summary
   spell.go         →  cast_spell / prepare_spells / subclass_select
   content.go       →  item_lookup / shop_buy / shop_sell / loot_distribute / feat_lookup
   dmg.go           →  weather_roll / chase_complication / time_advance / travel_day / downtime / chase_start|round|end

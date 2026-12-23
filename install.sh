@@ -32,6 +32,23 @@ success() { printf "[SUCCESS] %s\n" "$1" >&2; }
 
 command_exists() { command -v "$1" >/dev/null 2>&1; }
 
+# download_with_retry downloads a URL with timeouts and retries, failing on HTTP errors.
+download_with_retry() {
+    local url="$1"
+    local dest="$2"
+    local max_time="${3:-120}"
+    if command_exists curl; then
+        curl -fsSL --connect-timeout 10 --max-time "$max_time" \
+            --retry 3 --retry-delay 1 --retry-connrefused \
+            -o "$dest" "$url"
+    elif command_exists wget; then
+        wget -q --timeout=20 --tries=3 -O "$dest" "$url"
+    else
+        warn "Neither curl nor wget is available"
+        return 1
+    fi
+}
+
 # ============================================================================
 # CLEANUP
 # ============================================================================
@@ -91,7 +108,15 @@ archive_ext() {
 fetch_latest_tag() {
     local api_url="https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest"
     local response
-    response=$(curl -sSL -H "Accept: application/vnd.github.v3+json" "$api_url" 2>/dev/null) || true
+    if command_exists curl; then
+        response=$(curl -fsSL --connect-timeout 10 --max-time 30 \
+            --retry 3 --retry-delay 1 --retry-connrefused \
+            -H "Accept: application/vnd.github.v3+json" "$api_url" 2>/dev/null) || true
+    elif command_exists wget; then
+        response=$(wget -q --timeout=20 --tries=3 -O - --header="Accept: application/vnd.github.v3+json" "$api_url" 2>/dev/null) || true
+    else
+        response=""
+    fi
 
     if [ -z "$response" ]; then
         return 1
@@ -119,15 +144,20 @@ download_release() {
     ext=$(archive_ext)
     local archive="${name}.${ext}"
 
-    local base_url="https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/${tag}"
+    local base_url
+    if [ -z "$tag" ] || [ "$tag" = "latest" ]; then
+        base_url="https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/latest/download"
+    else
+        base_url="https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/${tag}"
+    fi
     local archive_url="${base_url}/${archive}"
     local checksum_url="${base_url}/checksums.txt"
 
     log "Downloading ${archive}..."
-    curl -sSL -o "${TMP_DIR}/${archive}" "$archive_url" || error "Failed to download ${archive}"
+    download_with_retry "$archive_url" "${TMP_DIR}/${archive}" 300 || error "Failed to download ${archive}"
 
     log "Downloading checksums.txt..."
-    curl -sSL -o "${TMP_DIR}/checksums.txt" "$checksum_url" || warn "Failed to download checksums.txt"
+    download_with_retry "$checksum_url" "${TMP_DIR}/checksums.txt" 30 || warn "Failed to download checksums.txt"
 
     printf '%s' "${TMP_DIR}/${archive}"
 }
@@ -225,12 +255,11 @@ install_binary() {
     # Create install directory
     mkdir -p "$INSTALL_DIR"
 
-    # Remove old binary to avoid conflicts
-    rm -f "${INSTALL_DIR}/${binary_name}"
-
-    # Copy binary
-    cp "${source_dir}/${binary_name}" "${INSTALL_DIR}/${binary_name}"
-    chmod +x "${INSTALL_DIR}/${binary_name}"
+    # Atomic replace: copy to a sibling temp file, chmod, then rename.
+    local tmp_binary="${INSTALL_DIR}/${binary_name}.new.$$"
+    cp "${source_dir}/${binary_name}" "$tmp_binary"
+    chmod +x "$tmp_binary"
+    mv -f "$tmp_binary" "${INSTALL_DIR}/${binary_name}"
 
     # Create symlink or copy to ~/.local/bin
     mkdir -p "$BINARY_DIR"
@@ -517,12 +546,16 @@ update_path() {
 write_meta() {
     mkdir -p "$(dirname "$METADATA_FILE")"
     local binary_path="${INSTALL_DIR}/grimorio"
+    local version_output
+    version_output=$("$binary_path" --version 2>/dev/null | head -n1 || echo "unknown")
     local version
-    version=$("$binary_path" --version 2>/dev/null | head -n1 || echo "unknown")
+    version=$(printf '%s' "$version_output" | sed -n 's/.*version \(v[^ ]*\).*/\1/p' | head -n1)
+    [ -n "$version" ] || version="unknown"
 
     cat > "$METADATA_FILE" << EOF
 {
   "version": "${version}",
+  "versionOutput": "${version_output}",
   "installedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "installDir": "${INSTALL_DIR}",
   "os": "${OS}",
@@ -565,14 +598,32 @@ print_instructions() {
 # VERIFY INSTALLATION
 # ============================================================================
 verify_installation() {
+    local expected="${1:-}"
     local binary_name="grimorio"
-    if [ -f "${INSTALL_DIR}/${binary_name}" ]; then
-        local version
-        version=$("${INSTALL_DIR}/${binary_name}" --version 2>/dev/null | head -n1 || echo "unknown")
-        log "Installed version: $version"
-    else
-        error "Installation verification failed: binary not found at ${INSTALL_DIR}/${binary_name}"
+    if [ ! -f "${INSTALL_DIR}/${binary_name}" ]; then
+        warn "Installation verification failed: binary not found at ${INSTALL_DIR}/${binary_name}"
+        return 1
     fi
+
+    local version_output
+    version_output=$("${INSTALL_DIR}/${binary_name}" --version 2>/dev/null | head -n1 || true)
+    if [ -z "$version_output" ]; then
+        warn "Installation verification failed: could not run ${INSTALL_DIR}/${binary_name} --version"
+        return 1
+    fi
+    log "Installed version: $version_output"
+
+    local installed
+    installed=$(printf '%s' "$version_output" | sed -n 's/.*version \(v[^ ]*\).*/\1/p' | head -n1)
+    if [ -n "$expected" ] && [ "$expected" != "latest" ] && [ -n "$installed" ]; then
+        local want="${expected#v}"
+        local got="${installed#v}"
+        if [ "$want" != "$got" ]; then
+            warn "Installed version ${installed} does not match expected ${expected}"
+            return 1
+        fi
+    fi
+    return 0
 }
 
 # ============================================================================
@@ -625,8 +676,8 @@ do_install() {
     # Step 11: Write metadata
     write_meta
 
-    # Step 12: Verify
-    verify_installation
+    # Step 12: Verify installed version matches the downloaded release
+    verify_installation "$tag"
 
     print_instructions
     success "Installation complete!"
@@ -638,42 +689,34 @@ do_install() {
 do_update() {
     log "Starting Grimorio update..."
 
-    if [ ! -f "$METADATA_FILE" ]; then
+    if [ ! -f "$METADATA_FILE" ] || [ ! -f "${INSTALL_DIR}/grimorio" ]; then
         warn "No previous installation found, running full install..."
         do_install
         return
     fi
 
-    if [ ! -f "${INSTALL_DIR}/grimorio" ]; then
-        warn "Grimorio binary not found, running full install..."
-        do_install
-        return
-    fi
+    TMP_DIR=$(mktemp -d)
 
-    # Get current version
-    local current_version
-    current_version=$("${INSTALL_DIR}/grimorio" --version 2>/dev/null | sed -n 's/.*version \(v[^ ]*\).*/\1/p' | head -n1)
+    detect_platform
+
+    local current_output current_version
+    current_output=$("${INSTALL_DIR}/grimorio" --version 2>/dev/null | head -n1 || true)
+    current_version=$(printf '%s' "$current_output" | sed -n 's/.*version \(v[^ ]*\).*/\1/p' | head -n1)
     [ -n "$current_version" ] || current_version="unknown"
     log "Current version: $current_version"
 
-    TMP_DIR=$(mktemp -d)
-
-    # Detect platform
-    detect_platform
-
-    # Get latest tag
     local tag
-    tag=$(fetch_latest_tag) || tag="latest"
+    tag=$(fetch_latest_tag) || error "Could not fetch latest release tag from GitHub"
+    log "Latest release: $tag"
 
-    # If we can compare versions, skip if already latest
     if [ "$tag" = "$current_version" ]; then
         success "Already up to date ($current_version)"
+        verify_installation "$tag"
         return 0
     fi
 
     log "Updating to: $tag"
 
-    # Download and extract
     local archive_path
     archive_path=$(download_release "$tag")
     verify_checksum "$archive_path"
@@ -681,17 +724,22 @@ do_update() {
     local extracted_dir
     extracted_dir=$(extract_archive "$archive_path")
 
-    # Backup current binary
-    local backup_path="${INSTALL_DIR}/grimorio.backup"
+    local backup_path="${INSTALL_DIR}/grimorio.backup.$$"
     cp -f "${INSTALL_DIR}/grimorio" "$backup_path" 2>/dev/null || true
 
-    # Replace binary using temp file to avoid "text file busy"
     local tmp_binary="${INSTALL_DIR}/grimorio.new.$$"
     cp -f "${extracted_dir}/grimorio" "$tmp_binary"
     chmod +x "$tmp_binary"
     mv -f "$tmp_binary" "${INSTALL_DIR}/grimorio"
 
-    # Update symlink
+    if ! verify_installation "$tag"; then
+        if [ -f "$backup_path" ]; then
+            mv -f "$backup_path" "${INSTALL_DIR}/grimorio"
+        fi
+        error "Update verification failed; previous binary restored"
+    fi
+
+    # Update symlink/copy in ~/.local/bin
     rm -f "${BINARY_DIR}/grimorio"
     if [ -w "$BINARY_DIR" ]; then
         ln -s "${INSTALL_DIR}/grimorio" "${BINARY_DIR}/grimorio" 2>/dev/null || \
@@ -700,20 +748,12 @@ do_update() {
         cp "${INSTALL_DIR}/grimorio" "${BINARY_DIR}/grimorio"
     fi
 
-    # Update plugins (agents/skills only if changed)
     setup_plugins "$extracted_dir"
-
-    # Update OpenCode integration
     merge_opencode_config || warn "OpenCode integration was not updated automatically"
-
-    # Update metadata
     write_meta
 
-    # Clean up backup on success
     rm -f "$backup_path"
-
-    success "Update complete!"
-    log "Run 'grimorio --version' to verify"
+    success "Update complete! Installed version: ${tag}"
 }
 
 # ============================================================================

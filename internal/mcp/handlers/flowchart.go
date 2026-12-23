@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 
@@ -44,19 +45,24 @@ func (h *FlowchartHandlers) HandleGenerateFlowchart() server.ToolHandlerFunc {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
 
-		// Also generate SVG
-		svg, err := h.flowchartService.GenerateSVG(ctx, campaignID, detailLevel)
+		// Also generate a detailed PNG (written to <campaign>/flowchart.png)
+		pngBytes, pngPath, err := h.flowchartService.WriteFlowchartPNG(ctx, campaignID, detailLevel)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
 
 		result := struct {
-			Mermaid  string `json:"mermaid"`
-			SVG      string `json:"svg"`
-			SVGPath  string `json:"svg_path,omitempty"`
+			Mermaid   string `json:"mermaid"`
+			MimeType  string `json:"mime_type"`
+			PNGPath   string `json:"png_path,omitempty"`
+			PNGBase64 string `json:"png_base64,omitempty"`
 		}{
-			Mermaid: mermaid,
-			SVG:     svg,
+			Mermaid:  mermaid,
+			MimeType: "image/png",
+			PNGPath:  pngPath,
+		}
+		if pngPath == "" {
+			result.PNGBase64 = base64.StdEncoding.EncodeToString(pngBytes)
 		}
 
 		jsonBytes, err := json.MarshalIndent(result, "", "  ")

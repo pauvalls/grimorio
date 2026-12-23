@@ -90,7 +90,8 @@ to them. This produces more coherent campaigns than the legacy batch pipeline.
 
 ## Phase 1: Gather Requirements (Interactive)
 
-Ask the user these questions **ONE AT A TIME** (do not batch):
+Ask the 6 intake fields in **one compact batch message** (do not ask one by one):
+accept partial answers, re-ask only missing fields, and offer "use defaults".
 
 1. **Campaign name** (kebab-case, e.g. "sunken-city")
 2. **Type** — one-shot or full campaign?
@@ -258,50 +259,34 @@ moving to the next. This produces self-contained, playable chapters.
 
 ### For each chapter (typically 3):
 
-#### Step 2.x.1: Save Chapter
+#### Step 2.x.1: Outline, then Generate Chapter (Sequential Parts)
+
+Call `architect_config_get(campaign_id=...)` for budgets/model profiles. First save
+the chapter outline with `save_chapter_outline` (7-15 areas, bidirectional
+connections, budgets) and resolve all outline issues. Then use
+`campaign_brief(campaign_id=...)` and prepend its `brief` + the approved outline to
+the writer prompt.
+Generate the 7 parts sequentially with `save_chapter_part`, inspect the returned
+`validation.issues`, and use `patch_chapter_part` for line-scoped fixes instead of
+resending whole parts. Large parts can be written to `<campaign>/.tmp/...` and passed
+via `content_path`. Use `is_prologue=true` for Chapter 0.
 
 ```
 subagent(agent="grimorio-chapters", prompt="LANG: en
 
-Generate CHAPTER {N} for '{campaign-name}' at {campaign-path}.
+CANON BRIEF (authoritative, revision {canon_revision}):
+{brief}
 
+Generate CHAPTER {N} for '{campaign-name}' at {campaign-path}.
 Campaign type: {duration}. Levels: {level-range}. Tone: {tone}.
 Brief: {brief-description}
 
-PRE-GENERATED NAME POOL:
-- Cities: {name1}, {name2} ...
-- Taverns: {name1}, {name2} ...
-
-CRITICAL:
-1. Read ALL source files first:
-   - canon.json
-   - lore.md
-   - introduction.md
-   - setting-guide.md
-   - chapters/chapter-{N-1}/*.md (if exists)
-
-2. Read template: internal/compiler/templates/areas.md.tmpl (now chapter format)
-
-3. Generate 10-15 numbered areas for Chapter {N}
-
-4. WotC STANDARDS (MANDATORY):
-   - Boxed text: 100-600 words per area (grep: '^>>')
-   - Character hooks: ≥2 per area (tie to backgrounds/classes)
-   - Developments: ≥3 per area with 100% recovery paths
-   - Running guidance: 150-400 words per section (5 subsections)
-   - Sidebars: ≥1 per act (grep: '^> #####')
-   - Cross-references: Use EXACT names from canon.json
-   - Read-aloud: 2nd person present tense
-   - Treasure: per-chapter hoard rolled with `generate_treasure`
-
-5. Reference NPCs by EXACT name from canon.json
-
-MCP: save_chapter(
-  campaign='{campaign-name}',
-  chapter_number={N},
-  title='{chapter-title}',
-  content={generated content}
-)")
+Use save_chapter_part with parts opener, general-features, npcs, encounters,
+areas-1, areas-2, closing; lint with lint_chapter if needed; then finalize_chapter
+(auto_fix=true). Follow the configured budgets (defaults: 7-15 areas, area 150-600
+words, chapter 3000-16000 words, boxed 50-400, ***Sub-trait.*** markers, numeric DCs,
+bidirectional connections, Faction Tracker Delta = Current - Starting with matching
+Trend). Fix remaining issues with patch_chapter_part.")
 ```
 
 #### Step 2.x.2: Generate Maps & Dividers (per chapter)
@@ -309,7 +294,7 @@ MCP: save_chapter(
 ```
 subagent(agent="grimorio-cartographer", prompt="LANG: en
 
-Generate SVG assets for CHAPTER {N} of '{campaign-name}' at {campaign-path}.
+Generate PNG assets for CHAPTER {N} of '{campaign-name}' at {campaign-path}.
 
 Read: chapters/chapter-{N}/*.md (extract location names from areas)
 
@@ -335,7 +320,7 @@ Check:
 - NPC consistency (dead NPCs in earlier chapters don't reappear alive)
 - Timeline coherence
 - Location consistency
-- Boxed text word count (100-600)
+- Boxed text word count (50-400)
 - Character hooks (≥2 per area)
 - Developments (≥3 with 100% recovery paths)
 - Running guidance (150-400 words)
@@ -697,7 +682,7 @@ MCP: generate_flowchart(campaign_id='{campaign-name}', detail_level='act')
 - Chapters: {n}
 - NPCs: {n} | Monsters: {n} | Encounters: {n}
 - Quests: {n} | Pre-gens: {n}
-- AI Images: {n} | SVG Maps: {n}
+- AI Images: {n} | PNG Maps: {n}
 - Handouts: {n} | Random tables: {n}
 
 **Validation:**
@@ -716,7 +701,7 @@ Each sub-agent MUST read its template before generating:
 
 | Agent | Template | WotC Standard |
 |-------|----------|---------------|
-| `grimorio-chapters` | `internal/compiler/templates/areas.md.tmpl` (chapter format) | Boxed text 100-600w, ≥2 hooks/area, ≥3 developments w/ recovery, running guidance 150-400w, ≥1 sidebar/act |
+| `grimorio-chapters` | `internal/compiler/templates/areas.md.tmpl` (chapter format) | Boxed text 50-400w, ≥2 hooks/area, ≥3 developments w/ recovery, running guidance 150-400w, ≥1 sidebar/act |
 | `grimorio-npc` | `internal/compiler/templates/npc.md.tmpl` | 500-800w/NPC, 6 sections, faction reputation |
 | `grimorio-bestiary` | `internal/compiler/templates/monster.md.tmpl` | Full stat blocks, tactics, lore |
 | `grimorio-encounters` | `internal/compiler/templates/encounter.md.tmpl` | CR balance, rewards, scaling |
@@ -739,7 +724,7 @@ Each sub-agent MUST read its template before generating:
 - `save_introduction(campaign, content)`
 - `save_setting_guide(campaign, content)`
 - `save_lore(campaign, content)`
-- `save_chapter(campaign, chapter_number, title, content)` — **v5.0 preferred**
+- `save_chapter_part` + `finalize_chapter` + `patch_chapter_part` — **preferred** (sequential 7-part generation; see v5.1/v5.5 addenda)
 - `save_areas(campaign, chapter_number, title, content)` — Legacy
 - `save_npcs(campaign, content)`
 - `save_bestiary(campaign, content)`
@@ -836,7 +821,7 @@ A score below 70 means the campaign needs work. Don't ship it.
 - Chapters: {n}
 - NPCs: {n} | Monsters: {n} | Encounters: {n}
 - Quests: {n} | Pre-gens: {n}
-- AI Images: {n} | SVG Maps: {n}
+- AI Images: {n} | PNG Maps: {n}
 - Handouts: {n} | Random tables: {n}
 
 **Health Score:** {X}/100
@@ -970,3 +955,46 @@ For each creature the bestiary agent drafts:
 2. Append to bestiary.md
 3. After all creatures saved: `audit_monster_cr(campaign)` (BLOCKING on any CR/VD violation)
 4. For novel creatures not in canon: `suggest_monster_cr` first → skeleton → flesh out → `validate_monster`
+
+
+---
+
+## v5.5 Addendum: Faster Gates, Patches & Telemetry
+
+- **GATE 1 (`validate_canon mode="files"`)** scans campaign markdown, runs consolidation
+  analyzers in one file load, and returns structured issues (`code`, `severity`, `file`,
+  `line`, `entity`, `suggested_fix`, `auto_fixable`). Use `auto_fix=true` only for
+  whitelisted mechanical fixes.
+- **Canon Brief**: `campaign_brief(campaign_id, max_tokens=1200)` returns locked entities,
+  factions, timeline, rules, forbidden terms and a `canon_revision`. Inject it into every
+  content subagent prompt.
+- **Chapter patches**: `patch_chapter_part` supports `edits: [{find, replace, all}]` and
+  `section: {heading, content}`. `save_chapter_part` returns `validation.issues` and
+  updates `draft.json` incrementally; `finalize_chapter` returns structured issues on
+  failure (draft preserved) and warnings on success.
+- **Retries**: the server marks exhausted retries with `terminal: true` /
+  `retry_exhausted: true`. Stop and report to the user.
+- **Metrics**: call `metrics_record` around orchestrator phases and `metrics_summary`
+  to see per-phase duration/issues; avoid ad-hoc shell/Python editing in `/tmp`.
+
+
+---
+
+## v5.6 Addendum: Outline, Config, Lint & Auto-Fix
+
+- **Outline:** `save_chapter_outline` / `get_chapter_outline` persist and validate
+  `<campaign>/chapters/.draft/chapter_NN/outline.json` (areas count, duplicate IDs,
+  connection targets, bidirectional links, optional word budgets). Outline must be
+  valid before prose; cartography can start from the approved outline.
+- **Config:** `architect_config_get(campaign_id, phase)` / `architect_config_set` store
+  `state/architect_config.json` (chapter/area word budgets, min subtraits,
+  `phase_models` map, `outline_required`). When `model_configured` is true and the
+  runtime `subagent` tool accepts `model`, pass that configured model; otherwise use
+  the runtime default.
+- **Lint/CLI:** `lint_chapter` tool or `grimorio lint-chapter --campaign X --chapter N --json`
+  returns `{valid, source, areas, word_count, issues, warnings, outline}` and exits
+  1 when invalid.
+- **Auto-fix:** `finalize_chapter(auto_fix=true)` repairs duplicate H1, stray backticks,
+  Faction Tracker delta/trend arithmetic and unambiguous root-relative links; reports
+  `applied_fixes`. Faction Tracker arithmetic errors and missing sub-traits are now
+  blocking errors; analyze chapter word budget from config.

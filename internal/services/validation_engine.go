@@ -18,11 +18,11 @@ import (
 
 // ValidationEngine performs rule-based validation of content proposals and campaign consistency
 type ValidationEngine struct {
-	canonService  *CanonService
-	stateService  *NarrativeStateService
-	factionRepo   repository.FactionReputationRepository
-	campaignDir   string // base directory where campaign subdirs live (e.g. ~/campaigns)
-	consolidator  *ConsolidationAdapter
+	canonService *CanonService
+	stateService *NarrativeStateService
+	factionRepo  repository.FactionReputationRepository
+	campaignDir  string // base directory where campaign subdirs live (e.g. ~/campaigns)
+	consolidator *ConsolidationAdapter
 }
 
 // NewValidationEngine creates a new validation engine
@@ -60,6 +60,11 @@ func (e *ValidationEngine) ValidateQuest(ctx context.Context, campaignID string,
 
 // CheckConsistency performs a campaign-wide consistency check
 func (e *ValidationEngine) CheckConsistency(ctx context.Context, campaignID string, scope domain.ConsistencyScope) (*domain.ConsistencyReport, error) {
+	switch scope {
+	case domain.ConsistencyScopeFull, domain.ConsistencyScopeLoreOnly, domain.ConsistencyScopeWotc:
+	default:
+		return nil, fmt.Errorf("invalid consistency scope %q: valid scopes are full, lore_only, wotc", scope)
+	}
 	doc, err := e.canonService.LoadCanon(ctx, campaignID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load canon: %w", err)
@@ -157,7 +162,7 @@ func (e *ValidationEngine) CheckConsistency(ctx context.Context, campaignID stri
 
 	// Rule 3: lore_rule_compliance — check if any active quests violate rules (simplified)
 	// For full scope, validate across all campaign artifacts
-	if scope == domain.ConsistencyScopeFull {
+	if scope == domain.ConsistencyScopeFull || scope == domain.ConsistencyScopeWotc {
 		// Full-scope cross-reference validation
 		// Check that all NPCs referenced in quests exist and are alive
 		if stateErr == nil {
@@ -222,14 +227,16 @@ func (e *ValidationEngine) CheckConsistency(ctx context.Context, campaignID stri
 			}
 		}
 
-		// WotC Format Validations — run on all act files
+		// WotC Format Validations — run on all act/chapter files
 		e.runWotCConsistencyChecks(report, campaignID)
 
-		// Integration cross-reference: act <-> bestiary <-> npcs
-		e.runIntegrationChecks(report, campaignID)
+		if scope == domain.ConsistencyScopeFull {
+			// Integration cross-reference: act <-> bestiary <-> npcs
+			e.runIntegrationChecks(report, campaignID)
 
-		// Consolidation checks: cross-file coherence via the consolidation engine
-		e.runConsolidationChecks(ctx, report, campaignID)
+			// Consolidation checks: cross-file coherence via the consolidation engine
+			e.runConsolidationChecks(ctx, report, campaignID)
+		}
 	}
 
 	// Compute report statistics
@@ -240,26 +247,42 @@ func (e *ValidationEngine) CheckConsistency(ctx context.Context, campaignID stri
 
 // runWotCConsistencyChecks runs WotC format validations on all act files when scope=full.
 func (e *ValidationEngine) runWotCConsistencyChecks(report *domain.ConsistencyReport, campaignID string) {
-	areasDir := filepath.Join(e.campaignDir, campaignID, "areas")
-	info, err := os.Stat(areasDir)
-	if err != nil || !info.IsDir() {
-		return // no areas directory — nothing to validate
+	scanDirs := []string{
+		filepath.Join(e.campaignDir, campaignID, "areas"),
+		filepath.Join(e.campaignDir, campaignID, "chapters"),
 	}
-
-	files, err := os.ReadDir(areasDir)
-	if err != nil {
-		return
+	type chapterFile struct {
+		name    string
+		content string
 	}
-
-	for _, f := range files {
-		if !strings.HasSuffix(f.Name(), ".md") {
+	chapterFiles := []chapterFile{}
+	for _, dir := range scanDirs {
+		info, err := os.Stat(dir)
+		if err != nil || !info.IsDir() {
 			continue
 		}
-		content, err := os.ReadFile(filepath.Join(areasDir, f.Name()))
+		files, err := os.ReadDir(dir)
 		if err != nil {
 			continue
 		}
-		chapterName := strings.TrimSuffix(f.Name(), ".md")
+		for _, f := range files {
+			if f.IsDir() || !strings.HasSuffix(f.Name(), ".md") {
+				continue
+			}
+			content, rerr := os.ReadFile(filepath.Join(dir, f.Name()))
+			if rerr != nil {
+				continue
+			}
+			chapterFiles = append(chapterFiles, chapterFile{name: strings.TrimSuffix(f.Name(), ".md"), content: string(content)})
+		}
+	}
+	if len(chapterFiles) == 0 {
+		return
+	}
+
+	for _, cf := range chapterFiles {
+		chapterName := cf.name
+		content := cf.content
 
 		// 1. Developments: 3-5 IF-THEN branches
 		devResult := validators.ValidateDevelopments(string(content))
@@ -505,9 +528,9 @@ func (e *ValidationEngine) validate(ctx context.Context, campaignID string, prop
 							fmt.Sprintf("McGuffin %s is held by the party but proposal places it in villain's lair", mcguffinEntity.Name),
 							"")
 						report.AddSuggestion(
-								fmt.Sprintf("McGuffin %s location mismatch", mcguffinEntity.Name),
-								"Ensure the mcguffin location matches the narrative state",
-								"McGuffin continuity must be maintained across acts")
+							fmt.Sprintf("McGuffin %s location mismatch", mcguffinEntity.Name),
+							"Ensure the mcguffin location matches the narrative state",
+							"McGuffin continuity must be maintained across acts")
 					}
 				}
 			}
@@ -1034,7 +1057,7 @@ func (e *ValidationEngine) extractAreaReferences(content string) []AreaReference
 		if len(match) > 1 {
 			areaNum := strings.TrimSpace(match[1])
 			ref := AreaReference{AreaNumber: areaNum}
-			
+
 			// Try to extract NPCs mentioned in this area section (simplified)
 			// In a full implementation, would parse the area section content
 			npcRe := regexp.MustCompile(`(?i)\b(?:NPC|character|person)\s+named\s+([A-Z][\w]+)`)
@@ -1044,7 +1067,7 @@ func (e *ValidationEngine) extractAreaReferences(content string) []AreaReference
 					ref.NPCs = append(ref.NPCs, npcMatch[1])
 				}
 			}
-			
+
 			refs = append(refs, ref)
 		}
 	}
@@ -1067,14 +1090,18 @@ func (e *ValidationEngine) runConsolidationChecks(ctx context.Context, report *d
 	if e.consolidator == nil {
 		return
 	}
-	e.validateLoreCoherence(ctx, campaignID, report)
-	e.validateEntityUniqueness(ctx, campaignID, report)
-	e.validateEventCanonicalLocations(ctx, campaignID, report)
-	e.validateStatBlockConsistency(ctx, campaignID, report)
-	e.validateMapAssetsExist(ctx, campaignID, report)
+	// Load the campaign markdown snapshot once and run every analyzer
+	// against it. Previously each helper called RunAnalyzer, which re-walked
+	// and re-read the whole campaign directory once per analyzer.
+	files, _ := e.consolidator.Files(ctx, campaignID)
+	e.validateLoreCoherence(ctx, files, report)
+	e.validateEntityUniqueness(ctx, files, report)
+	e.validateEventCanonicalLocations(ctx, files, report)
+	e.validateStatBlockConsistency(ctx, files, report)
+	e.validateMapAssetsExist(ctx, campaignID, files, report)
 	e.validateGeneratedFileFreshness(ctx, campaignID, report)
-	e.validateNoDuplicateFiles(ctx, campaignID, report)
-	e.validateMonsterCRDrift(ctx, campaignID, report)
+	e.validateNoDuplicateFiles(ctx, files, report)
+	e.validateMonsterCRDrift(ctx, files, report)
 }
 
 // emitConsolidationCheck writes a single summary CheckResult and one
@@ -1110,8 +1137,8 @@ func (e *ValidationEngine) emitConsolidationCheck(report *domain.ConsistencyRepo
 
 // validateLoreCoherence runs the LoreCoherence analyzer and surfaces
 // treaty/event/primordial contradictions as critical CheckResults.
-func (e *ValidationEngine) validateLoreCoherence(ctx context.Context, campaignID string, report *domain.ConsistencyReport) {
-	res, err := e.consolidator.RunAnalyzer(ctx, campaignID, consolidation.NewLoreCoherence())
+func (e *ValidationEngine) validateLoreCoherence(ctx context.Context, files []consolidation.CampaignFile, report *domain.ConsistencyReport) {
+	res, err := e.consolidator.RunAnalyzerWithFiles(ctx, files, consolidation.NewLoreCoherence())
 	if err != nil || res == nil {
 		return
 	}
@@ -1128,8 +1155,8 @@ func (e *ValidationEngine) validateLoreCoherence(ctx context.Context, campaignID
 }
 
 // validateEntityUniqueness surfaces entity name collisions.
-func (e *ValidationEngine) validateEntityUniqueness(ctx context.Context, campaignID string, report *domain.ConsistencyReport) {
-	res, err := e.consolidator.RunAnalyzer(ctx, campaignID, consolidation.NewEntityResolver(0.85))
+func (e *ValidationEngine) validateEntityUniqueness(ctx context.Context, files []consolidation.CampaignFile, report *domain.ConsistencyReport) {
+	res, err := e.consolidator.RunAnalyzerWithFiles(ctx, files, consolidation.NewEntityResolver(0.85))
 	if err != nil || res == nil {
 		return
 	}
@@ -1137,8 +1164,8 @@ func (e *ValidationEngine) validateEntityUniqueness(ctx context.Context, campaig
 }
 
 // validateEventCanonicalLocations detects events placed in multiple files.
-func (e *ValidationEngine) validateEventCanonicalLocations(ctx context.Context, campaignID string, report *domain.ConsistencyReport) {
-	res, err := e.consolidator.RunAnalyzer(ctx, campaignID, consolidation.NewEventCanonizer())
+func (e *ValidationEngine) validateEventCanonicalLocations(ctx context.Context, files []consolidation.CampaignFile, report *domain.ConsistencyReport) {
+	res, err := e.consolidator.RunAnalyzerWithFiles(ctx, files, consolidation.NewEventCanonizer())
 	if err != nil || res == nil {
 		return
 	}
@@ -1146,8 +1173,8 @@ func (e *ValidationEngine) validateEventCanonicalLocations(ctx context.Context, 
 }
 
 // validateStatBlockConsistency detects conflicting boss CR values.
-func (e *ValidationEngine) validateStatBlockConsistency(ctx context.Context, campaignID string, report *domain.ConsistencyReport) {
-	res, err := e.consolidator.RunAnalyzer(ctx, campaignID, consolidation.NewStatBlockResolver())
+func (e *ValidationEngine) validateStatBlockConsistency(ctx context.Context, files []consolidation.CampaignFile, report *domain.ConsistencyReport) {
+	res, err := e.consolidator.RunAnalyzerWithFiles(ctx, files, consolidation.NewStatBlockResolver())
 	if err != nil || res == nil {
 		return
 	}
@@ -1155,9 +1182,9 @@ func (e *ValidationEngine) validateStatBlockConsistency(ctx context.Context, cam
 }
 
 // validateMapAssetsExist checks for missing map/asset references.
-func (e *ValidationEngine) validateMapAssetsExist(ctx context.Context, campaignID string, report *domain.ConsistencyReport) {
+func (e *ValidationEngine) validateMapAssetsExist(ctx context.Context, campaignID string, files []consolidation.CampaignFile, report *domain.ConsistencyReport) {
 	campaignDir := filepath.Join(e.campaignDir, campaignID)
-	res, err := e.consolidator.RunAnalyzer(ctx, campaignID, consolidation.NewMapReferenceChecker(campaignDir))
+	res, err := e.consolidator.RunAnalyzerWithFiles(ctx, files, consolidation.NewMapReferenceChecker(campaignDir))
 	if err != nil || res == nil {
 		return
 	}
@@ -1191,8 +1218,8 @@ func (e *ValidationEngine) validateGeneratedFileFreshness(ctx context.Context, c
 }
 
 // validateNoDuplicateFiles detects identical-content files.
-func (e *ValidationEngine) validateNoDuplicateFiles(ctx context.Context, campaignID string, report *domain.ConsistencyReport) {
-	res, err := e.consolidator.RunAnalyzer(ctx, campaignID, consolidation.NewFileConsolidator())
+func (e *ValidationEngine) validateNoDuplicateFiles(ctx context.Context, files []consolidation.CampaignFile, report *domain.ConsistencyReport) {
+	res, err := e.consolidator.RunAnalyzerWithFiles(ctx, files, consolidation.NewFileConsolidator())
 	if err != nil || res == nil {
 		return
 	}
@@ -1222,8 +1249,8 @@ func (e *ValidationEngine) validateNoDuplicateFiles(ctx context.Context, campaig
 // criticals, but the analyzer never returns an error that blocks a
 // save. The validation engine mirrors that by mapping the analyzer's
 // severities (info/warning/critical) to its own bucket.
-func (e *ValidationEngine) validateMonsterCRDrift(ctx context.Context, campaignID string, report *domain.ConsistencyReport) {
-	res, err := e.consolidator.RunAnalyzer(ctx, campaignID, monster.NewMonsterCRDriftAnalyzer())
+func (e *ValidationEngine) validateMonsterCRDrift(ctx context.Context, files []consolidation.CampaignFile, report *domain.ConsistencyReport) {
+	res, err := e.consolidator.RunAnalyzerWithFiles(ctx, files, monster.NewMonsterCRDriftAnalyzer())
 	if err != nil || res == nil {
 		return
 	}

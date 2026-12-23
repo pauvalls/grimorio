@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"compress/gzip"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -812,6 +813,10 @@ func TestDiscoverInstallDirs_MCPMissing(t *testing.T) {
 	}
 }
 
+func fakeVersionScript(version string) []byte {
+	return []byte(fmt.Sprintf("#!/bin/sh\necho 'grimorio version %s (commit: deadbeef, build date: 2026-01-01T00:00:00Z, go: go1.24.0)'\n", version))
+}
+
 // TestRunUpdate_UpdatesAllInstallDirs verifies that runUpdate replaces the
 // binary in EVERY install dir (CLI + MCP), not just the first one. This is
 // the core regression test for the v5.3.0 bug.
@@ -833,17 +838,26 @@ func TestRunUpdate_UpdatesAllInstallDirs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// New binary content (what the tarball contains)
-	newContent := []byte("NEW BINARY CONTENT - v5.4.0")
+	// New binary content (what the tarball contains). It is a shell script
+	// so post-install version verification can execute it.
+	newContent := fakeVersionScript("v5.4.0")
 	newBinary := filepath.Join(t.TempDir(), "grimorio")
 	if err := os.WriteFile(newBinary, newContent, 0755); err != nil {
 		t.Fatal(err)
 	}
 
-	// Mock release server returning a tarball with our new binary.
-	// serverURL is captured by the closure; server is created after so the
-	// closure can read the assigned URL.
-	newContentFromTar := newContent
+	tarPath := filepath.Join(t.TempDir(), "mock.tar.gz")
+	f, _ := os.Create(tarPath)
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	hdr := &tar.Header{Name: "mock_dir/grimorio", Mode: 0755, Size: int64(len(newContent))}
+	_ = tw.WriteHeader(hdr)
+	_, _ = tw.Write(newContent)
+	_ = tw.Close()
+	_ = gz.Close()
+	_ = f.Close()
+	tarBytes, _ := os.ReadFile(tarPath)
+	tarHash := fmt.Sprintf("%x", sha256.Sum256(tarBytes))
 	var serverURL string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/releases/latest") {
@@ -858,27 +872,11 @@ func TestRunUpdate_UpdatesAllInstallDirs(t *testing.T) {
 			return
 		}
 		if strings.HasSuffix(r.URL.Path, "/download") {
-			// Serve a tar.gz containing our new binary
-			tarPath := filepath.Join(t.TempDir(), "mock.tar.gz")
-			f, _ := os.Create(tarPath)
-			gz := gzip.NewWriter(f)
-			tw := tar.NewWriter(gz)
-			hdr := &tar.Header{
-				Name: "mock_dir/grimorio",
-				Mode: 0755,
-				Size: int64(len(newContentFromTar)),
-			}
-			_ = tw.WriteHeader(hdr)
-			_, _ = tw.Write(newContentFromTar)
-			_ = tw.Close()
-			_ = gz.Close()
-			_ = f.Close()
 			http.ServeFile(w, r, tarPath)
 			return
 		}
-		// checksums.txt: return valid sha256 for the tarball
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("# mock\n"))
+		_, _ = fmt.Fprintf(w, "%s  grimorio_Linux_x86_64.tar.gz\n", tarHash)
 	}))
 	serverURL = server.URL
 	defer server.Close()
@@ -1496,6 +1494,23 @@ func TestDetectInstallDirVersion_ParseError(t *testing.T) {
 // `latestTag` is what the API advertises as the current latest release.
 func mockTarballServer(t *testing.T, latestTag string, newBinaryContent []byte) (string, *httptest.Server) {
 	t.Helper()
+	tarPath := filepath.Join(t.TempDir(), "mock.tar.gz")
+	f, _ := os.Create(tarPath)
+	gz := gzip.NewWriter(f)
+	tw := tar.NewWriter(gz)
+	hdr := &tar.Header{
+		Name: "mock_dir/grimorio",
+		Mode: 0755,
+		Size: int64(len(newBinaryContent)),
+	}
+	_ = tw.WriteHeader(hdr)
+	_, _ = tw.Write(newBinaryContent)
+	_ = tw.Close()
+	_ = gz.Close()
+	_ = f.Close()
+	tarBytes, _ := os.ReadFile(tarPath)
+	tarHash := fmt.Sprintf("%x", sha256.Sum256(tarBytes))
+
 	var serverURL string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/releases/latest") {
@@ -1510,27 +1525,15 @@ func mockTarballServer(t *testing.T, latestTag string, newBinaryContent []byte) 
 			return
 		}
 		if strings.HasSuffix(r.URL.Path, "/download") {
-			tarPath := filepath.Join(t.TempDir(), "mock.tar.gz")
-			f, _ := os.Create(tarPath)
-			gz := gzip.NewWriter(f)
-			tw := tar.NewWriter(gz)
-			hdr := &tar.Header{
-				Name: "mock_dir/grimorio",
-				Mode: 0755,
-				Size: int64(len(newBinaryContent)),
-			}
-			_ = tw.WriteHeader(hdr)
-			_, _ = tw.Write(newBinaryContent)
-			_ = tw.Close()
-			_ = gz.Close()
-			_ = f.Close()
 			http.ServeFile(w, r, tarPath)
 			return
 		}
-		// checksums.txt — return a stub; the updater falls back to a warning
-		// if it can't parse, so we don't need a real checksum here.
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("# mock checksums (test only)\n"))
+		if strings.HasSuffix(r.URL.Path, "/checksums") {
+			w.WriteHeader(http.StatusOK)
+			_, _ = fmt.Fprintf(w, "%s  grimorio_Linux_x86_64.tar.gz\n", tarHash)
+			return
+		}
+		http.NotFound(w, r)
 	}))
 	serverURL = server.URL
 	return serverURL, server
@@ -1559,7 +1562,7 @@ func TestRunUpdate_DetectsStaleMCPAndUpdatesAll(t *testing.T) {
 	cliBin := createFakeVersionBinary(t, cliDir, "v5.3.1")
 	mcpBin := createFakeVersionBinary(t, mcpDir, "v5.2.0")
 
-	newContent := []byte("NEW BINARY CONTENT - v5.3.1")
+	newContent := fakeVersionScript("v5.3.1")
 	serverURL, server := mockTarballServer(t, "v5.3.1", newContent)
 	defer server.Close()
 
@@ -1675,7 +1678,7 @@ func TestRunUpdate_StaleMCPBehindMultipleVersions(t *testing.T) {
 	cliBin := createFakeVersionBinary(t, cliDir, "v5.3.1")
 	mcpBin := createFakeVersionBinary(t, mcpDir, "v5.1.0")
 
-	newContent := []byte("NEW BINARY CONTENT - v5.3.1")
+	newContent := fakeVersionScript("v5.3.1")
 	serverURL, server := mockTarballServer(t, "v5.3.1", newContent)
 	defer server.Close()
 
@@ -1716,5 +1719,144 @@ func TestCreateFakeVersionBinary_Smoke(t *testing.T) {
 	}
 	if !strings.Contains(string(out), "v9.9.9") {
 		t.Errorf("fake binary output missing version. got: %q", out)
+	}
+}
+
+func TestRunUpdate_CheckDoesNotDownload(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake binaries not portable to Windows")
+	}
+	cliDir := t.TempDir()
+	cliBin := createFakeVersionBinary(t, cliDir, "v5.3.0")
+	serverURL, server := mockTarballServer(t, "v5.4.0", fakeVersionScript("v5.4.0"))
+	defer server.Close()
+	u := &updater{
+		repoOwner:      "testowner",
+		repoName:       "testrepo",
+		installDirs:    []string{cliBin},
+		backupDir:      t.TempDir(),
+		apiBaseURL:     serverURL,
+		httpClient:     server.Client(),
+		currentVersion: "v5.3.0",
+	}
+	if err := u.runUpdateWithOptions(updateOptions{Check: true}); err != nil {
+		t.Fatalf("check run error = %v", err)
+	}
+	if got, _ := os.ReadFile(cliBin); string(got) != string(fakeVersionScript("v5.3.0")) {
+		t.Fatalf("check mode modified the binary")
+	}
+}
+
+func TestRunUpdate_ForceReinstallsSameVersion(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake binaries not portable to Windows")
+	}
+	cliDir := t.TempDir()
+	cliBin := createFakeVersionBinary(t, cliDir, "v5.4.0")
+	newContent := fakeVersionScript("v5.4.0")
+	serverURL, server := mockTarballServer(t, "v5.4.0", newContent)
+	defer server.Close()
+	u := &updater{
+		repoOwner:      "testowner",
+		repoName:       "testrepo",
+		installDirs:    []string{cliBin},
+		backupDir:      t.TempDir(),
+		apiBaseURL:     serverURL,
+		httpClient:     server.Client(),
+		currentVersion: "v5.4.0",
+	}
+	// Replace the old script with different bytes so we can see the rewrite.
+	if err := os.WriteFile(cliBin, []byte("#!/bin/sh\necho 'grimorio version v5.4.0 (old build)'\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.runUpdateWithOptions(updateOptions{Force: true}); err != nil {
+		t.Fatalf("force update error = %v", err)
+	}
+	if got, _ := os.ReadFile(cliBin); string(got) != string(newContent) {
+		t.Fatalf("force update did not reinstall binary: %q", got)
+	}
+}
+
+func TestRunUpdate_RollsBackOnVersionMismatch(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell-script fake binaries not portable to Windows")
+	}
+	cliDir := t.TempDir()
+	cliBin := createFakeVersionBinary(t, cliDir, "v5.3.0")
+	oldBytes, err := os.ReadFile(cliBin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Archive advertises v5.4.0 but contains a binary reporting v9.9.9.
+	serverURL, server := mockTarballServer(t, "v5.4.0", fakeVersionScript("v9.9.9"))
+	defer server.Close()
+	u := &updater{
+		repoOwner:      "testowner",
+		repoName:       "testrepo",
+		installDirs:    []string{cliBin},
+		backupDir:      t.TempDir(),
+		apiBaseURL:     serverURL,
+		httpClient:     server.Client(),
+		currentVersion: "v5.3.0",
+	}
+	err = u.runUpdateWithOptions(updateOptions{})
+	if err == nil {
+		t.Fatal("expected update error when installed version does not match release")
+	}
+	got, _ := os.ReadFile(cliBin)
+	if string(got) != string(oldBytes) {
+		t.Fatalf("binary was not rolled back: got %q", got)
+	}
+}
+
+func TestDiscoverInstallDirs_DeduplicatesSamePath(t *testing.T) {
+	home := t.TempDir()
+	binDir := filepath.Join(home, ".grimorio")
+	if err := os.MkdirAll(binDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(binDir, "grimorio")
+	if err := os.WriteFile(bin, []byte("x"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	dirs, err := discoverInstallDirs(bin, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dirs) != 1 {
+		t.Fatalf("same CLI/MCP path should be deduplicated, got %v", dirs)
+	}
+}
+
+func TestDiscoverInstallDirsIncludesLocalBinCopy(t *testing.T) {
+	home := t.TempDir()
+	localDir := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(localDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	localBin := filepath.Join(localDir, "grimorio")
+	if err := os.WriteFile(localBin, []byte("#!/bin/sh\necho ok\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	canonicalDir := filepath.Join(home, ".grimorio")
+	if err := os.MkdirAll(canonicalDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	canonical := filepath.Join(canonicalDir, "grimorio")
+	if err := os.WriteFile(canonical, []byte("#!/bin/sh\necho ok\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	dirs, err := discoverInstallDirs(canonical, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundLocal := false
+	for _, d := range dirs {
+		if d == localBin {
+			foundLocal = true
+		}
+	}
+	if !foundLocal {
+		t.Fatalf("expected local bin copy %s in install dirs, got %v", localBin, dirs)
 	}
 }

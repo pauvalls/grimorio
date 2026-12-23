@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [Unreleased]
+
+### Added
+
+- Detailed programmatic PNG renderer (`internal/raster`) replacing procedural SVG output for battle maps, dividers and flowcharts (2x resolution, textures, props, compass, legends, transparent dividers, deterministic seeds).
+- Architect roadmap completion: metrics tools, canon brief cache, file-scanning structured `validate_canon`, incremental chapter manifest/patch API, chapter outline gate, per-campaign architect config (budgets + phase model profiles), `lint_chapter` tool/CLI, deterministic chapter auto-fix and Faction Tracker validation.
+- Update/installer hardening: `grimorio update --check/--force`, timeouts/retries, per-binary backups, post-install version verification with rollback, metadata refresh; install.sh/install.ps1 version verification and fallbacks.
+- Player map PNG export (`ExportMapPNG`/`ExportMapWithCampaign`).
+
+### Changed
+
+- Generated maps/dividers/flowcharts are PNG by default; legacy `.svg` filenames normalize to `.png`.
+- Compiler prefers `flowchart.png` (base64 data URI) and keeps legacy `flowchart.svg` fallback.
 ## [v5.5.0] - 2026-12-23
 
 ### Docs

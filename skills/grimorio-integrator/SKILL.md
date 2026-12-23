@@ -109,13 +109,13 @@ verify_objects_and_clues()
 ```python
 # Ejecutar validación programática en cada acto
 for act in acts:
-    # 1. Contar áreas: DEBE tener 10-15 áreas
-    assert 10 <= count_areas(act) <= 15, f"Act {act.id} has {count_areas(act)} areas, expected 10-15"
+    # 1. Contar áreas: DEBE tener 7-15 áreas (use lint-chapter)
+    assert 7 <= count_areas(act) <= 15, f"Act {act.id} has {count_areas(act)} areas, expected 7-15"
     
-    # 2. Contar palabras por área: 150-200 palabras EXACTAS
+    # 2. Contar palabras por área: configured budget (default 150-600)
     for area in act.areas:
         word_count = count_words(area)
-        assert 150 <= word_count <= 200, f"Area {area.id} has {word_count} words, expected 150-200"
+        assert 150 <= word_count <= 600, f"Area {area.id} has {word_count} words, expected 150-600"
     
     # 3. Verificar CDs numéricos: NINGÚN "DC alto/bajo"
     dcs = extract_dcs(area)

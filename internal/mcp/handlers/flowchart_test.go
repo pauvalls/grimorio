@@ -51,6 +51,15 @@ func TestFlowchartHandler(t *testing.T) {
 		if !strings.Contains(text, "flowchart TD") {
 			t.Fatalf("expected mermaid flowchart in result, got: %s", text)
 		}
+		if !strings.Contains(text, `"mime_type": "image/png"`) {
+			t.Fatalf("expected PNG mime type in result, got: %s", text)
+		}
+		if !strings.Contains(text, "png_base64") && !strings.Contains(text, "png_path") {
+			t.Fatalf("expected PNG payload/path in result, got: %s", text)
+		}
+		if strings.Contains(text, `"svg"`) {
+			t.Fatalf("flowchart result should no longer return SVG: %s", text)
+		}
 	})
 
 	t.Run("invalid detail level returns error", func(t *testing.T) {

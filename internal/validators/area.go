@@ -21,7 +21,7 @@ var (
 	treasureXPPattern = regexp.MustCompile(`(?i)XP\W*\d+`)
 
 	// Creature/NPC pattern (bilingual)
-	creaturePattern = regexp.MustCompile(`(?i)\*\*(?:Criaturas|Creatures):\*\*`)
+	creaturePattern    = regexp.MustCompile(`(?i)\*\*(?:Criaturas|Creatures):\*\*`)
 	interactivePattern = regexp.MustCompile(`(?i)(criaturas?|npcs?|tesoro|trampa|secreto|pista|puzzle|creatures?|treasure|trap|secret|clue)`)
 )
 
@@ -42,8 +42,39 @@ func (a Area) AreaID() string {
 	return itoa(a.Number)
 }
 
+// AreaRules configures chapter/area structural limits.
+type AreaRules struct {
+	MinAreas     int
+	MaxAreas     int
+	MinAreaWords int
+	MaxAreaWords int
+}
+
+// DefaultAreaRules returns the default WotC-aligned limits.
+func DefaultAreaRules() AreaRules {
+	return AreaRules{MinAreas: 7, MaxAreas: 15, MinAreaWords: 150, MaxAreaWords: 600}
+}
+
 // ValidateAreaMarkdown validates a full act markdown for area format compliance
 func ValidateAreaMarkdown(md string) ValidationResult {
+	return ValidateAreaMarkdownWithRules(md, DefaultAreaRules())
+}
+
+// ValidateAreaMarkdownWithRules validates a full chapter markdown using
+// configurable area count/word limits.
+func ValidateAreaMarkdownWithRules(md string, rules AreaRules) ValidationResult {
+	if rules.MinAreas <= 0 {
+		rules.MinAreas = 7
+	}
+	if rules.MaxAreas <= 0 {
+		rules.MaxAreas = 15
+	}
+	if rules.MinAreaWords <= 0 {
+		rules.MinAreaWords = 150
+	}
+	if rules.MaxAreaWords <= 0 {
+		rules.MaxAreaWords = 600
+	}
 	result := ValidationResult{Valid: true}
 
 	// Check 0: Mixed language detection
@@ -59,17 +90,17 @@ func ValidateAreaMarkdown(md string) ValidationResult {
 
 	areas := parseAreas(md)
 
-	// Check 1: Area count (7-15 for standard chapter, WotC calibrated)
-	if len(areas) < 7 {
+	// Check 1: Area count (default 7-15, configurable)
+	if len(areas) < rules.MinAreas {
 		result.Errors = append(result.Errors, ValidationError{
 			Field:   "area_count",
-			Message: "chapter has " + itoa(len(areas)) + " areas, minimum is 7",
+			Message: "chapter has " + itoa(len(areas)) + " areas, minimum is " + itoa(rules.MinAreas),
 		})
 	}
-	if len(areas) > 15 {
+	if len(areas) > rules.MaxAreas {
 		result.Errors = append(result.Errors, ValidationError{
 			Field:   "area_count",
-			Message: "chapter has " + itoa(len(areas)) + " areas, maximum is 15",
+			Message: "chapter has " + itoa(len(areas)) + " areas, maximum is " + itoa(rules.MaxAreas),
 		})
 	}
 
@@ -97,17 +128,17 @@ func ValidateAreaMarkdown(md string) ValidationResult {
 	for _, area := range areas {
 		wordCount := CountWords(area.Content)
 
-		// Check 2: Word count per area (150-600, WotC calibrated)
-		if wordCount < 150 {
+		// Check 2: Word count per area (default 150-600, configurable)
+		if wordCount < rules.MinAreaWords {
 			result.Errors = append(result.Errors, ValidationError{
 				Field:   "word_count",
-				Message: "Area " + area.AreaID() + " has " + itoa(wordCount) + " words, minimum is 150",
+				Message: "Area " + area.AreaID() + " has " + itoa(wordCount) + " words, minimum is " + itoa(rules.MinAreaWords),
 			})
 		}
-		if wordCount > 600 {
+		if wordCount > rules.MaxAreaWords {
 			result.Errors = append(result.Errors, ValidationError{
 				Field:   "word_count",
-				Message: "Area " + area.AreaID() + " has " + itoa(wordCount) + " words, maximum is 600",
+				Message: "Area " + area.AreaID() + " has " + itoa(wordCount) + " words, maximum is " + itoa(rules.MaxAreaWords),
 			})
 		}
 

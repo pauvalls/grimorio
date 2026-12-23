@@ -46,7 +46,10 @@ Before any other question, ask the user their preferred session language and def
 
 ## 1. Campaign Intake (After Language)
 
-Ask the user these 6 questions **one at a time** (interactive):
+Ask the 6 intake fields in **one compact batch message** (do not ask them one by
+one). Accept partial answers and re-ask only the missing fields. Offer a
+"use defaults" option plus 5 templates that pre-fill defaults:
+Urban Fantasy · Gothic Horror · Maritime Adventure · Dungeon Crawl · Political Intrigue
 
 1. **Campaign name** (kebab-case, e.g. "sunken-city")
 2. **Type** — one-shot or full campaign?
@@ -55,8 +58,17 @@ Ask the user these 6 questions **one at a time** (interactive):
 5. **Tone** — heroic, dark, humorous, political intrigue, horror, mystery
 6. **Duration** — one-shot, 3-5 sessions, long campaign
 
-**Optional shortcut**: Offer 5 campaign templates that pre-fill defaults:
-Urban Fantasy · Gothic Horror · Maritime Adventure · Dungeon Crawl · Political Intrigue
+## 1.1. Canon Brief (Before Any Content Subagent)
+
+After foundation canon exists and before dispatching content writers, call
+`campaign_brief(campaign_id=...)` and prepend its `brief` text (plus `canon_revision`)
+to every content subagent prompt alongside `LANG:`. Also call
+`architect_config_get(campaign_id=..., phase="...")` so prompts use the campaign's
+area/word budgets and optional `phase_models` profiles. If `model_configured` is true
+for a phase and the runtime's `subagent` tool accepts a `model` parameter, pass
+`model=<returned model>` on that subagent call (otherwise use the runtime default).
+Never let a writer invent names, dates, roles or faction memberships that conflict
+with the brief.
 
 ## 2. Workflow Overview (Chapter-Sequential)
 
@@ -71,7 +83,7 @@ The campaign is built in **5 macro-phases**. Each macro-phase has gates that BLO
 │  ├── save_introduction                                               │
 │  ├── save_setting_guide (DM-only)                                   │
 │  └── save_lore                                                       │
-│  GATE: validate_canon → approved                                    │
+│  GATE: validate_canon(mode="files") → approved                                    │
 ├────────────────────────────────────────────────────────────────────┤
 │  MACRO-PHASE 2: PROLOGUE + CHAPTERS (sequential, 1 at a time)      │
 │                                                                      │
@@ -80,6 +92,7 @@ The campaign is built in **5 macro-phases**. Each macro-phase has gates that BLO
 │  and begins the adventure. Social areas, NPC intros, roleplay cues. │
 │                                                                      │
 │  Chapter 0: Prologue (MANDATORY)                                     │
+│    ├── save_chapter_outline(0, title, areas=[...], links...)         │
 │    ├── save_chapter_part(0, "opener", ...)                           │
 │    ├── save_chapter_part(0, "npcs", ...)                             │
 │    ├── save_chapter_part(0, "encounters", ...)                       │
@@ -91,6 +104,7 @@ The campaign is built in **5 macro-phases**. Each macro-phase has gates that BLO
 │    └── GATE: WotC validation (BLOCKING)                              │
 │                                                                      │
 │  Chapters 1-N (typically 3 main chapters):                           │
+│    ├── save_chapter_outline(N, title, areas=[...], links...)         │
 │    ├── save_chapter_part(N, "opener", ...)                           │
 │    ├── save_chapter_part(N, "general-features", ...)                 │
 │    ├── save_chapter_part(N, "npcs", ...)                             │
@@ -148,13 +162,16 @@ Three layers of validation run at every gate:
 
 | Layer | Tool | When | Blocks? |
 |-------|------|------|---------|
-| **Narrative** | `validate_canon` (narrative-custodian) | After each macro-phase | Yes |
+| **Narrative** | `validate_canon` with `mode="files"` (file scan + analyzers; returns structured issues with `code/file/line/suggested_fix`) | After each macro-phase | Yes |
 | **WotC format** | `check_consistency scope=wotc` | After chapters, after final | Yes |
 | **Pre-PDF** | `grimorio validate {name} --scope=all` | Before `compile_pdf` | Yes (exit code) |
 
-If any gate fails: read the remediation steps, delegate corrections to the
-appropriate sub-agent, re-run the gate. **Maximum 2 retries** — then stop and
-report failure to the user.
+If any gate fails: read the structured issues, fix mechanical/line-scoped issues
+with `patch_chapter_part` or targeted edits, and only delegate prose rewrites for
+semantic issues. Re-run the gate with the same batch. **Maximum 2 retries** — the
+server returns `terminal: true` / `retry_exhausted: true`; then stop and report
+failure to the user. Record phase timings with `metrics_record` and read
+`metrics_summary` at the end of each chapter.
 
 ## 4. New Tools Available in v5.0
 
@@ -168,12 +185,20 @@ report failure to the user.
 ## 4.1. v5.1 Additions: Sequential Chapters + WotC Fidelity
 
 - `save_chapter_part` + `finalize_chapter` — sequential chapter generation (7 parts)
+- `patch_chapter_part` — exact literal edits or section replacement on a draft part (avoid resending whole parts)
+- `save_chapter_part(content_path=...)` — read large parts from a file inside the campaign dir
+- Per-part validation issues + structured `finalize_chapter` issues (`code/file/line/area_id/suggested_fix`)
+- `campaign_brief` — compact locked-canon summary for every subagent prompt
+- `metrics_record` / `metrics_summary` — phase timing, issues and outcome telemetry
 - **Bilingual validators** — accept both Spanish and English markers
 - **WotC word counts** — area 150-600 words, boxed text 50-400, areas 7-15 per chapter
 - **Inline sub-features** — `***Name.***` bold-italic pattern for run-in headings
 - **General Features** — optional section before areas for shared environmental properties
 - **What's Next?** — free narrative prose (2-3 paragraphs), not structured fields
 - **Prologue chapter** — always generated as Chapter 0 with `is_prologue: true`
+- **Outline first (v5.6)** — `save_chapter_outline` validates areas/connections/budgets before prose; `get_chapter_outline` feeds writers and cartography
+- **Configurable budgets & model profiles (v5.6)** — `architect_config_get`/`architect_config_set`
+- **Deterministic chapter lint/fixes (v5.6)** — `lint_chapter`, `finalize_chapter(auto_fix=true)` and CLI `grimorio lint-chapter --campaign X --chapter N --json`
 
 ## 4.2. v5.2 Additions: Consolidation Phase
 
@@ -198,6 +223,26 @@ Three new MCP tools implement the official D&D 5e monster design rules as an eng
 2. After all creatures are saved, call `audit_monster_cr(campaign)` as a BLOCKING gate. The report must show zero CR/VD violations; if any creature fails, send it back to the bestiary agent with the audit findings.
 3. For novel creatures (not in canon), call `suggest_monster_cr(target_cr, concept)` first to get a balanced skeleton, then flesh it out, then `validate_monster`.
 
+## 4.4. v5.6 Additions: Outline, Budgets, Lint & Auto-Fix
+
+- **Outline gate:** for every chapter (including prologue), call `save_chapter_outline`
+  with 7-15 areas (`id`, `name`, `summary`, `connections`, optional `npcs`,
+  `encounters`, `word_budget`), NPC/encounter lists and optional `total_word_budget`.
+  Fix `validation.issues` before writing prose. Maps/dividers may start from the
+  approved outline while prose is generated; export/appendices wait for prose.
+- **Config:** read `architect_config_get` before generation (budgets: areas, words,
+  subtraits; `phase_models` for per-phase profiles; `outline_required`). Use
+  `architect_config_set` only when the user asks to override defaults.
+- **Deterministic chapter lint/fix:**
+  - `lint_chapter` or `grimorio lint-chapter --campaign X --chapter N --json`
+    (read-only, checks draft or final file, returns structured issues/warnings + outline).
+  - `finalize_chapter(auto_fix=true)` applies safe mechanical fixes (duplicate H1,
+    stray backticks, Faction Tracker Delta/Trend arithmetic, unambiguous root-relative
+    links) and reports `applied_fixes`; semantic issues still go to a writer with
+    `patch_chapter_part`.
+  - Faction Tracker rows must satisfy `Delta = Current - Starting` and match Trend
+    arrows; sub-trait minimum is enforced from config (default 1).
+
 The `monster-design-rules` skill (in this session's available skills) is authoritative for the underlying rules (CR calculation tables, Hit Dice by Size, CR→XP, CR→PB, damage/防御 formulas from DMG cap. 9).
 
 ## 5. MCP Tools Reference (Quick)
@@ -208,7 +253,10 @@ The `monster-design-rules` skill (in this session's available skills) is authori
 | **Save (monolithic)** | `save_introduction`, `save_setting_guide`, `save_lore`, `save_chapter`, `save_npcs`, `save_bestiary`, `save_encounters`, `save_maps`, `save_quests`, `save_characters`, `save_appendices` |
 | **Save (sequential, v5.1)** | `save_chapter_part`, `finalize_chapter` — generate chapters part-by-part (7 parts: opener → general-features → npcs → encounters → areas-1 → areas-2 → closing) |
 | **Assets** | `generate_image`, `generate_map`, `generate_divider`, `generate_flowchart`, `generate_random_tables`, `generate_handouts`, `generate_treasure`, `generate_session_prep` |
-| **Validation** | `validate_canon`, `check_consistency`, `process_consistency_gate`, `evaluate_consequences` |
+| **Validation** | `validate_canon` (mode files/content; structured issues), `campaign_brief`, `check_consistency`, `process_consistency_gate`, `evaluate_consequences` |
+| **Chapter outline/patch** | `save_chapter_outline`, `get_chapter_outline`, `patch_chapter_part`, `save_chapter_part(content_path)`, `finalize_chapter(is_prologue, auto_fix)`, `lint_chapter` |
+| **Architect config** | `architect_config_get`, `architect_config_set` (budgets + `phase_models`) |
+| **Metrics** | `metrics_record`, `metrics_summary` |
 | **Consolidation (v5.2)** | `detect_inconsistencies`, `consolidate_campaign`, `resolve_ambiguity`, `regenerate_index`, `verify_campaign_freshness` |
 | **Monster engine (v5.3)** | `validate_monster`, `suggest_monster_cr`, `audit_monster_cr` |
 | **State** | `update_narrative_state`, `update_faction_reputation`, `update_quest_status` |
@@ -247,7 +295,7 @@ Final report:
 - Chapters: {n}
 - NPCs: {n} | Monsters: {n} | Encounters: {n}
 - Quests: {n} | Pre-gens: {n}
-- AI Images: {n} | SVG Maps: {n}
+- AI Images: {n} | PNG Maps: {n}
 - Handouts: {n} | Random tables: {n}
 
 **Health Score:** {X}/100 (Canon's overall)

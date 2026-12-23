@@ -53,7 +53,7 @@ Then it generates everything automatically:
 - Lore, NPCs, bestiary, encounters, maps
 - Acts with numbered areas (WotC format)
 - AI-generated cover art and illustrations (cached automatically)
-- Procedural battle maps (SVG)
+- Procedural battle maps (detailed PNG rendered in Go)
 - Professional PDF (D&D-styled layout)
 
 ### Campaign Templates
@@ -207,7 +207,7 @@ Luego genera todo automáticamente:
 - Trasfondo, NPCs, bestiario, encuentros, mapas
 - Actos con áreas numeradas (formato WotC)
 - Portada e ilustraciones generadas por IA (cacheadas automáticamente)
-- Mapas de batalla procedimentales (SVG)
+- Mapas de batalla procedimentales (PNG detallados renderizados en Go)
 - PDF profesional (estilo D&D)
 
 ### Templates de Campaña

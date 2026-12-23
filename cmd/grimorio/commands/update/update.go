@@ -1,6 +1,10 @@
 package update
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -8,8 +12,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/urfave/cli/v2"
 )
@@ -22,7 +28,7 @@ func backupCurrentBinary(binaryPath, backupDir string) (string, error) {
 		return "", fmt.Errorf("creating backup dir: %w", err)
 	}
 
-	backupPath := filepath.Join(backupDir, "grimorio.backup")
+	backupPath := backupPathFor(binaryPath, backupDir)
 
 	src, err := os.Open(binaryPath)
 	if err != nil {
@@ -46,6 +52,11 @@ func backupCurrentBinary(binaryPath, backupDir string) (string, error) {
 	}
 
 	return backupPath, nil
+}
+
+func backupPathFor(binaryPath, backupDir string) string {
+	sum := sha256.Sum256([]byte(filepath.Clean(binaryPath)))
+	return filepath.Join(backupDir, fmt.Sprintf("grimorio-%s.backup", hex.EncodeToString(sum[:6])))
 }
 
 // replaceBinary atomically replaces the current binary with the new one.
@@ -190,6 +201,7 @@ type updater struct {
 	apiBaseURL     string
 	httpClient     *http.Client
 	currentVersion string
+	metadataPath   string
 }
 
 // discoverInstallDirs returns the list of binary paths that the updater
@@ -211,7 +223,42 @@ type updater struct {
 // The homeDir parameter is injected for testability (tests use t.TempDir()
 // instead of touching the real $HOME).
 func discoverInstallDirs(cliBinary, homeDir string) ([]string, error) {
-	dirs := []string{cliBinary}
+	dirs := []string{}
+	seen := map[string]bool{}
+	add := func(path string) {
+		clean := filepath.Clean(path)
+		key := clean
+		if real, err := filepath.EvalSymlinks(clean); err == nil {
+			key = real
+		}
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		// Keep the path the caller should write to. If it is a symlink,
+		// write through to the resolved target so both the CLI link and the
+		// canonical binary stay coherent.
+		if real, err := filepath.EvalSymlinks(clean); err == nil {
+			dirs = append(dirs, real)
+			return
+		}
+		dirs = append(dirs, clean)
+	}
+
+	add(cliBinary)
+
+	// Standard user binary path installed by install.sh. This can be a
+	// symlink or a copy of the canonical binary; include it so a stale copy
+	// is repaired regardless of which path invoked the updater.
+	localBin := filepath.Join(homeDir, ".local", "bin", "grimorio")
+	if goos := runtime.GOOS; goos == "windows" {
+		localBin += ".exe"
+	}
+	if _, err := os.Lstat(localBin); err == nil {
+		add(localBin)
+	} else if !os.IsNotExist(err) {
+		return nil, fmt.Errorf("checking CLI binary at %s: %w", localBin, err)
+	}
 
 	// MCP binary at $HOME/.grimorio/grimorio (canonical install path)
 	mcpBinary := filepath.Join(homeDir, ".grimorio", "grimorio")
@@ -219,7 +266,7 @@ func discoverInstallDirs(cliBinary, homeDir string) ([]string, error) {
 		mcpBinary += ".exe"
 	}
 	if _, err := os.Stat(mcpBinary); err == nil {
-		dirs = append(dirs, mcpBinary)
+		add(mcpBinary)
 	} else if !os.IsNotExist(err) {
 		return nil, fmt.Errorf("checking MCP binary at %s: %w", mcpBinary, err)
 	}
@@ -232,13 +279,7 @@ func discoverInstallDirs(cliBinary, homeDir string) ([]string, error) {
 		pluginBinary += ".exe"
 	}
 	if _, err := os.Stat(pluginBinary); err == nil {
-		// Deduplicate: if the plugin binary is actually a symlink to the
-		// MCP binary (or the same path), skip it to avoid double-update.
-		pluginReal, _ := filepath.EvalSymlinks(pluginBinary)
-		mcpReal, _ := filepath.EvalSymlinks(mcpBinary)
-		if pluginReal != mcpReal {
-			dirs = append(dirs, pluginBinary)
-		}
+		add(pluginBinary)
 	} else if !os.IsNotExist(err) {
 		return nil, fmt.Errorf("checking plugin binary at %s: %w", pluginBinary, err)
 	}
@@ -269,7 +310,9 @@ func discoverInstallDirs(cliBinary, homeDir string) ([]string, error) {
 // trailing fields (e.g. swapping `build date` for `built`) doesn't
 // silently break detection.
 func detectInstallDirVersion(binaryPath string) (string, error) {
-	cmd := exec.Command(binaryPath, "--version")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, binaryPath, "--version")
 	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("executing %s --version: %w", binaryPath, err)
@@ -342,58 +385,106 @@ func (u *updater) detectCurrentVersion() (string, map[string]string) {
 	return minVersion, versions
 }
 
-// runUpdate orchestrates the full update flow.
-//
-// Downloads the latest release once, then replaces the binary in every
-// `installDirs` path. If any single replacement fails, the loop continues
-// (logs the error) and the function returns an aggregated error at the end.
-// This is intentional: a partial update (CLI updated, MCP still old) is
-// better than no update at all, and the user can re-run `grimorio update`.
+type updateOptions struct {
+	DryRun bool
+	Check  bool
+	Force  bool
+}
+
+func sortedVersionPaths(versions map[string]string) []string {
+	paths := make([]string, 0, len(versions))
+	for p := range versions {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	return paths
+}
+
+func printDetectedVersions(versions map[string]string) {
+	for _, dir := range sortedVersionPaths(versions) {
+		fmt.Printf("  %s: %s\n", dir, versions[dir])
+	}
+}
+
+func sameVersion(a, b string) bool {
+	return strings.EqualFold(strings.TrimSpace(strings.TrimPrefix(a, "v")), strings.TrimSpace(strings.TrimPrefix(b, "v")))
+}
+
+func (u *updater) writeMetadata(latestTag string) {
+	if u.metadataPath == "" {
+		return
+	}
+	versions := make(map[string]string, len(u.installDirs))
+	for _, dir := range u.installDirs {
+		if v, err := detectInstallDirVersion(dir); err == nil {
+			versions[dir] = v
+		}
+	}
+	meta := map[string]any{
+		"version":     latestTag,
+		"installedAt": time.Now().UTC().Format(time.RFC3339),
+		"installDir":  filepath.Dir(u.installDirs[0]),
+		"binaries":    versions,
+	}
+	data, err := json.MarshalIndent(meta, "", "  ")
+	if err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(u.metadataPath), 0755); err != nil {
+		return
+	}
+	tmp := u.metadataPath + ".tmp"
+	if err := os.WriteFile(tmp, append(data, '\n'), 0644); err != nil {
+		return
+	}
+	_ = os.Rename(tmp, u.metadataPath)
+}
+
+// runUpdate keeps the original boolean API for tests and callers.
 func (u *updater) runUpdate(dryRun bool) error {
+	return u.runUpdateWithOptions(updateOptions{DryRun: dryRun})
+}
+
+func (u *updater) runUpdateWithOptions(opts updateOptions) error {
 	goos, goarch, err := detectPlatform()
 	if err != nil {
 		return fmt.Errorf("detecting platform: %w", err)
 	}
+	if u.httpClient == nil {
+		u.httpClient = defaultHTTPClient()
+	}
 
 	fmt.Printf("Checking for updates (platform: %s/%s)...\n", goos, goarch)
 
-	// Detect the actual version of each install dir (v5.3.1 fix). The
-	// invoking binary's `u.currentVersion` is no longer sufficient: the
-	// MCP binary at $HOME/.grimorio/grimorio can be at a different
-	// version and must be considered independently.
-	//
-	// We do this BEFORE hitting the GitHub API so that an "all up to
-	// date" check costs zero network traffic.
+	// Detect every install dir before hitting the network so "already up to
+	// date" is cheap and stale MCP/plugin binaries are caught.
 	currentBaseline, perDirVersions := u.detectCurrentVersion()
-	if len(perDirVersions) > 0 {
-		fmt.Printf("Detected versions: ")
-		first := true
-		for dir, v := range perDirVersions {
-			if !first {
-				fmt.Print(", ")
-			}
-			fmt.Printf("%s=%s", filepath.Base(filepath.Dir(dir))+"/"+filepath.Base(dir), v)
-			first = false
-		}
-		fmt.Println()
-	}
+	fmt.Println("Installed versions:")
+	printDetectedVersions(perDirVersions)
 	fmt.Printf("Current baseline: %s\n", currentBaseline)
 
-	// Fetch latest release. We always need the tag so we know what
-	// "up to date" means — even if the baseline looks old locally, we
-	// must compare against the actual latest release.
 	release, err := fetchLatestRelease(u.repoOwner, u.repoName, u.httpClient, u.apiBaseURL)
 	if err != nil {
 		return fmt.Errorf("fetching latest release: %w", err)
 	}
-
 	latestTag := release.TagName
+	fmt.Printf("Latest release: %s\n", latestTag)
 
-	// Compare the MIN of all install-dir versions against the latest tag.
-	// If any one dir is older than the latest, we update ALL of them.
 	needsUpdate, err := isNewer(currentBaseline, latestTag)
 	if err != nil {
 		return fmt.Errorf("comparing versions: %w", err)
+	}
+	if opts.Force && latestTag != "" && latestTag != "dev" {
+		needsUpdate = true
+	}
+
+	if opts.Check {
+		if needsUpdate {
+			fmt.Printf("Update available: %s -> %s (run 'grimorio update' to install)\n", currentBaseline, latestTag)
+		} else {
+			fmt.Printf("Already up to date (%s)\n", latestTag)
+		}
+		return nil
 	}
 
 	if !needsUpdate {
@@ -401,20 +492,18 @@ func (u *updater) runUpdate(dryRun bool) error {
 		return nil
 	}
 
-	fmt.Printf("Update available: %s → %s\n", currentBaseline, latestTag)
+	fmt.Printf("Update available: %s -> %s\n", currentBaseline, latestTag)
 
-	if dryRun {
+	if opts.DryRun {
 		fmt.Println("Dry run: would download and install", latestTag)
 		return nil
 	}
 
-	// Find the correct asset
 	downloadURL, checksumURL, err := findAsset(release, goos, goarch)
 	if err != nil {
 		return fmt.Errorf("finding asset: %w", err)
 	}
 
-	// Create temp directory for download
 	tmpDir, err := os.MkdirTemp("", "grimorio-update-*")
 	if err != nil {
 		return fmt.Errorf("creating temp dir: %w", err)
@@ -423,81 +512,88 @@ func (u *updater) runUpdate(dryRun bool) error {
 
 	archivePath := filepath.Join(tmpDir, archiveName(goos, goarch))
 
-	// Download archive
 	fmt.Printf("Downloading %s...\n", downloadURL)
 	if err := downloadFile(downloadURL, archivePath, u.httpClient); err != nil {
 		return fmt.Errorf("downloading archive: %w", err)
 	}
 
-	// Download and verify checksum if available
 	if checksumURL != "" {
 		checksumsPath := filepath.Join(tmpDir, "checksums.txt")
-		fmt.Printf("Downloading checksums...\n")
 		if err := downloadFile(checksumURL, checksumsPath, u.httpClient); err != nil {
-			fmt.Printf("Warning: could not download checksums: %v\n", err)
-		} else {
-			checksumsData, err := os.ReadFile(checksumsPath)
-			if err != nil {
-				return fmt.Errorf("reading checksums: %w", err)
-			}
-			expectedHash, err := parseChecksums(string(checksumsData), archiveName(goos, goarch))
-			if err != nil {
-				fmt.Printf("Warning: could not parse checksums: %v\n", err)
-			} else {
-				fmt.Printf("Verifying checksum...\n")
-				if err := verifyChecksum(archivePath, expectedHash); err != nil {
-					return fmt.Errorf("checksum verification failed: %w", err)
-				}
-				fmt.Println("Checksum verified ✓")
-			}
+			return fmt.Errorf("downloading checksums: %w", err)
 		}
+		checksumsData, err := os.ReadFile(checksumsPath)
+		if err != nil {
+			return fmt.Errorf("reading checksums: %w", err)
+		}
+		expectedHash, err := parseChecksums(string(checksumsData), archiveName(goos, goarch))
+		if err != nil {
+			return fmt.Errorf("parsing checksums: %w", err)
+		}
+		fmt.Println("Verifying checksum...")
+		if err := verifyChecksum(archivePath, expectedHash); err != nil {
+			return fmt.Errorf("checksum verification failed: %w", err)
+		}
+		fmt.Println("Checksum verified")
+	} else {
+		fmt.Println("Warning: release has no checksums.txt; skipping checksum verification")
 	}
 
-	// Extract
 	extractDir := filepath.Join(tmpDir, "extracted")
 	if err := os.MkdirAll(extractDir, 0755); err != nil {
 		return fmt.Errorf("creating extract dir: %w", err)
 	}
 
-	fmt.Printf("Extracting archive...\n")
+	fmt.Println("Extracting archive...")
 	if err := extractArchive(archivePath, extractDir); err != nil {
 		return fmt.Errorf("extracting archive: %w", err)
 	}
-
-	// Validate
 	if err := validateExtractedContents(extractDir); err != nil {
 		return fmt.Errorf("validating extracted contents: %w", err)
 	}
-
-	// Find the actual binary path (GoReleaser wraps in a subdirectory)
 	newBinaryPath, err := findBinaryInExtractedDir(extractDir)
 	if err != nil {
 		return fmt.Errorf("finding binary in extracted archive: %w", err)
 	}
 
-	// Replace the binary in EVERY install dir (CLI + MCP).
-	// Failures are collected and reported at the end — a partial update is
-	// better than no update at all.
 	var errors []string
 	for _, binaryPath := range u.installDirs {
 		fmt.Printf("Installing new binary at %s...\n", binaryPath)
-
-		// Backup the existing binary (skip if it doesn't exist — first install)
+		backupPath := ""
 		if _, err := os.Stat(binaryPath); err == nil {
-			if _, berr := backupCurrentBinary(binaryPath, u.backupDir); berr != nil {
+			bp, berr := backupCurrentBinary(binaryPath, u.backupDir)
+			if berr != nil {
 				errors = append(errors, fmt.Sprintf("backing up %s: %v", binaryPath, berr))
 				continue
 			}
+			backupPath = bp
 		}
-
+		if err := os.MkdirAll(filepath.Dir(binaryPath), 0755); err != nil {
+			errors = append(errors, fmt.Sprintf("creating dir for %s: %v", binaryPath, err))
+			continue
+		}
 		if rerr := replaceBinary(binaryPath, newBinaryPath); rerr != nil {
 			errors = append(errors, fmt.Sprintf("replacing %s: %v", binaryPath, rerr))
-			// Try to roll back from the backup we just made
-			backupPath := filepath.Join(u.backupDir, "grimorio.backup")
-			if _, serr := os.Stat(backupPath); serr == nil {
+			if backupPath != "" {
 				if rberr := rollback(binaryPath, backupPath); rberr != nil {
 					errors = append(errors, fmt.Sprintf("rollback for %s: %v", binaryPath, rberr))
 				}
+			}
+			continue
+		}
+		installedVersion, verr := detectInstallDirVersion(binaryPath)
+		if verr != nil || !sameVersion(installedVersion, latestTag) {
+			detail := fmt.Sprintf("installed version %q does not match expected %q", installedVersion, latestTag)
+			if verr != nil {
+				detail = fmt.Sprintf("could not verify installed version: %v", verr)
+			}
+			errors = append(errors, fmt.Sprintf("verifying %s: %s", binaryPath, detail))
+			if backupPath != "" {
+				if rberr := rollback(binaryPath, backupPath); rberr != nil {
+					errors = append(errors, fmt.Sprintf("rollback for %s: %v", binaryPath, rberr))
+				}
+			} else {
+				_ = os.Remove(binaryPath)
 			}
 		}
 	}
@@ -506,6 +602,17 @@ func (u *updater) runUpdate(dryRun bool) error {
 		return fmt.Errorf("update completed with errors: %s", strings.Join(errors, "; "))
 	}
 
+	u.writeMetadata(latestTag)
+	fmt.Println("Installed verified versions:")
+	finalVersions := make(map[string]string, len(u.installDirs))
+	for _, dir := range u.installDirs {
+		if v, verr := detectInstallDirVersion(dir); verr == nil {
+			finalVersions[dir] = v
+		} else {
+			finalVersions[dir] = "unknown"
+		}
+	}
+	printDetectedVersions(finalVersions)
 	fmt.Printf("Successfully updated to %s!\n", latestTag)
 	return nil
 }
@@ -522,9 +629,16 @@ func NewUpdateCommand(currentVersion string) *cli.Command {
 				Name:  "dry-run",
 				Usage: "Show what would be updated without making changes",
 			},
+			&cli.BoolFlag{
+				Name:  "check",
+				Usage: "Check installed and latest versions without downloading anything",
+			},
+			&cli.BoolFlag{
+				Name:  "force",
+				Usage: "Reinstall the latest release even if the current version matches",
+			},
 		},
 		Action: func(cCtx *cli.Context) error {
-			// Get current binary path
 			exePath, err := os.Executable()
 			if err != nil {
 				return fmt.Errorf("finding current executable: %w", err)
@@ -539,10 +653,6 @@ func NewUpdateCommand(currentVersion string) *cli.Command {
 				return fmt.Errorf("finding home directory: %w", err)
 			}
 			backupDir := filepath.Join(home, ".grimorio")
-
-			// Detect ALL install dirs (CLI + MCP). The MCP binary lives at
-			// $HOME/.grimorio/grimorio and is the one the opencode MCP server
-			// runs (per `~/.config/opencode/plugins/grimorio/.mcp.json`).
 			installDirs, err := discoverInstallDirs(exePath, home)
 			if err != nil {
 				return fmt.Errorf("discovering install dirs: %w", err)
@@ -554,10 +664,14 @@ func NewUpdateCommand(currentVersion string) *cli.Command {
 				installDirs:    installDirs,
 				backupDir:      backupDir,
 				currentVersion: currentVersion,
-				httpClient:     nil,
+				httpClient:     defaultHTTPClient(),
+				metadataPath:   filepath.Join(home, ".config", "grimorio", "install-meta.json"),
 			}
-
-			return u.runUpdate(cCtx.Bool("dry-run"))
+			return u.runUpdateWithOptions(updateOptions{
+				DryRun: cCtx.Bool("dry-run"),
+				Check:  cCtx.Bool("check"),
+				Force:  cCtx.Bool("force"),
+			})
 		},
 	}
 }

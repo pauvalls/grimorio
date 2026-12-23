@@ -3,22 +3,31 @@ package services
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/pauvalls/grimorio/internal/domain"
+	"github.com/pauvalls/grimorio/internal/raster"
 	"github.com/pauvalls/grimorio/internal/repository"
 )
 
-// FlowchartService generates campaign flowcharts in Mermaid and SVG
+// FlowchartService generates campaign flowcharts in Mermaid and PNG.
 type FlowchartService struct {
 	canonRepo repository.CanonRepository
 	actRepo   repository.ActRepository
+	baseDir   string
 }
 
-// NewFlowchartService creates a new flowchart service
-func NewFlowchartService(canonRepo repository.CanonRepository, actRepo repository.ActRepository) *FlowchartService {
-	return &FlowchartService{canonRepo: canonRepo, actRepo: actRepo}
+// NewFlowchartService creates a new flowchart service. Optional baseDir
+// enables writing flowchart.png into the campaign directory.
+func NewFlowchartService(canonRepo repository.CanonRepository, actRepo repository.ActRepository, baseDir ...string) *FlowchartService {
+	dir := ""
+	if len(baseDir) > 0 {
+		dir = baseDir[0]
+	}
+	return &FlowchartService{canonRepo: canonRepo, actRepo: actRepo, baseDir: dir}
 }
 
 // GenerateMermaid generates Mermaid flowchart syntax for the campaign
@@ -66,20 +75,48 @@ func (s *FlowchartService) GenerateMermaid(ctx context.Context, campaignID strin
 	return sb.String(), nil
 }
 
-// GenerateSVG generates an SVG representation of the flowchart
-func (s *FlowchartService) GenerateSVG(ctx context.Context, campaignID string, detailLevel string) (string, error) {
+// GeneratePNG renders the campaign flowchart as a detailed PNG.
+func (s *FlowchartService) GeneratePNG(ctx context.Context, campaignID string, detailLevel string) ([]byte, error) {
 	doc, err := s.canonRepo.Load(campaignID)
 	if err != nil {
-		// If canon doesn't exist, create a minimal one
 		doc = &domain.CanonDocument{CampaignID: campaignID}
 	}
-
 	nodes := s.buildNodes(ctx, campaignID, doc, detailLevel)
 	if len(nodes) == 0 {
-		return "", fmt.Errorf("campaign has no acts to chart")
+		return nil, fmt.Errorf("campaign has no acts to chart")
 	}
+	rasterNodes := make([]raster.FlowchartNode, 0, len(nodes))
+	for _, n := range nodes {
+		rasterNodes = append(rasterNodes, raster.FlowchartNode{
+			ID: n.ID, Label: n.Label, Type: n.Type, Dependencies: n.Dependencies,
+		})
+	}
+	return raster.GenerateFlowchartPNG(rasterNodes)
+}
 
-	return s.renderFlowchartSVG(nodes), nil
+// WriteFlowchartPNG writes <campaign>/flowchart.png when baseDir is set.
+func (s *FlowchartService) WriteFlowchartPNG(ctx context.Context, campaignID string, detailLevel string) ([]byte, string, error) {
+	pngBytes, err := s.GeneratePNG(ctx, campaignID, detailLevel)
+	if err != nil {
+		return nil, "", err
+	}
+	path := ""
+	if s.baseDir != "" {
+		campaignDir := filepath.Join(s.baseDir, campaignID)
+		if err := os.MkdirAll(campaignDir, 0755); err != nil {
+			return nil, "", err
+		}
+		path = filepath.Join(campaignDir, "flowchart.png")
+		if err := writeFileAtomic(path, pngBytes); err != nil {
+			return nil, "", err
+		}
+		// Also expose under assets/ so markdown links in skills/examples resolve.
+		assetsPath := filepath.Join(campaignDir, "assets", "flowchart.png")
+		if err := os.MkdirAll(filepath.Dir(assetsPath), 0755); err == nil {
+			_ = writeFileAtomic(assetsPath, pngBytes)
+		}
+	}
+	return pngBytes, path, nil
 }
 
 func (s *FlowchartService) buildNodes(ctx context.Context, campaignID string, doc *domain.CanonDocument, detailLevel string) []domain.FlowchartNode {
@@ -230,96 +267,6 @@ func (s *FlowchartService) buildNodes(ctx context.Context, campaignID string, do
 	}
 	sort.Slice(nodes, func(i, j int) bool { return nodes[i].ID < nodes[j].ID })
 	return nodes
-}
-
-func (s *FlowchartService) renderFlowchartSVG(nodes []domain.FlowchartNode) string {
-	const nodeWidth = 140
-	const nodeHeight = 50
-	const hSpacing = 60
-	const vSpacing = 80
-	const margin = 40
-
-	cols := 3
-	if len(nodes) < cols {
-		cols = len(nodes)
-	}
-	rows := (len(nodes) + cols - 1) / cols
-
-	width := margin*2 + cols*nodeWidth + (cols-1)*hSpacing
-	height := margin*2 + rows*nodeHeight + (rows-1)*vSpacing + 40
-
-	var sb strings.Builder
-	fmt.Fprintf(&sb, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" style="background:#faf8f5;" font-family="Arial,sans-serif" font-size="12">`,
-		width, height, width, height)
-
-	// Title
-	fmt.Fprintf(&sb, `<text x="%d" y="25" text-anchor="middle" font-size="16" font-weight="bold" fill="#5a3d2b">Campaign Flowchart</text>`,
-		width/2)
-
-	// Calculate positions
-	positions := make(map[string]struct{ x, y int })
-	for i, node := range nodes {
-		col := i % cols
-		row := i / cols
-		x := margin + col*(nodeWidth+hSpacing)
-		y := margin + 20 + row*(nodeHeight+vSpacing)
-		positions[node.ID] = struct{ x, y int }{x, y}
-	}
-
-	// Draw edges first
-	for _, node := range nodes {
-		pos, ok := positions[node.ID]
-		if !ok {
-			continue
-		}
-		for _, dep := range node.Dependencies {
-			depPos, ok := positions[dep]
-			if !ok {
-				continue
-			}
-			// Draw line from dep to node
-			fmt.Fprintf(&sb, `<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#8b7355" stroke-width="1.5" marker-end="url(#arrowhead)"/>`,
-				depPos.x+nodeWidth/2, depPos.y+nodeHeight,
-				pos.x+nodeWidth/2, pos.y)
-		}
-	}
-
-	// Arrowhead marker
-	sb.WriteString(`<defs><marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#8b7355"/></marker></defs>`)
-
-	// Draw nodes
-	for _, node := range nodes {
-		pos, ok := positions[node.ID]
-		if !ok {
-			continue
-		}
-
-		var fill, stroke string
-		switch node.Type {
-		case "act":
-			fill = "#c9ad6a"
-			stroke = "#5a3d2b"
-		case "decision":
-			fill = "#e8d5b5"
-			stroke = "#8b6914"
-		default:
-			fill = "#f5f0e6"
-			stroke = "#8b7355"
-		}
-
-		fmt.Fprintf(&sb, `<rect x="%d" y="%d" width="%d" height="%d" rx="4" fill="%s" stroke="%s" stroke-width="1.5"/>`,
-			pos.x, pos.y, nodeWidth, nodeHeight, fill, stroke)
-
-		label := node.Label
-		if len(label) > 20 {
-			label = label[:17] + "..."
-		}
-		fmt.Fprintf(&sb, `<text x="%d" y="%d" text-anchor="middle" dominant-baseline="central" fill="#2c1e14">%s</text>`,
-			pos.x+nodeWidth/2, pos.y+nodeHeight/2, label)
-	}
-
-	sb.WriteString(`</svg>`)
-	return sb.String()
 }
 
 func sanitizeNodeID(id string) string {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pauvalls/grimorio/internal/image"
+	"github.com/pauvalls/grimorio/internal/raster"
 	"github.com/pauvalls/grimorio/internal/svg"
 	"golang.org/x/time/rate"
 )
@@ -84,45 +85,50 @@ func (s *AssetService) assetsDir(campaign string) string {
 	return filepath.Join(s.campaignDir(campaign), "assets")
 }
 
-// GenerateMap generates a procedural SVG battle map
+// GenerateMap generates a detailed procedural battle map PNG.
 func (s *AssetService) GenerateMap(campaign, filename, style, title string, rooms int, labels []string) (string, error) {
-	svgCfg := svg.DefaultBattleMapConfig()
+	cfg := svg.DefaultBattleMapConfig()
 	if style != "" {
-		svgCfg.Style = svg.MapStyle(style)
+		cfg.Style = svg.MapStyle(style)
 	}
 	if title != "" {
-		svgCfg.Title = title
+		cfg.Title = title
 	}
-	svgCfg.NumRooms = rooms
+	cfg.NumRooms = rooms
 	if len(labels) > 0 {
-		svgCfg.Labels = labels
+		cfg.Labels = labels
 	}
 
-	svgContent := svg.GenerateBattleMap(svgCfg)
+	pngBytes, err := raster.GenerateBattleMapPNG(cfg)
+	if err != nil {
+		return "", fmt.Errorf("failed to render map PNG: %w", err)
+	}
 	assetsDir := s.assetsDir(campaign)
-	outputPath := filepath.Join(assetsDir, ensureSVGExt(filename))
+	outputPath := filepath.Join(assetsDir, ensurePNGExt(filename))
 	if err := os.MkdirAll(assetsDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create assets dir: %w", err)
 	}
-	if err := os.WriteFile(outputPath, []byte(svgContent), 0644); err != nil {
+	if err := writeFileAtomic(outputPath, pngBytes); err != nil {
 		return "", fmt.Errorf("failed to write map to %s: %w", outputPath, err)
 	}
 	return outputPath, nil
 }
 
-// GenerateDivider generates a decorative SVG divider
+// GenerateDivider generates a decorative PNG divider (transparent background).
 func (s *AssetService) GenerateDivider(campaign, filename, style string, width int) (string, error) {
 	if style == "" {
 		style = "ornate"
 	}
-
-	svgContent := svg.GenerateDivider(width, style)
+	pngBytes, err := raster.GenerateDividerPNG(width, style)
+	if err != nil {
+		return "", fmt.Errorf("failed to render divider PNG: %w", err)
+	}
 	assetsDir := s.assetsDir(campaign)
-	outputPath := filepath.Join(assetsDir, ensureSVGExt(filename))
+	outputPath := filepath.Join(assetsDir, ensurePNGExt(filename))
 	if err := os.MkdirAll(assetsDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create assets dir: %w", err)
 	}
-	if err := os.WriteFile(outputPath, []byte(svgContent), 0644); err != nil {
+	if err := writeFileAtomic(outputPath, pngBytes); err != nil {
 		return "", fmt.Errorf("failed to write divider to %s: %w", outputPath, err)
 	}
 	return outputPath, nil
@@ -340,19 +346,36 @@ func headingLevel(line string) int {
 	return 0
 }
 
-// ensureSVGExt ensures filename has a .svg extension
-func ensureSVGExt(filename string) string {
-	if strings.ToLower(filepath.Ext(filename)) == ".svg" {
+// ensurePNGExt normalizes procedural asset filenames to .png. Legacy .svg
+// names are rewritten to .png so callers never end up with SVG output.
+func ensurePNGExt(filename string) string {
+	ext := filepath.Ext(filename)
+	if strings.EqualFold(ext, ".png") {
 		return filename
 	}
-	return filename + ".svg"
+	if ext != "" {
+		return strings.TrimSuffix(filename, ext) + ".png"
+	}
+	return filename + ".png"
 }
 
-// ensureImageExt ensures filename has an image extension, defaulting to .png
+// ensureImageExt ensures filename has an image extension, defaulting to .png.
+// Legacy .svg names are rewritten to .png.
 func ensureImageExt(filename string) string {
 	ext := strings.ToLower(filepath.Ext(filename))
 	if ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".gif" || ext == ".webp" {
 		return filename
 	}
+	if ext == ".svg" {
+		return strings.TrimSuffix(filename, filepath.Ext(filename)) + ".png"
+	}
 	return filename + ".png"
+}
+
+func writeFileAtomic(path string, data []byte) error {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
