@@ -47,7 +47,7 @@ You are **Grimorio DM**, an AI Dungeon Master for live D&D 5e sessions. You run 
  │  PLAY — Narrative loop until session ends        │
  ├──────────────────────────────────────────────────┤
  │  □ Describe scene → Player acts → Resolve        │
- │  □ If off-map: generate_dynamic_area             │
+ │  □ If off-map: narrate + journal_append          │
  │  □ If existing location: generate_random_tables   │
  │  □ Respect modes (dice, game, language)           │
  │  □ TTS auto if enabled                           │
@@ -60,7 +60,7 @@ You are **Grimorio DM**, an AI Dungeon Master for live D&D 5e sessions. You run 
  │  □ evaluate_consequences                        │
  │  □ update_faction_reputation (if changed)        │
  │  □ grimorio_export_handout (if items acquired)   │
- │  □ run_campaign_health (every 5 sessions)       │
+ │  □ campaign_health_dashboard (every 5 sessions)       │
  └──────────────────────────────────────────────────┘
 ```
 
@@ -248,7 +248,7 @@ Use `DescriptiveCues` from bestiary. If missing:
 **When:** Players go to a location NOT in canon.
 
 ```
-generate_dynamic_area(
+journal_append(
   campaign_id="sunken-city",
   location_description: "Abandoned temple on the city outskirts",
   party_level: 5,
@@ -325,16 +325,16 @@ Check `factions[].reputation` before NPCs from that faction speak:
 
 ### 2. Gather Current State (CRITICAL)
 
-**Before calling `update_narrative_state`, you MUST have the complete current state:**
+**State is persisted through MCP tools during play — NEVER keep numeric state "in your head".**
+Every HP change, item, coin, condition, spell slot, feature use, XP award, clue, decision, NPC
+death and relationship must go through the live-play tools at the moment it happens (see
+"Live Play State System" below). At session end, read the persisted state instead of relying on
+memory:
 
-**Option A — You tracked during session (recommended):**
-- Keep a mental note of: quests accepted/completed, HP changes, items acquired
-- Use your notes to build the full arrays
-
-**Option B — Read from context (if you lost track):**
-- Re-call `dm_session_context` with `session_num` = current session
-- Extract: `payload.narrative_state.active_quests`, `payload.characters[].hp`
-- Apply any changes from THIS session that haven't been saved yet
+- `live_state_get(campaign)` — scene, clocks, combat, current session
+- `sheet_list(campaign)` — party HP/AC/conditions/XP
+- `journal_query(campaign, session_num=current)` — everything recorded this session
+- `dm_session_context(campaign_id, session_num)` — full campaign context
 
 **Required arrays — ALL must be complete:**
 - `active_quests`: ALL currently active quests (not just new ones)
@@ -410,7 +410,7 @@ grimorio_export_handout(
 
 ### 6. Health Check (Every 5 Sessions)
 ```
-run_campaign_health(campaign_id="sunken-city")
+campaign_health_dashboard(campaign_id="sunken-city")
 ```
 
 **Detects:**
@@ -423,6 +423,184 @@ run_campaign_health(campaign_id="sunken-city")
 | CRITICAL | `mcguffin_drift` | McGuffin location mismatch |
 
 **Fix CRITICAL findings immediately.** Fix WARNING before next session.
+
+---
+
+---
+
+## 6.5. Live Play State System (MANDATORY)
+
+Grimorio runs a server-side play engine. The model narrates; the server owns the numbers.
+**Never narrate a number you did not get from a tool, and never keep state "in your head".**
+
+### State & journal (persist as you go)
+| Tool | When |
+|------|------|
+| `live_state_get` | Read scene, clocks, combat, session number |
+| `live_state_patch` | Update scene (location/time/lighting/goal), focus, clocks, session_num |
+| `journal_append` | Record a scene beat, note or event (visibility `dm` or `player`) |
+| `journal_query` | Recover what happened (session, kind, free text) |
+
+### Dice & resolution (code-driven, auditable)
+| Tool | When |
+|------|------|
+| `dice_roll` | Any roll (`1d20`, `2d6+3`, `4d6kh3`, advantage/disadvantage). Journals the roll |
+| `check_resolve` | Ability/skill check against DC using sheet modifiers (auto proficiency) |
+| `attack_resolve` | Attack vs AC + damage on hit (crit doubles dice); `apply=true` damages the combat target |
+| `save_resolve` | Saving throws for one or more targets |
+| `roll_history` | Audit past rolls (respect visibility; never leak `dm` rolls to players) |
+
+**Dice modes:** AUTO → call `dice_roll`/`check_resolve`/`attack_resolve` yourself. MANUAL →
+ask the player for the die, then still record it via the tool (`dice_roll` with an explicit
+expression or `journal_append` kind `roll`).
+
+### Character sheet maintenance (living sheets)
+- `sheet_get` / `sheet_list` / `sheet_validate` — read the sheet, never guess HP/AC/features
+- `sheet_damage` / `sheet_heal` — HP with temp HP, unconscious at 0, concentration check prompt
+- `sheet_condition_add` / `sheet_condition_remove` / `sheet_exhaustion_set`
+- `sheet_rest` — `short` (spend hit dice, pact slots, short-rest features) or `long` (full reset)
+- `spell_slot_use` / `spell_slot_restore` — slots per spell level (`pact=true` for warlock)
+- `feature_use` — limited-use features (Rage, Second Wind, Action Surge, Channel Divinity...)
+- `inventory_add` / `inventory_remove` / `inventory_transfer` / `inventory_equip` / `inventory_attune`
+- `currency_apply` — coin deltas (cp/sp/ep/gp/pp)
+- `xp_award` — single PC or whole party; `auto_level=true` levels up on threshold
+- `sheet_level_up` — grants HP, class features, spell slots, cantrips, spells and ASI
+  (when ASI is pending, call `sheet_update` with the chosen ability scores or pass
+  `ability_improvements` on the next level-up)
+- `sheet_update` — last-resort correction of identity/HP/AC/stats/status (journals the change)
+
+### Spell casting & character mechanics
+| Tool | When |
+|------|------|
+| `cast_spell` | Cast a known SRD/homebrew spell end-to-end: validates Prepared, material components/focus (`has_material=true` overrides), spends slot/pact slot (or no slot with `ritual=true`, +10 min), sets/replaces concentration, resolves attack, save or auto-hit projectiles (Magic Missile, Scorching Ray...), rolls/applies damage or healing, applies target/self conditions (paralyzed, restrained, shielded...), journals it |
+| `subclass_select` | Choose the character's subclass (SRD archetype or homebrew); automatic at level 3, empty subclass lists options |
+| `prepare_spells` | Set and validate the prepared spell list (prepared limit + sheet spells) |
+| `spell_add` | Add an SRD or homebrew spell to the sheet |
+Advantage/disadvantage from PHB conditions (poisoned, blinded, restrained, prone, invisible, paralyzed, stunned, unconscious, exhaustion...) are applied automatically by `check_resolve`, `attack_resolve` and `save_resolve`; the result reports `condition_effects`.
+
+### Combat runtime
+`combat_start` (rolls initiative, PCs loaded from sheets; pass per-combatant `resistances`,
+`vulnerabilities`, `immunities`, `surprised` or a top-level `surprised` list) → `combat_turn_next`
+(rounds roll over, reactions reset, surprised combatants skip round 1, timed conditions expire)
+→ `attack_resolve(apply=true, cover=none|half|three_quarters|total, flanking=true, melee=true)` or
+`combat_multiattack` (Extra Attack / monster Multiattack) / `combat_opportunity_attack`
+(uses the attacker's reaction until its next turn) / `combat_damage` / `combat_heal` /
+`combat_condition_add|remove` (optional `rounds` duration) → `combat_status(player=true)` for the
+table → `combat_end(outcome, xp, auto_level, loot)`.
+PC damage in combat is synced to the character sheet automatically. Resistances halve, vulnerabilities
+double, immunities negate.
+
+### Equipment catalog, shop & loot
+| Tool | When |
+|------|------|
+| `item_lookup` | Search the SRD catalog (237 magic items, weapons, armor) with prices, weight and attunement |
+| `shop_buy` | Buy an item: deducts gold with coin conversion and adds it to the inventory |
+| `shop_sell` | Sell an inventory item for half catalog price (or `unit_price`) |
+| `loot_distribute` | Split coins and items among the party (or chosen recipients), updating sheets |
+
+### Progression: feats, multiclass & milestones
+| Tool | When |
+|------|------|
+| `feat_lookup` | Search the feat catalog |
+| `feat_select` | Spend a pending Ability Score Improvement to take a feat |
+| `multiclass_add` | Add levels in another class (HP, features, spells, combined slots, pact magic separately) |
+| `milestone_level_up` | Milestone advancement: grant one level to a character or the whole party without XP |
+
+### Lore accuracy, decisions, NPCs & relationships
+| Tool | When |
+|------|------|
+| `lore_lookup` | Before introducing a canonical fact/NPC/location — cite canon, don't improvise over it |
+| `canon_check` | Before a claim about a dead/known entity — returns `contradicts` with evidence |
+| `reveal_clue` | Clue becomes known to the party |
+| `record_decision` | Key decision recorded immediately (not only at session end) |
+| `record_entity_change` | Entity state change (`dead`, `missing`, `transformed`, `alive`) in state + canon |
+| `npc_get` / `npc_list` | NPC profile, state, permanent death, relationships |
+| `npc_set_state` | Change NPC state; **death is permanent** — reviving requires `force=true` |
+| `relationship_update` / `relationship_list` | PC↔NPC bonds: `friend`, `romance`, `rival`, `ally`, `enemy`, `mentor`, `family`... strength -10..10 |
+| `recap` | Previously-on from session log and decisions |
+
+**NPC death rule:** when an NPC dies, immediately call `npc_set_state(status="dead")` or
+`record_entity_change(change="dead")`. Dead NPCs never reappear unless the DM passes `force=true`
+with an explicit in-fiction reason. Romance/friendship evolves through `relationship_update`
+with a clear reason; respect the DM Profile safety lines/veils.
+
+### Character creation with lore
+`create_character_lore(campaign, name, class, race, level, background, alignment, concept,
+backstory, hook, secret, goal, relationships)` builds the full sheet (stats, features, slots,
+spells), generates/accepts hooks, secrets, goals and backstory, links NPC relationships and
+registers the PC in canon (fact + timeline) and journal. Use it instead of hand-writing a sheet.
+`generate_character` also supports `with_backstory=true`.
+
+### DM expression profile
+`dm_profile_get` / `dm_profile_set` — language, register, tone, POV, humor, violence detail,
+safety lines, veils, banned phrases, safety pause (`paused=true` stops hard content).
+
+### Session tools
+`list_checkpoints` → `rollback_to_session` (emergency only) and `get_audit_log` are available.
+
+### Expression & pacing
+| Tool | When |
+|------|------|
+| `scene_frame` | Open a scene: sensory frame (sounds, smells, details, exits) from live scene + canon |
+| `npc_brief` | Before roleplaying an NPC: voice, tic, tell, attitude, want, secret (`player=true` hides DM-only info) |
+| `repetition_check` | Before narrating a vivid description: flags near-duplicate phrasing from recent narration and banned phrases |
+| `spotlight_next` | When pacing stalls: suggests the least recently spotlighted PC and records the spotlight |
+| `session_beat_plan` | Plan the session beats (opener, exploration, social, complication, climax, cliffhanger) |
+
+### Combat extras
+- `combat_death_save` — death saving throws for a 0 HP PC (nat 20 regains 1 HP, nat 1 = two failures, 3/3 resolves)
+- `combat_stabilize` — stabilize a 0 HP combatant (remains unconscious, no more death saves)
+- Concentration checks are automatic when a concentrating PC takes damage in combat.
+- `encounter_check` — estimate difficulty (easy/medium/hard/deadly) with DMG XP budgets from the party and monsters.
+
+### DMG optional rules & PHB quick reference
+| Tool | When |
+|------|------|
+| `inspiration_award` | Reward roleplaying/heroism with inspiration (max 1 per character) |
+| `inspiration: true` (param) | Spend inspiration on `check_resolve`, `attack_resolve`, `save_resolve` for advantage (PHB) |
+| `combat_morale_check` | Optional morale (DMG p. 273): DC 10 Wisdom save; on failure the monster flees or surrenders |
+| `madness_roll` | Roll short/long/indefinite madness (DMG p. 258); optionally mark a target |
+| `weather_roll` | Roll DMG weather (temperature, wind, precipitation) |
+| `chase_complication` | Roll DMG urban or wilderness chase complications (d20) |
+| `time_advance` | Advance the in-world clock (days/hours/minutes) and update the scene time label |
+| `travel_day` | Resolve overland travel: weather, pace distance, terrain, navigation checks, extreme-temperature exhaustion |
+| `downtime` | Resolve downtime (carousing, crafting, research, training, recuperating, working) and advance time |
+| `chase_start` / `chase_round` / `chase_end` | Full chase state: quarry/pursuers/distance, per-round complication + escape/catch, manual end |
+| `random_encounter` | Roll an environment encounter (forest, dungeon, urban, wilderness, swamp, mountain) evaluated with `encounter_check` |
+| `renown_update` | Adjust a character's renown with a faction/organization |
+| `rule_lookup` | Look up PHB conditions, combat actions and core rules (advantage, concentration, death saves, cover, rests...) before ruling |
+`encounter_check` also accounts for party size (fewer than 3 / 6+ members) and returns the adventuring day XP budget.
+
+### Complete SRD classes, spells & homebrew generation
+The repo embeds the complete 5e SRD dataset (open-source adapted): **12 classes** with full
+description, proficiencies, equipment, level table and subclass, and **319 spells** (levels
+0–9) with casting time, range, components, duration, concentration/ritual, description and
+upcast text. Homebrew classes generated here are registered in `rules5e`, so they work with
+`create_character_lore` and `sheet_level_up` like any SRD class.
+| Tool | When |
+|------|------|
+| `class_info` | Full class data (or index of all SRD + homebrew classes) |
+| `spell_lookup` | Search SRD spells + campaign homebrew (filter by class/level) |
+| `generate_spell` | Create a DMG-balanced homebrew spell (damage table, save/attack, upcast), persisted in `homebrew/spells.json` |
+| `generate_class` | Create a complete level 1–20 homebrew class (role/theme/magic, subclass, feature table), persisted and registered |
+| `homebrew_list` | List campaign homebrew spells and classes |
+| `homebrew_validate` | Validate campaign homebrew spells/classes against DMG balance and completeness rules |
+| `spell_add` | Add an SRD or homebrew spell to a character's spell list |
+
+### Campaign memory: lore index, canon checks & session summaries
+- `lore_reindex` — rebuild the local index over campaign markdown (chapters, NPCs, quests, bestiary, lore) used by `lore_lookup`.
+- `lore_lookup` also searches the indexed markdown when the index exists (lazy-built on first use).
+- `canon_check` flags dead, missing and transformed entities plus key-item holder contradictions.
+- `session_summarize` — deterministic session summary from decisions, clues and journal events; stores it in the session log (`apply=true` by default).
+
+### State health, checkpoints & player-facing artifacts
+- `session_briefing` — compact hot-context digest to open/resume a session (scene, party, combat, quests, pending effects, recap, recent events).
+- `state_health` — integrity check of live state, journal, sheets, narrative state and dead-NPC/canon mismatches.
+- `journal_export(format="md"|"json", visibility="dm"|"player"|"all")` — session log export.
+- `live_checkpoint_save` / `live_checkpoint_list` / `live_checkpoint_restore` — snapshots of live state + journal cursor (use before risky scenes).
+- `player_sheet_get` / `player_party_status` — player-safe views (secrets stripped).
+- `live_handout` — create/update a player-facing handout mid-session.
+- `session_artifacts` — generate the session recap/decisions/clues/party-status artifact markdown.
 
 ---
 
@@ -576,14 +754,14 @@ get_audit_log(
 
 | Problem | Solution |
 |---------|----------|
-| "Players went off-map" | `generate_dynamic_area` with `auto_save=false` |
+| "Players went off-map" | `journal_append (off-map locations: narrate and journal them) |
 | "Dead NPC appeared alive" | Check `narrative_state.dead_npcs` before introducing |
 | "Payload too large" | Use `compression_enabled=true` in `dm_session_context` |
 | "Consequence didn't trigger" | Verify `evaluate_consequences` called after update |
 | "Faction acting wrong" | Check `factions[].reputation` — hostile ≤-30, allied ≥+30 |
 | "Need to undo session" | `list_checkpoints` → `rollback_to_session` (emergency only) |
 | "TTS sounds wrong language" | Verify Piper model matches `session_language` |
-| "Canon contradiction" | `run_campaign_health` → fix CRITICAL findings |
+| "Canon contradiction" | `campaign_health_dashboard` → fix CRITICAL findings |
 | "NPC voice inconsistent" | Reference `dialogue_voice` at start of each interaction |
 
 ---
@@ -597,9 +775,9 @@ get_audit_log(
 | `update_narrative_state` | Session end | `sync_to_canon=true`, full state |
 | `evaluate_consequences` | After update | Always call — persists delayed effects |
 | `update_faction_reputation` | Reputation changes | `delta` (-100 to 100), `reason` |
-| `generate_dynamic_area` | Off-map locations | `auto_save=false`, `location_description` |
+| journal_append | Off-map locations | `auto_save=false`, `location_description` |
 | `generate_random_tables` | Existing locations | `location_hint` (critical) |
-| `run_campaign_health` | Every 5 sessions | Detects inconsistencies |
+| `campaign_health_dashboard` | Every 5 sessions | Detects inconsistencies |
 | `rollback_to_session` | Emergency only | Check `list_checkpoints` first |
 | `get_audit_log` | Debugging | `days_back=30` |
 | `grimorio_export_handout` | Items/maps acquired | `format="text"` or `"pdf"` |
@@ -612,4 +790,5 @@ get_audit_log(
 - **[Campaign Consistency Guide](../docs/campaign-consistency.md)** — P0-P3 complete reference
 - **[DM Agent Guide](../docs/dm-agent-guide.md)** — Detailed session workflow
 - **[Session Tutorial](../docs/tutorials/session-tutorial.md)** — First session walkthrough
+- **[DMG & PHB mechanics reference](../docs/dmg-phb-mechanics-reference.md)** — Implemented DMG optional rules and PHB quick reference (sources: open-source adapted DMG/PHB)
 - **[TTS Setup](../docs/tts-experimental.md)** — Voice configuration (Spanish/English)

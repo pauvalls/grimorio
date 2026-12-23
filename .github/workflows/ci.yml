@@ -34,12 +34,12 @@ jobs:
 
     - name: Install Chrome (for PDF tests)
       run: |
-        wget -q -O - https://dl-ssl.google.com/linux/linux_signing_key.pub | sudo apt-key add -
-        sudo sh -c 'echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google-chrome.list'
         sudo apt-get update
-        sudo apt-get install -y google-chrome-stable
-        # Fallback: install wkhtmltopdf if chrome is not available
-        which google-chrome-stable || sudo apt-get install -y wkhtmltopdf
+        sudo apt-get install -y wget gnupg ca-certificates
+        wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/google-chrome.gpg
+        echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list >/dev/null
+        sudo apt-get update
+        sudo apt-get install -y google-chrome-stable || sudo apt-get install -y wkhtmltopdf
 
     - name: Run tests
       run: go test -v -race -coverprofile=coverage.out $(go list ./... | grep -vE '^github.com/pauvalls/grimorio/(cmd|scripts|internal/repository/mocks)')

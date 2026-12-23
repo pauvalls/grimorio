@@ -46,12 +46,27 @@ func (h *ConsequenceHandlers) HandleEvaluateConsequences() server.ToolHandlerFun
 			return mcp.NewToolResultError(fmt.Sprintf("failed to evaluate consequences: %v", err)), nil
 		}
 
+		// Persist delayed effects into the narrative state so they survive
+		// across sessions (D1: ApplyEvaluation used to have no callers).
+		pendingBefore := len(state.PendingEffects)
+		if err := h.engine.ApplyEvaluation(eval, state); err != nil {
+			return mcp.NewToolResultError(fmt.Sprintf("failed to apply consequences: %v", err)), nil
+		}
+		pendingAdded := len(state.PendingEffects) - pendingBefore
+		if pendingAdded > 0 {
+			if err := h.stateService.Save(ctx, state); err != nil {
+				return mcp.NewToolResultError(fmt.Sprintf("failed to save narrative state: %v", err)), nil
+			}
+		}
+
 		result := map[string]any{
 			"campaign_id":       campaignID,
 			"session_num":       eval.SessionNum,
 			"triggered_rules":   len(eval.TriggeredRules),
 			"immediate_effects": len(eval.ImmediateEffects),
 			"delayed_effects":   len(eval.DelayedEffects),
+			"pending_persisted": pendingAdded,
+			"pending_total":     len(state.PendingEffects),
 			"rules":             eval.TriggeredRules,
 			"immediate":         eval.ImmediateEffects,
 			"delayed":           eval.DelayedEffects,

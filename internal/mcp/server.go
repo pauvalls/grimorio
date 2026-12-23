@@ -11,9 +11,11 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/pauvalls/grimorio/internal/config"
+	"github.com/pauvalls/grimorio/internal/dice"
 	"github.com/pauvalls/grimorio/internal/domain"
 	"github.com/pauvalls/grimorio/internal/image"
 	"github.com/pauvalls/grimorio/internal/mcp/handlers"
+	"github.com/pauvalls/grimorio/internal/play"
 	"github.com/pauvalls/grimorio/internal/repository"
 	fsrepo "github.com/pauvalls/grimorio/internal/repository/fs"
 	"github.com/pauvalls/grimorio/internal/services"
@@ -91,6 +93,9 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	}
 
 	narrativeStateService := services.NewNarrativeStateService(narrativeStateRepo, canonRepo)
+	// D2: wire the character repository so PC HP/conditions from
+	// update_narrative_state reach characters/*.json.
+	narrativeStateService.SetCharacterRepository(charRepo)
 	validationEngine := services.NewValidationEngine(canonService, narrativeStateService, factionRepo, cfg.OutputDir)
 	consistencyGateService := services.NewConsistencyGateService(canonService, narrativeStateService, validationEngine, checkpointRepo, auditRepo)
 	factionService := services.NewFactionService(canonRepo, factionRepo)
@@ -214,6 +219,33 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	// suggestion, and campaign-wide audit.
 	monsterValidationHandlers := handlers.NewMonsterValidationHandlers(cfg.OutputDir)
 
+	// Live-play system: dice, living sheets, live state/journal, combat,
+	// lore/NPC/relationships and DM profile.
+	playStore := play.NewStore(cfg.OutputDir)
+	playRoller := dice.NewRoller()
+	sheetService := services.NewSheetService(charRepo, playStore, playRoller)
+	combatService := services.NewCombatService(playStore, sheetService, playRoller)
+	spellService := services.NewSpellService(sheetService, combatService, playStore, playRoller)
+	loreService := services.NewLoreService(canonRepo, narrativeStateService, charRepo, playStore, cfg.OutputDir)
+	profileService := services.NewProfileService(cfg.OutputDir)
+	playHandlers := handlers.NewPlayHandlers(sheetService, combatService, loreService, profileService, playStore, playRoller)
+	sessionToolsHandlers := handlers.NewSessionToolsHandlers(checkpointRepo, auditRepo, canonService)
+	charLoreService := services.NewCharacterLoreService(charRepo, canonRepo, narrativeStateService, playStore)
+	charLoreHandlers := handlers.NewCharacterLoreHandlers(charLoreService)
+	stateService := services.NewStateService(cfg.OutputDir, charRepo, canonRepo, narrativeStateService, playStore, sheetService)
+	stateHandlers := handlers.NewStateHandlers(stateService)
+	expressionService := services.NewExpressionService(loreService, profileService, playStore, charRepo)
+	expressionHandlers := handlers.NewExpressionHandlers(expressionService)
+	dmgService := services.NewDMGService(playRoller, playStore, sheetService)
+	rulesService := services.NewRulesService()
+	dmgHandlers := handlers.NewDMGHandlers(dmgService, rulesService)
+	homebrewService := services.NewHomebrewService(cfg.OutputDir, playRoller)
+	homebrewService.LoadAll()
+	homebrewHandlers := handlers.NewHomebrewHandlers(homebrewService, rulesService)
+	spellHandlers := handlers.NewSpellHandlers(spellService, homebrewService)
+	equipmentService := services.NewEquipmentService(sheetService, playStore)
+	itemHandlers := handlers.NewContentHandlers(equipmentService)
+
 	// Register tools
 	// Campaign management
 	s.AddTool(mcp.NewTool("create_campaign",
@@ -316,6 +348,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithNumber("level", mcp.Description("Character level (1-20)"), mcp.DefaultNumber(1)),
 		mcp.WithString("background", mcp.Description("Character background")),
 		mcp.WithString("alignment", mcp.Description("Character alignment (e.g., LG, NG, CG)")),
+		mcp.WithBoolean("with_backstory", mcp.Description("Also generate hooks, secrets, goals and personality depth")),
 	), characterHandlers.HandleGenerateCharacter())
 
 	s.AddTool(mcp.NewTool("get_character",
@@ -534,6 +567,8 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithNumber("session_num", mcp.Description("Session number (defaults to current session)")),
 		mcp.WithBoolean("include_prologue", mcp.Description("Include prologue in payload"), mcp.DefaultBool(true)),
 		mcp.WithBoolean("include_pdf_text", mcp.Description("Extract and include text from compiled PDF if available"), mcp.DefaultBool(false)),
+		mcp.WithBoolean("compression_enabled", mcp.Description("Compress older session summaries when the session log is long"), mcp.DefaultBool(false)),
+		mcp.WithNumber("compression_threshold", mcp.Description("Session count above which compression applies (default 5)"), mcp.DefaultNumber(5)),
 	), dmContextHandlers.HandleDMContext())
 
 	// V3 tools
@@ -696,6 +731,967 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithDescription("Speak text aloud using Piper TTS. Displays the text on screen AND narrates it via voice. Use after generating narrative text to have it spoken."),
 		mcp.WithString("text", mcp.Required(), mcp.Description("Text to speak aloud (e.g., narrative description, NPC dialogue)")),
 	), ttsHandlers.HandleTTSSpeak())
+
+	// ------------------------------------------------------------------
+	// Lore-aware character creation
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("create_character_lore",
+		mcp.WithDescription("Create a full player character with lore (hooks, secrets, goals, backstory), NPC relationships and integrate it into the campaign canon and journal."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("class", mcp.Required(), mcp.Description("Class (guerrero, mago, clerigo, ...)")),
+		mcp.WithString("race", mcp.Description("Race")),
+		mcp.WithNumber("level", mcp.Description("Starting level (default 1)")),
+		mcp.WithString("background", mcp.Description("Background")),
+		mcp.WithString("alignment", mcp.Description("Alignment")),
+		mcp.WithString("player_name", mcp.Description("Player name")),
+		mcp.WithString("concept", mcp.Description("One-line character concept")),
+		mcp.WithString("backstory", mcp.Description("Backstory text woven into the sheet and canon")),
+		mcp.WithString("hook", mcp.Description("Extra plot hook (prepended to generated hooks)")),
+		mcp.WithString("secret", mcp.Description("Extra secret (DM-only, prepended to generated secrets)")),
+		mcp.WithString("goal", mcp.Description("Extra goal (prepended to generated goals)")),
+		mcp.WithString("subclass", mcp.Description("Optional subclass (SRD archetype, e.g. School of Evocation)")),
+		mcp.WithArray("relationships", mcp.Description("Optional NPC relationships: [{npc, type, strength, notes}]")),
+	), charLoreHandlers.HandleCreateCharacterLore())
+
+	// ------------------------------------------------------------------
+	// Live-play tools: dice & resolution
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("dice_roll",
+		mcp.WithDescription("Roll dice with the server RNG (e.g. 2d6+3, 4d6kh3, 1d20 with advantage). Returns an auditable breakdown and journals the roll when campaign is provided."),
+		mcp.WithString("expression", mcp.Required(), mcp.Description("Dice expression, e.g. 1d20+5, 2d6+3, 4d6kh3")),
+		mcp.WithBoolean("advantage", mcp.Description("Roll 2d20 and keep the highest (single d20 terms)")),
+		mcp.WithBoolean("disadvantage", mcp.Description("Roll 2d20 and keep the lowest (single d20 terms)")),
+		mcp.WithString("campaign", mcp.Description("Campaign id to journal the roll under")),
+		mcp.WithString("reason", mcp.Description("Why the roll is made (e.g. stealth, attack)")),
+		mcp.WithString("actor", mcp.Description("Who rolled")),
+		mcp.WithString("visibility", mcp.Description("dm or player")),
+		mcp.WithNumber("seed", mcp.Description("Optional deterministic seed (tests/replay only)")),
+	), playHandlers.HandleDiceRoll())
+
+	s.AddTool(mcp.NewTool("roll_history",
+		mcp.WithDescription("List journaled dice rolls and their results"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("actor", mcp.Description("Filter by actor")),
+		mcp.WithString("visibility", mcp.Description("dm, player or all")),
+		mcp.WithString("contains", mcp.Description("Free-text filter")),
+		mcp.WithNumber("since_seq", mcp.Description("Only events after this journal sequence")),
+		mcp.WithNumber("session_num", mcp.Description("Filter by session")),
+		mcp.WithNumber("limit", mcp.Description("Max events (last N)")),
+	), playHandlers.HandleRollHistory())
+
+	s.AddTool(mcp.NewTool("check_resolve",
+		mcp.WithDescription("Resolve an ability or skill check against a DC using the character sheet modifiers and server dice"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("actor", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("skill", mcp.Description("Skill key, e.g. stealth, perception, athletics")),
+		mcp.WithString("ability", mcp.Description("Ability key (str, dex, con, int, wis, cha) when not using a skill")),
+		mcp.WithBoolean("proficient", mcp.Description("Add proficiency bonus (ability checks)")),
+		mcp.WithNumber("dc", mcp.Required(), mcp.Description("Difficulty class")),
+		mcp.WithBoolean("advantage", mcp.Description("Roll with advantage")),
+		mcp.WithBoolean("disadvantage", mcp.Description("Roll with disadvantage")),
+		mcp.WithBoolean("inspiration", mcp.Description("Spend the character's inspiration for advantage (PHB)")),
+		mcp.WithString("visibility", mcp.Description("dm or player")),
+		mcp.WithNumber("seed", mcp.Description("Optional deterministic seed")),
+	), playHandlers.HandleCheckResolve())
+
+	s.AddTool(mcp.NewTool("attack_resolve",
+		mcp.WithDescription("Resolve an attack roll against target AC and roll damage on a hit (crit doubles dice). Optionally applies damage to the active combat."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("attacker", mcp.Required(), mcp.Description("Attacker character name")),
+		mcp.WithString("target", mcp.Required(), mcp.Description("Target name (combatant or character)")),
+		mcp.WithNumber("ac", mcp.Description("Target AC (auto-detected from combat/character when omitted)")),
+		mcp.WithString("ability", mcp.Description("Attack ability: str or dex (defaults to the higher)")),
+		mcp.WithString("damage_expr", mcp.Description("Damage dice expression, e.g. 1d8+3 (default 1d8 + ability mod)")),
+		mcp.WithString("damage_type", mcp.Description("Damage type for resistance/notes")),
+		mcp.WithBoolean("advantage", mcp.Description("Roll with advantage")),
+		mcp.WithBoolean("disadvantage", mcp.Description("Roll with disadvantage")),
+		mcp.WithBoolean("apply", mcp.Description("Apply damage to the active combat target")),
+		mcp.WithBoolean("resolve_concentration", mcp.Description("Roll concentration save for a damaged PC")),
+		mcp.WithBoolean("inspiration", mcp.Description("Spend the attacker's inspiration for advantage (PHB)")),
+		mcp.WithBoolean("melee", mcp.Description("Melee attack (enables auto-crit vs paralyzed/unconscious)")),
+		mcp.WithString("cover", mcp.Description("Target cover: none, half (+2 AC), three_quarters (+5 AC) or total (no hit)")),
+		mcp.WithBoolean("flanking", mcp.Description("Attacker has flanking advantage")),
+		mcp.WithString("visibility", mcp.Description("dm or player")),
+		mcp.WithNumber("seed", mcp.Description("Optional deterministic seed")),
+	), playHandlers.HandleAttackResolve())
+
+	s.AddTool(mcp.NewTool("save_resolve",
+		mcp.WithDescription("Roll a saving throw for one or more targets against a DC"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("ability", mcp.Required(), mcp.Description("Saving throw ability: str, dex, con, int, wis, cha")),
+		mcp.WithNumber("dc", mcp.Required(), mcp.Description("Difficulty class")),
+		mcp.WithArray("targets", mcp.Required(), mcp.Description("Character names making the save")),
+		mcp.WithBoolean("advantage", mcp.Description("Roll with advantage")),
+		mcp.WithBoolean("disadvantage", mcp.Description("Roll with disadvantage")),
+		mcp.WithBoolean("inspiration", mcp.Description("Each target with inspiration spends it for advantage on this save (PHB)")),
+		mcp.WithString("visibility", mcp.Description("dm or player")),
+		mcp.WithNumber("seed", mcp.Description("Optional deterministic seed")),
+	), playHandlers.HandleSaveResolve())
+
+	// ------------------------------------------------------------------
+	// Live state & journal
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("live_state_get",
+		mcp.WithDescription("Get the live session state (scene, clocks, combat, revision)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), playHandlers.HandleLiveStateGet())
+
+	s.AddTool(mcp.NewTool("live_state_patch",
+		mcp.WithDescription("Update live session state fields (session number, scene, focus, clocks)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithNumber("session_num", mcp.Description("Current session number")),
+		mcp.WithString("scene_id", mcp.Description("Scene identifier")),
+		mcp.WithString("location", mcp.Description("Current location")),
+		mcp.WithString("time", mcp.Description("In-world time")),
+		mcp.WithString("lighting", mcp.Description("Lighting description")),
+		mcp.WithString("goal", mcp.Description("Current scene goal")),
+		mcp.WithString("focus", mcp.Description("Who/what the scene is about")),
+		mcp.WithString("clock_name", mcp.Description("Clock to upsert")),
+		mcp.WithNumber("clock_value", mcp.Description("Clock value")),
+		mcp.WithNumber("clock_max", mcp.Description("Clock maximum")),
+	), playHandlers.HandleLiveStatePatch())
+
+	s.AddTool(mcp.NewTool("journal_append",
+		mcp.WithDescription("Append an event to the campaign journal"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("kind", mcp.Required(), mcp.Description("Event kind, e.g. scene, note, decision")),
+		mcp.WithString("text", mcp.Description("Event text")),
+		mcp.WithString("actor", mcp.Description("Actor")),
+		mcp.WithString("visibility", mcp.Description("dm or player")),
+		mcp.WithNumber("session_num", mcp.Description("Session number")),
+		mcp.WithArray("refs", mcp.Description("Referenced entity/clue ids")),
+	), playHandlers.HandleJournalAppend())
+
+	s.AddTool(mcp.NewTool("journal_query",
+		mcp.WithDescription("Query journal events by kind, actor, visibility, session or free text"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("kind", mcp.Description("Event kind")),
+		mcp.WithString("actor", mcp.Description("Actor")),
+		mcp.WithString("visibility", mcp.Description("dm, player or all")),
+		mcp.WithString("contains", mcp.Description("Free-text filter")),
+		mcp.WithNumber("since_seq", mcp.Description("Only events after this sequence")),
+		mcp.WithNumber("session_num", mcp.Description("Session number")),
+		mcp.WithNumber("limit", mcp.Description("Max events")),
+	), playHandlers.HandleJournalQuery())
+
+	// ------------------------------------------------------------------
+	// Character sheet maintenance
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("sheet_get",
+		mcp.WithDescription("Get a character's full living sheet and validation issues"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+	), playHandlers.HandleSheetGet())
+
+	s.AddTool(mcp.NewTool("sheet_list",
+		mcp.WithDescription("List party members with HP, AC, conditions and XP"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), playHandlers.HandleSheetList())
+
+	s.AddTool(mcp.NewTool("sheet_validate",
+		mcp.WithDescription("Validate a character sheet against 5e rules"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+	), playHandlers.HandleSheetValidate())
+
+	s.AddTool(mcp.NewTool("sheet_update",
+		mcp.WithDescription("Update character sheet fields (identity, HP, AC, stats, XP, status)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("race", mcp.Description("Race")),
+		mcp.WithString("class", mcp.Description("Class")),
+		mcp.WithNumber("level", mcp.Description("Level 1-20")),
+		mcp.WithString("background", mcp.Description("Background")),
+		mcp.WithString("alignment", mcp.Description("Alignment")),
+		mcp.WithNumber("ac", mcp.Description("Armor class")),
+		mcp.WithString("status", mcp.Description("alive, dead, missing, retired")),
+		mcp.WithNumber("xp", mcp.Description("XP total")),
+		mcp.WithString("concentration", mcp.Description("Spell currently concentrated on")),
+		mcp.WithObject("stats", mcp.Description("Ability scores object {str,dex,con,int,wis,cha}")),
+		mcp.WithObject("hp", mcp.Description("HP object {current,maximum,temporary}")),
+	), playHandlers.HandleSheetUpdate())
+
+	s.AddTool(mcp.NewTool("sheet_damage",
+		mcp.WithDescription("Apply damage to a character (temp HP, unconscious at 0, concentration checks)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithNumber("amount", mcp.Required(), mcp.Description("Damage amount")),
+		mcp.WithString("damage_type", mcp.Description("Damage type")),
+		mcp.WithBoolean("resolve_concentration", mcp.Description("Roll the concentration save automatically")),
+	), playHandlers.HandleSheetDamage())
+
+	s.AddTool(mcp.NewTool("sheet_heal",
+		mcp.WithDescription("Heal a character up to max HP"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithNumber("amount", mcp.Required(), mcp.Description("Heal amount")),
+	), playHandlers.HandleSheetHeal())
+
+	s.AddTool(mcp.NewTool("sheet_condition_add",
+		mcp.WithDescription("Add a condition to a character (optional duration in rounds)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("condition", mcp.Required(), mcp.Description("Condition name")),
+		mcp.WithString("source", mcp.Description("Condition source")),
+		mcp.WithNumber("rounds", mcp.Description("Duration in rounds (0 = until removed)")),
+	), playHandlers.HandleSheetCondition(false))
+
+	s.AddTool(mcp.NewTool("sheet_condition_remove",
+		mcp.WithDescription("Remove a condition from a character"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("condition", mcp.Required(), mcp.Description("Condition name")),
+	), playHandlers.HandleSheetCondition(true))
+
+	s.AddTool(mcp.NewTool("sheet_exhaustion_set",
+		mcp.WithDescription("Set or adjust exhaustion level (0-6)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithNumber("level", mcp.Description("Absolute exhaustion level 0-6")),
+		mcp.WithNumber("delta", mcp.Description("Adjust exhaustion by delta")),
+	), playHandlers.HandleSheetExhaustion())
+
+	s.AddTool(mcp.NewTool("sheet_rest",
+		mcp.WithDescription("Take a short or long rest (hit dice, slots, features, exhaustion)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("kind", mcp.Required(), mcp.Description("short or long")),
+		mcp.WithNumber("hit_dice_spent", mcp.Description("Hit dice to spend on a short rest")),
+	), playHandlers.HandleSheetRest())
+
+	s.AddTool(mcp.NewTool("sheet_level_up",
+		mcp.WithDescription("Level up a character: grants HP, class features, spell slots, cantrips, spells and ASI tracking"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithNumber("target_level", mcp.Description("Target level (defaults to current + 1)")),
+		mcp.WithObject("ability_improvements", mcp.Description("ASI allocation, e.g. {str:2} (up to 2 points)")),
+	), playHandlers.HandleSheetLevelUp())
+
+	s.AddTool(mcp.NewTool("xp_award",
+		mcp.WithDescription("Award XP to one character or the whole party; optionally auto-level"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Description("Character name (omit for whole party)")),
+		mcp.WithArray("names", mcp.Description("Optional subset of character names")),
+		mcp.WithNumber("amount", mcp.Required(), mcp.Description("XP amount")),
+		mcp.WithBoolean("auto_level", mcp.Description("Automatically level up when thresholds are crossed (default true)")),
+	), playHandlers.HandleXPAward())
+
+	s.AddTool(mcp.NewTool("inventory_add",
+		mcp.WithDescription("Add an item to a character inventory"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("item", mcp.Required(), mcp.Description("Item name")),
+		mcp.WithNumber("quantity", mcp.Description("Quantity (default 1)")),
+		mcp.WithString("type", mcp.Description("weapon, armor, consumable, misc")),
+		mcp.WithString("description", mcp.Description("Item description")),
+	), playHandlers.HandleInventory("add"))
+
+	s.AddTool(mcp.NewTool("inventory_remove",
+		mcp.WithDescription("Remove an item (or quantity) from a character inventory"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("item", mcp.Required(), mcp.Description("Item name")),
+		mcp.WithNumber("quantity", mcp.Description("Quantity (default 1)")),
+	), playHandlers.HandleInventory("remove"))
+
+	s.AddTool(mcp.NewTool("inventory_transfer",
+		mcp.WithDescription("Transfer items between characters"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("From character")),
+		mcp.WithString("to", mcp.Required(), mcp.Description("To character")),
+		mcp.WithString("item", mcp.Required(), mcp.Description("Item name")),
+		mcp.WithNumber("quantity", mcp.Description("Quantity (default 1)")),
+	), playHandlers.HandleInventory("transfer"))
+
+	s.AddTool(mcp.NewTool("inventory_equip",
+		mcp.WithDescription("Equip or unequip an inventory item"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("item", mcp.Required(), mcp.Description("Item name")),
+		mcp.WithBoolean("equipped", mcp.Description("Equipped state (default true)")),
+	), playHandlers.HandleInventory("equip"))
+
+	s.AddTool(mcp.NewTool("inventory_attune",
+		mcp.WithDescription("Attune or break attunement with an item (max 3 attuned)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("item", mcp.Required(), mcp.Description("Item name")),
+		mcp.WithBoolean("attuned", mcp.Description("Attuned state (default true)")),
+	), playHandlers.HandleInventory("attune"))
+
+	s.AddTool(mcp.NewTool("currency_apply",
+		mcp.WithDescription("Apply a coin delta (cp/sp/ep/gp/pp) to a character"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithNumber("cp", mcp.Description("Copper delta")),
+		mcp.WithNumber("sp", mcp.Description("Silver delta")),
+		mcp.WithNumber("ep", mcp.Description("Electrum delta")),
+		mcp.WithNumber("gp", mcp.Description("Gold delta")),
+		mcp.WithNumber("pp", mcp.Description("Platinum delta")),
+	), playHandlers.HandleCurrencyApply())
+
+	s.AddTool(mcp.NewTool("spell_slot_use",
+		mcp.WithDescription("Consume a spell slot at a given spell level"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithNumber("spell_level", mcp.Required(), mcp.Description("Spell level 1-9")),
+		mcp.WithBoolean("pact", mcp.Description("Use pact magic slots (warlock)")),
+	), playHandlers.HandleSpellSlot(false))
+
+	s.AddTool(mcp.NewTool("spell_slot_restore",
+		mcp.WithDescription("Restore a used spell slot at a given spell level"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithNumber("spell_level", mcp.Required(), mcp.Description("Spell level 1-9")),
+		mcp.WithBoolean("pact", mcp.Description("Pact magic slots")),
+	), playHandlers.HandleSpellSlot(true))
+
+	s.AddTool(mcp.NewTool("feature_use",
+		mcp.WithDescription("Spend one use of a limited-use character feature (Rage, Second Wind, etc.)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("feature", mcp.Required(), mcp.Description("Feature name")),
+	), playHandlers.HandleFeatureUse())
+
+	// ------------------------------------------------------------------
+	// Combat runtime
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("combat_start",
+		mcp.WithDescription("Start a combat encounter: rolls initiative and tracks round/turn order. PCs are loaded from their sheets."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithArray("combatants", mcp.Required(), mcp.Description("Array of {name, kind: pc|npc|monster, ref?, hp?, hp_max?, ac?, init_mod?, initiative?, conditions?, resistances?, vulnerabilities?, immunities?, surprised?, notes?}")),
+		mcp.WithArray("surprised", mcp.Description("Combatant names that are surprised on round 1 (skip their first turn)")),
+		mcp.WithBoolean("overwrite", mcp.Description("Replace an active combat")),
+	), playHandlers.HandleCombatStart())
+
+	s.AddTool(mcp.NewTool("combat_turn_next",
+		mcp.WithDescription("Advance to the next combatant (rolls the round over at the end)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), playHandlers.HandleCombatTurnNext())
+
+	s.AddTool(mcp.NewTool("combat_damage",
+		mcp.WithDescription("Apply damage to a combatant; PC sheets are synced automatically"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("target", mcp.Required(), mcp.Description("Combatant name or id")),
+		mcp.WithNumber("amount", mcp.Required(), mcp.Description("Damage amount")),
+		mcp.WithString("damage_type", mcp.Description("Damage type")),
+		mcp.WithBoolean("resolve_concentration", mcp.Description("Roll concentration save for PCs")),
+	), playHandlers.HandleCombatDamage())
+
+	s.AddTool(mcp.NewTool("combat_heal",
+		mcp.WithDescription("Heal a combatant"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("target", mcp.Required(), mcp.Description("Combatant name or id")),
+		mcp.WithNumber("amount", mcp.Required(), mcp.Description("Heal amount")),
+	), playHandlers.HandleCombatHeal())
+
+	s.AddTool(mcp.NewTool("combat_condition_add",
+		mcp.WithDescription("Add a condition to a combatant (optional duration in rounds; expires on round rollover)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("target", mcp.Required(), mcp.Description("Combatant name or id")),
+		mcp.WithString("condition", mcp.Required(), mcp.Description("Condition name")),
+		mcp.WithNumber("rounds", mcp.Description("Duration in rounds (0 = until removed)")),
+	), playHandlers.HandleCombatCondition(false))
+
+	s.AddTool(mcp.NewTool("combat_condition_remove",
+		mcp.WithDescription("Remove a condition from a combatant"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("target", mcp.Required(), mcp.Description("Combatant name or id")),
+		mcp.WithString("condition", mcp.Required(), mcp.Description("Condition name")),
+	), playHandlers.HandleCombatCondition(true))
+
+	s.AddTool(mcp.NewTool("combat_status",
+		mcp.WithDescription("Get combat status. Use player=true to hide exact enemy HP/AC (qualitative bands)."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithBoolean("player", mcp.Description("Player-facing view: hide exact enemy HP/AC")),
+	), playHandlers.HandleCombatStatus())
+
+	s.AddTool(mcp.NewTool("combat_multiattack",
+		mcp.WithDescription("Resolve multiple attacks (Extra Attack / monster Multiattack) with conditions, crits and damage application"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("attacker", mcp.Required(), mcp.Description("Attacker name")),
+		mcp.WithString("target", mcp.Required(), mcp.Description("Target name")),
+		mcp.WithNumber("attacks", mcp.Description("Number of attacks (default 2)")),
+		mcp.WithNumber("attack_bonus", mcp.Description("Override attack bonus (monsters)")),
+		mcp.WithString("damage_expr", mcp.Description("Damage dice expression")),
+		mcp.WithString("damage_type", mcp.Description("Damage type")),
+		mcp.WithNumber("ac", mcp.Description("Target AC override")),
+		mcp.WithBoolean("advantage", mcp.Description("Advantage")),
+		mcp.WithBoolean("disadvantage", mcp.Description("Disadvantage")),
+		mcp.WithBoolean("apply", mcp.Description("Apply damage (default true)")),
+		mcp.WithBoolean("melee", mcp.Description("Melee attacks (default true)")),
+	), playHandlers.HandleCombatMultiattack())
+
+	s.AddTool(mcp.NewTool("combat_opportunity_attack",
+		mcp.WithDescription("Resolve an opportunity attack reaction (melee) and mark the attacker's reaction as used until its next turn"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("attacker", mcp.Required(), mcp.Description("Attacker name (must have its reaction available)")),
+		mcp.WithString("target", mcp.Required(), mcp.Description("Target name")),
+		mcp.WithString("damage_expr", mcp.Description("Damage dice expression")),
+		mcp.WithString("damage_type", mcp.Description("Damage type")),
+		mcp.WithNumber("ac", mcp.Description("Target AC override")),
+		mcp.WithBoolean("apply", mcp.Description("Apply damage (default true)")),
+		mcp.WithBoolean("melee", mcp.Description("Melee attack (default true)")),
+	), playHandlers.HandleCombatOpportunityAttack())
+
+	s.AddTool(mcp.NewTool("combat_end",
+		mcp.WithDescription("End combat: awards XP (optionally auto-levels), reports loot and clears combat state"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("outcome", mcp.Description("victory, defeat, retreat, other")),
+		mcp.WithNumber("xp", mcp.Description("XP to award to PCs")),
+		mcp.WithBoolean("auto_level", mcp.Description("Auto-level PCs when thresholds are reached (default true)")),
+		mcp.WithArray("loot", mcp.Description("Loot found (string list)")),
+	), playHandlers.HandleCombatEnd())
+
+	// ------------------------------------------------------------------
+	// Lore, decisions, NPC state & relationships
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("lore_lookup",
+		mcp.WithDescription("Search canon facts/entities, clues, quests, dead NPCs and the journal"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("query", mcp.Required(), mcp.Description("What to look up")),
+		mcp.WithNumber("limit", mcp.Description("Max results (default 10)")),
+	), playHandlers.HandleLoreLookup())
+
+	s.AddTool(mcp.NewTool("lore_reindex",
+		mcp.WithDescription("Rebuild the local lore index over campaign markdown (chapters, NPCs, quests, bestiary, lore...) for lore_lookup"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), playHandlers.HandleLoreReindex())
+
+	s.AddTool(mcp.NewTool("reveal_clue",
+		mcp.WithDescription("Record that a clue has been revealed to the party"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("clue_id", mcp.Required(), mcp.Description("Clue id")),
+		mcp.WithString("description", mcp.Description("Clue description")),
+		mcp.WithString("source_act", mcp.Description("Source act")),
+		mcp.WithBoolean("critical", mcp.Description("Critical clue")),
+	), playHandlers.HandleRevealClue())
+
+	s.AddTool(mcp.NewTool("record_decision",
+		mcp.WithDescription("Append a key decision to the current session ledger immediately"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("description", mcp.Required(), mcp.Description("What was decided")),
+		mcp.WithString("choice", mcp.Description("Choice made")),
+		mcp.WithString("decision_id", mcp.Description("Stable decision id")),
+		mcp.WithString("scope", mcp.Description("Impact scope: session, chapter, campaign")),
+		mcp.WithString("visibility", mcp.Description("dm or player")),
+	), playHandlers.HandleRecordDecision())
+
+	s.AddTool(mcp.NewTool("record_entity_change",
+		mcp.WithDescription("Record an entity state change (dead, missing, transformed, alive) in narrative state and canon"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("entity_id", mcp.Required(), mcp.Description("Canon entity id")),
+		mcp.WithString("name", mcp.Description("Entity display name")),
+		mcp.WithString("change", mcp.Required(), mcp.Description("dead | missing | transformed | alive")),
+		mcp.WithString("details", mcp.Description("Cause/context")),
+		mcp.WithNumber("session", mcp.Description("Session number")),
+	), playHandlers.HandleRecordEntityChange())
+
+	s.AddTool(mcp.NewTool("canon_check",
+		mcp.WithDescription("Check a claim against dead entities and canon to catch contradictions before narrating"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("claim", mcp.Required(), mcp.Description("Claim or narration excerpt to verify")),
+	), playHandlers.HandleCanonCheck())
+
+	s.AddTool(mcp.NewTool("recap",
+		mcp.WithDescription("Build a previously-on recap from session log and decisions"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithNumber("sessions", mcp.Description("How many recent sessions (default 1)")),
+	), playHandlers.HandleRecap())
+
+	s.AddTool(mcp.NewTool("npc_get",
+		mcp.WithDescription("Get an NPC profile, canonical state, permanent death record and PC relationships"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("npc", mcp.Required(), mcp.Description("NPC id or name")),
+	), playHandlers.HandleNpcGet())
+
+	s.AddTool(mcp.NewTool("npc_list",
+		mcp.WithDescription("List NPCs with canonical state and permanent death flag"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("filter", mcp.Description("Optional name/role filter")),
+	), playHandlers.HandleNpcList())
+
+	s.AddTool(mcp.NewTool("npc_set_state",
+		mcp.WithDescription("Set an NPC's canonical state. Death is permanent: reviving requires force=true."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("npc", mcp.Required(), mcp.Description("NPC id or name")),
+		mcp.WithString("status", mcp.Required(), mcp.Description("alive | dead | missing | transformed")),
+		mcp.WithString("reason", mcp.Description("Cause/context")),
+		mcp.WithBoolean("force", mcp.Description("Override permanent death")),
+	), playHandlers.HandleNpcSetState())
+
+	s.AddTool(mcp.NewTool("relationship_update",
+		mcp.WithDescription("Create or update a PC↔NPC relationship (friend, romance, rival, ally, enemy, mentor, family...). Strength is clamped -10..10."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("character", mcp.Required(), mcp.Description("PC name")),
+		mcp.WithString("npc", mcp.Required(), mcp.Description("NPC id or name")),
+		mcp.WithString("type", mcp.Description("ally | friend | romance | rival | enemy | mentor | student | family | neutral | complicated")),
+		mcp.WithNumber("delta", mcp.Description("Strength delta (-10..10)")),
+		mcp.WithString("notes", mcp.Description("Relationship notes")),
+	), playHandlers.HandleRelationshipUpdate())
+
+	s.AddTool(mcp.NewTool("relationship_list",
+		mcp.WithDescription("List PC↔NPC relationships"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("character", mcp.Description("Filter by PC name")),
+		mcp.WithString("npc", mcp.Description("Filter by NPC id or name")),
+	), playHandlers.HandleRelationshipList())
+
+	// ------------------------------------------------------------------
+	// DM expression profile
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("dm_profile_get",
+		mcp.WithDescription("Get the DM narrative profile (tone, language, register, safety tools)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), playHandlers.HandleProfileGet())
+
+	s.AddTool(mcp.NewTool("dm_profile_set",
+		mcp.WithDescription("Update the DM narrative profile (tone, language, register, POV, safety lines/veils, safety pause)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("language", mcp.Description("Session language")),
+		mcp.WithString("register", mcp.Description("Narrative register")),
+		mcp.WithString("tone", mcp.Description("grim | heroic | whimsical | mystery | horror | kids-educational")),
+		mcp.WithString("pov", mcp.Description("second or third")),
+		mcp.WithString("humor_level", mcp.Description("none, light, moderate, heavy")),
+		mcp.WithString("violence_detail", mcp.Description("low, moderate, high")),
+		mcp.WithString("recap_voice", mcp.Description("Recap tone")),
+		mcp.WithArray("safety_lines", mcp.Description("Lines not crossed in this campaign")),
+		mcp.WithArray("veils", mcp.Description("Topics kept off-screen")),
+		mcp.WithArray("banned_phrases", mcp.Description("Phrases to avoid")),
+		mcp.WithBoolean("paused", mcp.Description("Safety pause active")),
+		mcp.WithString("pause_reason", mcp.Description("Why the safety pause was triggered")),
+	), playHandlers.HandleProfileSet())
+
+	// ------------------------------------------------------------------
+	// Checkpoints, audit & rollback (D3: tools the DM prompt referenced)
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("list_checkpoints",
+		mcp.WithDescription("List session/chapter checkpoints available for rollback"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), sessionToolsHandlers.HandleListCheckpoints())
+
+	s.AddTool(mcp.NewTool("get_audit_log",
+		mcp.WithDescription("Get the campaign audit log"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithNumber("days_back", mcp.Description("Days to look back (default 7)")),
+	), sessionToolsHandlers.HandleGetAuditLog())
+
+	s.AddTool(mcp.NewTool("rollback_to_session",
+		mcp.WithDescription("Rollback canon and narrative state to the checkpoint of a session (emergency only)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithNumber("session_num", mcp.Required(), mcp.Description("Session checkpoint to restore")),
+	), sessionToolsHandlers.HandleRollbackToSession())
+
+	// ------------------------------------------------------------------
+	// Narrative expression
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("scene_frame",
+		mcp.WithDescription("Build a sensory scene frame (lighting, sounds, smells, details, exits) from the live scene and canon"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("location", mcp.Description("Override location")),
+		mcp.WithString("time", mcp.Description("Override time of day")),
+		mcp.WithString("lighting", mcp.Description("Override lighting")),
+		mcp.WithString("goal", mcp.Description("Override scene goal")),
+		mcp.WithArray("tags", mcp.Description("Optional scene tags")),
+	), expressionHandlers.HandleSceneFrame())
+
+	s.AddTool(mcp.NewTool("npc_brief",
+		mcp.WithDescription("Get a compact NPC roleplay brief (voice, tells, attitude, secret). Use player=true to omit DM-only info."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("npc", mcp.Required(), mcp.Description("NPC id or name")),
+		mcp.WithBoolean("player", mcp.Description("Player-facing view: omit secret and DM-only notes")),
+	), expressionHandlers.HandleNpcBrief())
+
+	s.AddTool(mcp.NewTool("repetition_check",
+		mcp.WithDescription("Compare narration text against recent narration and banned phrases to avoid repeating phrasing"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("text", mcp.Required(), mcp.Description("Narration text to check")),
+		mcp.WithBoolean("record", mcp.Description("Store this text as the latest narration event (default false)")),
+	), expressionHandlers.HandleRepetitionCheck())
+
+	s.AddTool(mcp.NewTool("spotlight_next",
+		mcp.WithDescription("Suggest which PC should get the next spotlight (least recently spotlighted in the journal)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithArray("names", mcp.Description("Optional party member names (defaults to campaign characters)")),
+		mcp.WithBoolean("record", mcp.Description("Record the spotlight event (default true)")),
+	), expressionHandlers.HandleSpotlightNext())
+
+	s.AddTool(mcp.NewTool("session_beat_plan",
+		mcp.WithDescription("Return (and optionally persist) a session beat plan skeleton or custom beats"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithArray("beats", mcp.Description("Optional custom beats")),
+		mcp.WithBoolean("record", mcp.Description("Persist the beat plan in the journal (default true)")),
+	), expressionHandlers.HandleSessionBeatPlan())
+
+	// ------------------------------------------------------------------
+	// Combat extras
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("combat_death_save",
+		mcp.WithDescription("Roll a death saving throw for a 0 HP PC combatant (nat 20 regains 1 HP, nat 1 counts as two failures, 3 successes stabilize, 3 failures kill)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("target", mcp.Required(), mcp.Description("PC combatant name")),
+	), playHandlers.HandleCombatDeathSave())
+
+	s.AddTool(mcp.NewTool("combat_stabilize",
+		mcp.WithDescription("Stabilize a 0 HP combatant (stops death saves, remains unconscious)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("target", mcp.Required(), mcp.Description("Combatant name or id")),
+	), playHandlers.HandleCombatStabilize())
+
+	s.AddTool(mcp.NewTool("encounter_check",
+		mcp.WithDescription("Estimate encounter difficulty (easy/medium/hard/deadly) against DMG XP budgets for the party"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithArray("party_levels", mcp.Description("Optional party levels (defaults to campaign characters)")),
+		mcp.WithArray("monsters", mcp.Required(), mcp.Description("Monsters: [{name?, cr, xp?, count?}]")),
+	), playHandlers.HandleEncounterCheck())
+
+	// ------------------------------------------------------------------
+	// State health, journal export, live checkpoints & player-facing views
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("session_summarize",
+		mcp.WithDescription("Build a deterministic session summary from decisions/clues/journal events; optionally store it in the session log"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithNumber("session_num", mcp.Description("Session number (defaults to current)")),
+		mcp.WithBoolean("apply", mcp.Description("Store the summary in narrative_state (default true)")),
+	), stateHandlers.HandleSessionSummarize())
+
+	s.AddTool(mcp.NewTool("state_health",
+		mcp.WithDescription("Check campaign state integrity: live state, journal, sheets, narrative state and dead-NPC/canon mismatches"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), stateHandlers.HandleStateHealth())
+
+	s.AddTool(mcp.NewTool("session_briefing",
+		mcp.WithDescription("Compact hot-context digest for session start/resume (scene, party, combat, quests, pending effects, recap, recent events) without the full campaign payload"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), stateHandlers.HandleSessionBriefing())
+
+	s.AddTool(mcp.NewTool("journal_export",
+		mcp.WithDescription("Export the campaign journal as markdown or JSON"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("format", mcp.Description("md (default) or json")),
+		mcp.WithString("visibility", mcp.Description("dm, player or all (default)")),
+		mcp.WithNumber("limit", mcp.Description("Max events (last N)")),
+	), stateHandlers.HandleJournalExport())
+
+	s.AddTool(mcp.NewTool("live_checkpoint_save",
+		mcp.WithDescription("Save a checkpoint of the live state and journal cursor (state/checkpoints/)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("label", mcp.Description("Optional label")),
+	), stateHandlers.HandleLiveCheckpointSave())
+
+	s.AddTool(mcp.NewTool("live_checkpoint_list",
+		mcp.WithDescription("List live-state checkpoints"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), stateHandlers.HandleLiveCheckpointList())
+
+	s.AddTool(mcp.NewTool("live_checkpoint_restore",
+		mcp.WithDescription("Restore the live state to a checkpoint and truncate the journal to its cursor"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("id", mcp.Required(), mcp.Description("Checkpoint id (e.g. snap-...)")),
+	), stateHandlers.HandleLiveCheckpointRestore())
+
+	s.AddTool(mcp.NewTool("player_sheet_get",
+		mcp.WithDescription("Player-safe character sheet view (secrets and DM-only hooks stripped)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+	), stateHandlers.HandlePlayerSheetGet())
+
+	s.AddTool(mcp.NewTool("player_party_status",
+		mcp.WithDescription("Player-facing party summary (HP, AC, conditions, level, status)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), stateHandlers.HandlePlayerPartyStatus())
+
+	s.AddTool(mcp.NewTool("live_handout",
+		mcp.WithDescription("Create or update a player-facing handout mid-session and journal it"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("title", mcp.Required(), mcp.Description("Handout title")),
+		mcp.WithString("content", mcp.Required(), mcp.Description("Handout markdown content")),
+		mcp.WithString("type", mcp.Description("Handout type (letter, map, prop, notice...)")),
+	), stateHandlers.HandleLiveHandout())
+
+	s.AddTool(mcp.NewTool("session_artifacts",
+		mcp.WithDescription("Generate a player-facing session artifact markdown (recap, decisions, clues, log, party status, loot)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithNumber("session_num", mcp.Description("Session number (defaults to current)")),
+	), stateHandlers.HandleSessionArtifacts())
+
+	// ------------------------------------------------------------------
+	// World time, travel, downtime, chases and random encounters
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("renown_update",
+		mcp.WithDescription("Adjust a character's renown with a faction/organization"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("faction", mcp.Required(), mcp.Description("Faction or organization name")),
+		mcp.WithNumber("delta", mcp.Description("Renown change (may be negative)")),
+	), playHandlers.HandleRenownUpdate())
+
+	s.AddTool(mcp.NewTool("time_advance",
+		mcp.WithDescription("Advance the in-world clock (days/hours/minutes) and update the scene time label"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithNumber("days", mcp.Description("Days to advance")),
+		mcp.WithNumber("hours", mcp.Description("Hours to advance")),
+		mcp.WithNumber("minutes", mcp.Description("Minutes to advance")),
+		mcp.WithString("reason", mcp.Description("Why time passed")),
+	), dmgHandlers.HandleTimeAdvance())
+
+	s.AddTool(mcp.NewTool("travel_day",
+		mcp.WithDescription("Resolve overland travel: weather, pace distance, terrain factor, navigation checks and optional extreme-temperature exhaustion"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("terrain", mcp.Description("forest, grassland, hills, mountain, swamp, desert, arctic, water...")),
+		mcp.WithString("pace", mcp.Description("slow, normal or fast (default normal)")),
+		mcp.WithNumber("days", mcp.Description("Number of travel days (default 1)")),
+		mcp.WithNumber("navigator_modifier", mcp.Description("Navigator Wisdom (Survival) modifier")),
+		mcp.WithBoolean("apply_exhaustion", mcp.Description("Apply DC 10 CON saves for extreme temperatures")),
+	), dmgHandlers.HandleTravelDay())
+
+	s.AddTool(mcp.NewTool("downtime",
+		mcp.WithDescription("Resolve a downtime activity (carousing, crafting, research, training, recuperating, working) and advance time"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Description("Character name")),
+		mcp.WithString("activity", mcp.Required(), mcp.Description("carousing, crafting, research, training, recuperating or working")),
+		mcp.WithNumber("days", mcp.Description("Days spent (default 1)")),
+	), dmgHandlers.HandleDowntime())
+
+	s.AddTool(mcp.NewTool("chase_start",
+		mcp.WithDescription("Start a chase tracking quarry, pursuers, distance and environment"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithArray("quarry", mcp.Required(), mcp.Description("Quarry names")),
+		mcp.WithArray("pursuers", mcp.Required(), mcp.Description("Pursuer names")),
+		mcp.WithNumber("distance_feet", mcp.Description("Starting distance in feet (default 60)")),
+		mcp.WithString("environment", mcp.Description("urban or wilderness")),
+	), dmgHandlers.HandleChaseStart())
+
+	s.AddTool(mcp.NewTool("chase_round",
+		mcp.WithDescription("Advance the active chase: rolls a complication, reduces distance, checks escape/catch"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithNumber("quarry_modifier", mcp.Description("Quarry Stealth/escape modifier")),
+		mcp.WithNumber("pursuer_passive", mcp.Description("Pursuer passive Perception (default 12)")),
+	), dmgHandlers.HandleChaseRound())
+
+	s.AddTool(mcp.NewTool("chase_end",
+		mcp.WithDescription("End the active chase and report its outcome"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("reason", mcp.Description("Why the chase ended")),
+	), dmgHandlers.HandleChaseEnd())
+
+	s.AddTool(mcp.NewTool("random_encounter",
+		mcp.WithDescription("Roll an environment encounter (forest, dungeon, urban, wilderness, swamp, mountain) and evaluate it with encounter_check"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("environment", mcp.Description("forest, dungeon, urban, wilderness, swamp or mountain")),
+		mcp.WithArray("party_levels", mcp.Description("Party levels (defaults to campaign characters)")),
+	), playHandlers.HandleRandomEncounter())
+
+	s.AddTool(mcp.NewTool("homebrew_validate",
+		mcp.WithDescription("Validate campaign homebrew spells and classes against DMG balance/completeness rules"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), homebrewHandlers.HandleHomebrewValidate())
+
+	// ------------------------------------------------------------------
+	// DMG optional mechanics & PHB rules reference
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("inspiration_award",
+		mcp.WithDescription("Award inspiration to a character (PHB/DMG: max 1 at a time; spend via inspiration=true on a check, attack or save)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("reason", mcp.Description("Why inspiration was awarded (roleplaying, heroic act)")),
+	), playHandlers.HandleInspirationAward())
+
+	s.AddTool(mcp.NewTool("combat_morale_check",
+		mcp.WithDescription("Optional morale rule (DMG p. 273): DC 10 Wisdom save; on failure the combatant flees or surrenders"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("target", mcp.Required(), mcp.Description("Combatant name or id")),
+		mcp.WithNumber("dc", mcp.Description("DC (default 10)")),
+		mcp.WithNumber("modifier", mcp.Description("Wisdom save modifier")),
+		mcp.WithBoolean("advantage", mcp.Description("Roll with advantage")),
+		mcp.WithBoolean("disadvantage", mcp.Description("Roll with disadvantage")),
+		mcp.WithString("on_fail", mcp.Description("fleeing (default) or surrendered")),
+		mcp.WithBoolean("apply", mcp.Description("Add the condition to the combatant on failure")),
+	), playHandlers.HandleCombatMoraleCheck())
+
+	s.AddTool(mcp.NewTool("madness_roll",
+		mcp.WithDescription("Roll on the DMG madness tables (short, long or indefinite); optionally applies a madness condition to a target"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("kind", mcp.Description("short (default), long or indefinite")),
+		mcp.WithString("target", mcp.Description("Optional character name to mark with a madness condition")),
+	), dmgHandlers.HandleMadnessRoll())
+
+	s.AddTool(mcp.NewTool("weather_roll",
+		mcp.WithDescription("Roll weather with the DMG tables (temperature, wind, precipitation)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("season", mcp.Description("Season or climate description")),
+	), dmgHandlers.HandleWeatherRoll())
+
+	s.AddTool(mcp.NewTool("chase_complication",
+		mcp.WithDescription("Roll on the DMG urban or wilderness chase complications table (d20)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("environment", mcp.Description("urban (default) or wilderness")),
+	), dmgHandlers.HandleChaseComplication())
+
+	s.AddTool(mcp.NewTool("rule_lookup",
+		mcp.WithDescription("Quick reference for PHB conditions, combat actions and core rules (advantage, concentration, death saves, cover, rests...)"),
+		mcp.WithString("query", mcp.Description("Topic, condition or action; empty returns the index")),
+		mcp.WithNumber("limit", mcp.Description("Max results (default 10)")),
+	), dmgHandlers.HandleRuleLookup())
+
+	// ------------------------------------------------------------------
+	// Complete SRD classes & spells + homebrew generation
+	// ------------------------------------------------------------------
+	s.AddTool(mcp.NewTool("cast_spell",
+		mcp.WithDescription("Cast a known SRD/homebrew spell end-to-end: spends slot or pact slot, sets concentration, resolves attack/save vs target AC/DC, rolls and applies damage/healing, journals the cast"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("caster", mcp.Required(), mcp.Description("Caster character name")),
+		mcp.WithString("spell", mcp.Required(), mcp.Description("Spell name (known by the caster)")),
+		mcp.WithNumber("slot_level", mcp.Description("Slot level to use (defaults to spell level; 0 for cantrips)")),
+		mcp.WithString("target", mcp.Description("Single target name")),
+		mcp.WithArray("targets", mcp.Description("Target names")),
+		mcp.WithNumber("ac", mcp.Description("Override target AC")),
+		mcp.WithBoolean("pact", mcp.Description("Use pact magic slots (warlock)")),
+		mcp.WithBoolean("advantage", mcp.Description("Attack roll with advantage")),
+		mcp.WithBoolean("disadvantage", mcp.Description("Attack roll with disadvantage")),
+		mcp.WithBoolean("inspiration", mcp.Description("Spend caster inspiration for advantage on the attack")),
+		mcp.WithBoolean("apply", mcp.Description("Apply damage/healing to targets (default true)")),
+		mcp.WithNumber("save_modifier", mcp.Description("Default save modifier for non-character targets")),
+		mcp.WithObject("target_save_modifiers", mcp.Description("Per-target save modifiers object {name: modifier}")),
+		mcp.WithBoolean("ritual", mcp.Description("Cast as a ritual (no slot, +10 minutes; spell must have the ritual tag)")),
+		mcp.WithBoolean("has_material", mcp.Description("Override the material/focus check")),
+		mcp.WithString("visibility", mcp.Description("dm or player")),
+	), spellHandlers.HandleCastSpell())
+
+	s.AddTool(mcp.NewTool("class_info",
+		mcp.WithDescription("Complete class reference: SRD class description, hit die, proficiencies, level table and subclass (empty class lists all SRD + homebrew classes)"),
+		mcp.WithString("campaign", mcp.Description("Campaign id (to include/lookup homebrew classes)")),
+		mcp.WithString("class", mcp.Description("Class name; omit for the class index")),
+	), homebrewHandlers.HandleClassInfo())
+
+	s.AddTool(mcp.NewTool("spell_lookup",
+		mcp.WithDescription("Search the complete SRD spell list (319 spells, levels 0-9) plus campaign homebrew spells"),
+		mcp.WithString("query", mcp.Description("Spell name or text")),
+		mcp.WithString("class", mcp.Description("Filter by class")),
+		mcp.WithNumber("level", mcp.Description("Filter by spell level 0-9 (omit for any)")),
+		mcp.WithString("campaign", mcp.Description("Campaign id (include homebrew spells)")),
+		mcp.WithNumber("limit", mcp.Description("Max results (default 10)")),
+	), homebrewHandlers.HandleSpellLookup())
+
+	s.AddTool(mcp.NewTool("generate_spell",
+		mcp.WithDescription("Generate a DMG-balanced homebrew spell, persist it for the campaign and return the full spell"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Description("Optional explicit spell name")),
+		mcp.WithNumber("level", mcp.Description("Spell level 0-9 (default 1)")),
+		mcp.WithString("school", mcp.Description("School of magic (optional, inferred from theme)")),
+		mcp.WithString("theme", mcp.Description("Theme, e.g. fire, shadow, storm, divine")),
+		mcp.WithString("damage_type", mcp.Description("Damage type (optional)")),
+		mcp.WithBoolean("multiple_targets", mcp.Description("Area/multiple targets (uses the multiple-target damage column)")),
+		mcp.WithArray("classes", mcp.Description("Spell list classes, e.g. [mago, hechicero]")),
+	), homebrewHandlers.HandleGenerateSpell())
+
+	s.AddTool(mcp.NewTool("generate_class",
+		mcp.WithDescription("Generate a complete level 1-20 homebrew class (features, subclass, table), persist it and register it for create_character_lore/sheet_level_up"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Description("Optional explicit class name")),
+		mcp.WithString("concept", mcp.Description("Concept, e.g. storm shaman, shadow blade, rune smith")),
+		mcp.WithString("role", mcp.Description("martial, skirmisher, caster or support (inferred from concept if omitted)")),
+		mcp.WithString("magic", mcp.Description("none, half, full, pact or artificer")),
+		mcp.WithString("theme", mcp.Description("fire, frost, storm, shadow, nature, divine, arcane, blood, psionic")),
+		mcp.WithString("subclass", mcp.Description("Optional subclass name")),
+		mcp.WithString("template_class", mcp.Description("Optional base class for spell list and slot/known progression")),
+		mcp.WithNumber("hit_die", mcp.Description("Optional hit die override (6-12)")),
+	), homebrewHandlers.HandleGenerateClass())
+
+	s.AddTool(mcp.NewTool("homebrew_list",
+		mcp.WithDescription("List homebrew spells and classes persisted for a campaign"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), homebrewHandlers.HandleHomebrewList())
+
+	s.AddTool(mcp.NewTool("item_lookup",
+		mcp.WithDescription("Search the SRD item catalog (237 magic items, weapons and armor) with prices"),
+		mcp.WithString("query", mcp.Description("Name or text")),
+		mcp.WithString("kind", mcp.Description("magic_item, weapon or armor")),
+		mcp.WithString("rarity", mcp.Description("Rarity filter for magic items (common, uncommon, rare, very rare, legendary)")),
+		mcp.WithNumber("limit", mcp.Description("Max results (default 10)")),
+	), itemHandlers.HandleItemLookup())
+
+	s.AddTool(mcp.NewTool("shop_buy",
+		mcp.WithDescription("Buy an item from the SRD catalog: deducts gold (with coin conversion) and adds it to the inventory"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("item", mcp.Required(), mcp.Description("Item name from the SRD catalog")),
+		mcp.WithNumber("quantity", mcp.Description("Quantity (default 1)")),
+	), itemHandlers.HandleShopBuy())
+
+	s.AddTool(mcp.NewTool("shop_sell",
+		mcp.WithDescription("Sell an inventory item for half the catalog price (or unit_price)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("item", mcp.Required(), mcp.Description("Item name")),
+		mcp.WithNumber("quantity", mcp.Description("Quantity (default 1)")),
+		mcp.WithNumber("unit_price", mcp.Description("Override unit price in gp")),
+	), itemHandlers.HandleShopSell())
+
+	s.AddTool(mcp.NewTool("loot_distribute",
+		mcp.WithDescription("Split coins and items among the party (or recipients), adding them to inventories and currency"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithNumber("cp", mcp.Description("Copper pieces")),
+		mcp.WithNumber("sp", mcp.Description("Silver pieces")),
+		mcp.WithNumber("ep", mcp.Description("Electrum pieces")),
+		mcp.WithNumber("gp", mcp.Description("Gold pieces")),
+		mcp.WithNumber("pp", mcp.Description("Platinum pieces")),
+		mcp.WithArray("items", mcp.Description("Items: strings or objects {name, quantity, type, description}")),
+		mcp.WithArray("recipients", mcp.Description("Recipient names (default whole party)")),
+	), itemHandlers.HandleLootDistribute())
+
+	s.AddTool(mcp.NewTool("feat_lookup",
+		mcp.WithDescription("Search the feat catalog"),
+		mcp.WithString("query", mcp.Description("Feat name or text")),
+		mcp.WithNumber("limit", mcp.Description("Max results (default 20)")),
+	), itemHandlers.HandleFeatLookup())
+
+	s.AddTool(mcp.NewTool("subclass_select",
+		mcp.WithDescription("Select a character's subclass (SRD archetype or homebrew); empty subclass returns available options. Grants the subclass feature at level 3+"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("subclass", mcp.Description("Subclass/archetype name; omit to list available options")),
+	), playHandlers.HandleSubclassSelect())
+
+	s.AddTool(mcp.NewTool("prepare_spells",
+		mcp.WithDescription("Set the character's prepared spell list (validates prepared limit and known spells)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithArray("spells", mcp.Required(), mcp.Description("Spell names to prepare")),
+	), playHandlers.HandlePrepareSpells())
+
+	s.AddTool(mcp.NewTool("feat_select",
+		mcp.WithDescription("Spend a pending Ability Score Improvement to take a feat from the catalog"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("feat", mcp.Required(), mcp.Description("Feat name")),
+	), playHandlers.HandleFeatSelect())
+
+	s.AddTool(mcp.NewTool("multiclass_add",
+		mcp.WithDescription("Add levels in another class (simplified multiclass: HP, features, spells, combined spell slots, pact magic separately)"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("class", mcp.Required(), mcp.Description("Class to advance")),
+		mcp.WithNumber("levels", mcp.Description("Levels to add (default 1)")),
+	), playHandlers.HandleMulticlassAdd())
+
+	s.AddTool(mcp.NewTool("milestone_level_up",
+		mcp.WithDescription("Milestone advancement: grant one level to a character or the whole party without XP"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Description("Character name (omit for whole party)")),
+		mcp.WithString("reason", mcp.Description("Milestone reason")),
+	), playHandlers.HandleMilestoneLevelUp())
+
+	s.AddTool(mcp.NewTool("spell_add",
+		mcp.WithDescription("Add a spell (SRD or homebrew) to a character's spell list"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("spell", mcp.Required(), mcp.Description("Spell name")),
+		mcp.WithNumber("level", mcp.Description("Spell level 0-9")),
+		mcp.WithString("school", mcp.Description("School of magic")),
+		mcp.WithBoolean("prepared", mcp.Description("Prepared (default true)")),
+	), playHandlers.HandleSpellAdd())
 
 	shutdown := func() error {
 		if ttsService != nil {

@@ -1,0 +1,313 @@
+package services
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/pauvalls/grimorio/internal/domain"
+	"github.com/pauvalls/grimorio/internal/play"
+	"github.com/pauvalls/grimorio/internal/repository"
+	"github.com/pauvalls/grimorio/internal/rules5e"
+)
+
+// RelationshipInput is a relationship to create on character creation.
+type RelationshipInput struct {
+	NPC      string
+	Type     string
+	Strength int
+	Notes    string
+}
+
+// CharacterCreationOptions configures lore-aware character creation.
+type CharacterCreationOptions struct {
+	Name          string
+	PlayerName    string
+	Race          string
+	Class         string
+	Level         int
+	Background    string
+	Alignment     string
+	Concept       string
+	Backstory     string
+	Hook          string
+	Secret        string
+	Goal          string
+	Subclass      string
+	Relationships []RelationshipInput
+}
+
+// CharacterLoreService creates player characters with lore (hooks, secrets,
+// goals, backstory, NPC relationships) and integrates them into the campaign
+// canon and journal.
+type CharacterLoreService struct {
+	chars        repository.CharacterRepository
+	canonRepo    repository.CanonRepository
+	stateService *NarrativeStateService
+	store        *play.Store
+	charSvc      *CharacterService
+}
+
+// NewCharacterLoreService creates the service.
+func NewCharacterLoreService(chars repository.CharacterRepository, canonRepo repository.CanonRepository, stateService *NarrativeStateService, store *play.Store) *CharacterLoreService {
+	return &CharacterLoreService{
+		chars: chars, canonRepo: canonRepo, stateService: stateService, store: store,
+		charSvc: NewCharacterService(chars),
+	}
+}
+
+func loreSlug(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == ' ' || r == '_' || r == '-':
+			b.WriteRune('-')
+		}
+	}
+	if b.Len() == 0 {
+		return "pc"
+	}
+	return b.String()
+}
+
+// Create builds a full character sheet, adds lore and integrates the PC into
+// canon (fact + timeline) and journal.
+func (s *CharacterLoreService) Create(campaign string, opts CharacterCreationOptions) (*domain.Character, map[string]any, error) {
+	if campaign == "" || opts.Name == "" {
+		return nil, nil, fmt.Errorf("campaign and name are required")
+	}
+	class := strings.TrimSpace(opts.Class)
+	if class == "" {
+		return nil, nil, fmt.Errorf("class is required")
+	}
+	cls := rules5e.NormalizeClass(class)
+	if cls == "" {
+		return nil, nil, fmt.Errorf("unknown class %q", opts.Class)
+	}
+	level := opts.Level
+	if level <= 0 {
+		level = 1
+	}
+	if level > 20 {
+		return nil, nil, fmt.Errorf("level must be between 1 and 20")
+	}
+
+	ch, err := s.charSvc.CreateCharacter(campaign, opts.Name, opts.Race, cls, level, strings.ToLower(opts.Background), strings.ToUpper(opts.Alignment))
+	if err != nil {
+		return nil, nil, err
+	}
+	ch.PlayerName = opts.PlayerName
+	if strings.TrimSpace(opts.Subclass) != "" {
+		chosen := strings.TrimSpace(opts.Subclass)
+		desc := ""
+		if details, derr := rules5e.ClassDetails(cls); derr == nil {
+			for _, a := range details.Archetypes {
+				if strings.EqualFold(a.Name, chosen) {
+					chosen = a.Name
+					desc = a.Description
+					break
+				}
+			}
+		}
+		ch.Subclass = chosen
+		if level >= 3 && desc != "" && !hasFeature(ch, chosen) {
+			ch.Features = append(ch.Features, domain.Feature{Name: chosen, Description: desc, Source: "subclass", Level: 3})
+		}
+	}
+
+	// Lore: generated defaults plus explicit overrides.
+	hooks := s.charSvc.generateBackstoryHooks(cls, ch.Background, ch.Alignment)
+	if opts.Hook != "" {
+		hooks = append([]string{opts.Hook}, hooks...)
+	}
+	if opts.Concept != "" {
+		hooks = append(hooks, "Concept: "+opts.Concept)
+	}
+	secrets := s.charSvc.generateSecrets(ch.Background, ch.Alignment)
+	if opts.Secret != "" {
+		secrets = append([]string{opts.Secret}, secrets...)
+	}
+	goals := s.charSvc.generateGoals(cls, ch.Alignment)
+	if opts.Goal != "" {
+		goals = append([]string{opts.Goal}, goals...)
+	}
+	personality := s.charSvc.generatePersonalityDepth(cls, ch.Background, ch.Alignment)
+	backstoryParts := []string{}
+	if opts.Concept != "" {
+		backstoryParts = append(backstoryParts, opts.Concept)
+	}
+	if opts.Backstory != "" {
+		backstoryParts = append(backstoryParts, opts.Backstory)
+	}
+	if len(backstoryParts) > 0 {
+		if personality.Backstory != "" {
+			personality.Backstory = strings.Join(backstoryParts, " ") + " " + personality.Backstory
+		} else {
+			personality.Backstory = strings.Join(backstoryParts, " ")
+		}
+	}
+	ch.BackstoryHooks = hooks
+	ch.Secrets = secrets
+	ch.Goals = goals
+	ch.Personality = personality
+
+	// Relationships (validated against canon NPCs when present).
+	var canonDoc *domain.CanonDocument
+	if s.canonRepo.Exists(campaign) {
+		if doc, err := s.canonRepo.Load(campaign); err == nil {
+			canonDoc = doc
+		}
+	}
+	for _, rel := range opts.Relationships {
+		if rel.NPC == "" {
+			continue
+		}
+		relType := strings.ToLower(strings.TrimSpace(rel.Type))
+		if relType == "" {
+			relType = "neutral"
+		}
+		if !ValidRelationshipType(relType) {
+			return nil, nil, fmt.Errorf("invalid relationship type %q", rel.Type)
+		}
+		entityID, entityName := rel.NPC, rel.NPC
+		if canonDoc != nil {
+			for _, e := range canonDoc.Entities {
+				if strings.EqualFold(e.ID, rel.NPC) || strings.EqualFold(e.Name, rel.NPC) {
+					entityID, entityName = e.ID, e.Name
+					break
+				}
+			}
+		}
+		ch.Relationships = append(ch.Relationships, domain.Relationship{
+			EntityID: entityID, EntityName: entityName, EntityType: "npc",
+			Type: relType, Strength: clampStrength(rel.Strength), Notes: rel.Notes, UpdatedAt: time.Now(),
+		})
+	}
+	if err := s.chars.Save(ch); err != nil {
+		return nil, nil, err
+	}
+
+	// Integrate into canon: fact + timeline + party state.
+	if canonDoc == nil {
+		canonDoc = &domain.CanonDocument{
+			SchemaVersion: domain.SchemaVersionV2,
+			CampaignID:    campaign,
+			CreatedAt:     time.Now(),
+			Facts:         []domain.CanonFact{},
+			Entities:      []domain.CanonEntity{},
+			Timeline:      []domain.CanonTimelineEvent{},
+			Rules:         []domain.CanonRule{},
+			Relationships: []domain.CanonRelationship{},
+		}
+	}
+	now := time.Now()
+	factID := "fact-pc-" + loreSlug(ch.Name)
+	desc := strings.Join(nonEmpty([]string{opts.Concept, opts.Backstory}), " ")
+	statement := fmt.Sprintf("Player character %s (level %d %s %s, background %s, alignment %s)", ch.Name, ch.Level, ch.Race, ch.Class, ch.Background, ch.Alignment)
+	if desc != "" {
+		statement += ": " + desc
+	}
+	if len(goals) > 0 {
+		statement += ". Goal: " + goals[0]
+	}
+	if len(hooks) > 0 {
+		statement += ". Hook: " + hooks[0]
+	}
+	foundFact := false
+	for i := range canonDoc.Facts {
+		if canonDoc.Facts[i].ID == factID {
+			canonDoc.Facts[i].Statement = statement
+			canonDoc.Facts[i].Source = "player_character"
+			foundFact = true
+			break
+		}
+	}
+	if !foundFact {
+		canonDoc.Facts = append(canonDoc.Facts, domain.CanonFact{
+			ID: factID, Category: "character", Statement: statement,
+			Source: "player_character", Immutable: false, CreatedAt: now,
+		})
+	}
+	eventID := "evt-pc-" + loreSlug(ch.Name) + "-joined"
+	timelineDesc := fmt.Sprintf("%s (%s %s, level %d) joined the campaign", ch.Name, ch.Race, ch.Class, ch.Level)
+	if opts.Concept != "" {
+		timelineDesc += " — " + opts.Concept
+	}
+	foundEvent := false
+	for i := range canonDoc.Timeline {
+		if canonDoc.Timeline[i].ID == eventID {
+			canonDoc.Timeline[i].Description = timelineDesc
+			canonDoc.Timeline[i].Timestamp = now.Format(time.RFC3339)
+			foundEvent = true
+			break
+		}
+	}
+	if !foundEvent {
+		canonDoc.Timeline = append(canonDoc.Timeline, domain.CanonTimelineEvent{
+			ID: eventID, Timestamp: now.Format(time.RFC3339), Description: timelineDesc,
+			Involved: []string{ch.Name}, IsRevealed: true,
+		})
+	}
+	if canonDoc.PartyState == nil {
+		canonDoc.PartyState = &domain.PartyState{
+			PartyID: "party-1", CurrentLevel: ch.Level, XPTotal: 0,
+			XPLedger: []domain.XPEntry{}, CompletedChapters: []string{}, CreatedAt: now, UpdatedAt: now,
+		}
+	}
+	if ch.Level > canonDoc.PartyState.CurrentLevel {
+		canonDoc.PartyState.CurrentLevel = ch.Level
+	}
+	canonDoc.PartyState.UpdatedAt = now
+	canonDoc.UpdatedAt = now
+	if err := s.canonRepo.Save(campaign, canonDoc); err != nil {
+		return nil, nil, fmt.Errorf("failed to integrate character into canon: %w", err)
+	}
+
+	// Journal: public summary + DM-only lore with secrets.
+	if s.store != nil {
+		_ = s.store.AppendEvent(&play.Event{
+			CampaignID: campaign, Kind: "character_created", SessionNum: 0,
+			Text:       fmt.Sprintf("%s (%s %s, level %d) joined the party", ch.Name, ch.Race, ch.Class, ch.Level),
+			Visibility: play.VisibilityPlayer, Refs: []string{ch.Name, factID},
+			Data: map[string]any{"class": ch.Class, "race": ch.Race, "level": ch.Level, "goal": firstOrEmpty(goals), "hook": firstOrEmpty(hooks)},
+		})
+		_ = s.store.AppendEvent(&play.Event{
+			CampaignID: campaign, Kind: "character_lore", SessionNum: 0,
+			Text:       fmt.Sprintf("Lore for %s: secrets=%v goals=%v hooks=%v", ch.Name, secrets, goals, hooks),
+			Visibility: play.VisibilityDM, Refs: []string{ch.Name},
+			Data: map[string]any{"secrets": secrets, "goals": goals, "hooks": hooks, "backstory": ch.Personality.Backstory},
+		})
+	}
+
+	result := map[string]any{
+		"character":         ch,
+		"canon_fact_id":     factID,
+		"timeline_event_id": eventID,
+		"lore": map[string]any{
+			"hooks": ch.BackstoryHooks, "secrets": ch.Secrets, "goals": ch.Goals,
+			"personality": ch.Personality,
+		},
+		"relationships": ch.Relationships,
+	}
+	return ch, result, nil
+}
+
+func nonEmpty(parts []string) []string {
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if strings.TrimSpace(p) != "" {
+			out = append(out, strings.TrimSpace(p))
+		}
+	}
+	return out
+}
+
+func firstOrEmpty(list []string) string {
+	if len(list) == 0 {
+		return ""
+	}
+	return list[0]
+}

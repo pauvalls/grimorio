@@ -638,6 +638,7 @@ func buildNarrativeContext(state *domain.NarrativeState) *domain.NarrativeContex
 	return &domain.NarrativeContext{
 		CurrentSession:    state.CurrentSession,
 		CurrentChapter:    state.CurrentChapter,
+		CurrentLocation:   state.CurrentLocation,
 		CompletedChapters: orEmptySlice(state.CompletedChapters),
 		PartyLevel:        state.PartyLevel,
 		XPTotal:           state.XPTotal,
@@ -648,6 +649,10 @@ func buildNarrativeContext(state *domain.NarrativeState) *domain.NarrativeContex
 		DeadNPCs:          orEmptySlice(state.DeadNPCs),
 		KeyItems:          orEmptySlice(state.KeyItems),
 		SessionLog:        orEmptySlice(state.SessionLog),
+		PCStatuses:        orEmptySlice(state.PCStatuses),
+		LootAcquired:      orEmptySlice(state.LootAcquired),
+		PendingEffects:    orEmptySlice(state.PendingEffects),
+		DMNotes:           state.DMNotes,
 	}
 }
 

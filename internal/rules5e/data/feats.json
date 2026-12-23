@@ -1,0 +1,147 @@
+[
+ {
+  "name": "Alert",
+  "prerequisite": "",
+  "description": "You gain a +5 bonus to initiative, can't be surprised while conscious, and hidden creatures gain no advantage on attack rolls against you."
+ },
+ {
+  "name": "Athlete",
+  "prerequisite": "",
+  "description": "Increase Strength or Dexterity by 1. Climbing costs no extra movement, standing up uses 5 feet of movement, and a running long or high jump needs only 5 feet of movement."
+ },
+ {
+  "name": "Actor",
+  "prerequisite": "",
+  "description": "Increase Charisma by 1. You have advantage on Deception and Performance checks when impersonating someone and can mimic speech and sounds you have heard."
+ },
+ {
+  "name": "Charger",
+  "prerequisite": "",
+  "description": "When you Dash, you can bonus-action make one melee attack or shove; after a move of 10+ feet you gain +5 damage or push the target 10 feet."
+ },
+ {
+  "name": "Crossbow Expert",
+  "prerequisite": "",
+  "description": "Ignore the loading property of crossbows, no disadvantage on ranged attacks while within 5 feet of hostile creatures, and can make a hand crossbow bonus attack after a one-handed attack."
+ },
+ {
+  "name": "Defensive Duelist",
+  "prerequisite": "Dexterity 13 or higher",
+  "description": "When wielding a finesse weapon you are proficient with and another creature hits you with a melee attack, use your reaction to add your proficiency bonus to your AC against that attack."
+ },
+ {
+  "name": "Dual Wielder",
+  "prerequisite": "",
+  "description": "+1 AC while wielding two weapons, you can use two-weapon fighting with non-light weapons, and can draw or stow two one-handed weapons at once."
+ },
+ {
+  "name": "Dungeon Delver",
+  "prerequisite": "",
+  "description": "Advantage on Perception and Investigation checks to find secret doors and traps, resistance to trap damage, and fast travel through dungeons without slowing the party."
+ },
+ {
+  "name": "Durable",
+  "prerequisite": "",
+  "description": "Increase Constitution by 1. When you roll a Hit Die to regain hit points, the minimum equals twice your Constitution modifier (minimum 2)."
+ },
+ {
+  "name": "Elemental Adept",
+  "prerequisite": "Spellcasting feature",
+  "description": "Choose acid, cold, fire, lightning or thunder. Your spells ignore resistance to that damage type and treat 1s on damage dice as 2s."
+ },
+ {
+  "name": "Grappler",
+  "prerequisite": "Strength 13 or higher",
+  "description": "You have advantage on attack rolls against a creature you are grappling and can pin it with a second grapple check to restrain it."
+ },
+ {
+  "name": "Great Weapon Master",
+  "prerequisite": "",
+  "description": "On a critical hit or reducing a creature to 0 HP with a melee weapon you can bonus-action attack; you can take -5 to hit for +10 damage with a heavy weapon you are proficient with."
+ },
+ {
+  "name": "Healer",
+  "prerequisite": "",
+  "description": "A healer's kit used on a creature restores 1d6 + 4 + its Hit Dice count hit points; you can stabilize a creature at 0 HP as a bonus action."
+ },
+ {
+  "name": "Inspiring Leader",
+  "prerequisite": "Charisma 13 or higher",
+  "description": "Spend 10 minutes inspiring allies; up to six creatures gain temporary hit points equal to your level + Charisma modifier, once per short or long rest."
+ },
+ {
+  "name": "Lucky",
+  "prerequisite": "",
+  "description": "You have 3 luck points per long rest: roll an additional d20 on an attack roll, ability check, or saving throw, or when an attacker rolls against you; choose which roll is used."
+ },
+ {
+  "name": "Mage Slayer",
+  "prerequisite": "",
+  "description": "When a creature within 5 feet casts a spell you can use your reaction to attack it; you have advantage on saves against spells cast by creatures within 5 feet."
+ },
+ {
+  "name": "Mobile",
+  "prerequisite": "",
+  "description": "+10 feet speed, difficult terrain doesn't slow your Dash, and you don't provoke opportunity attacks from a creature you attacked in melee this turn."
+ },
+ {
+  "name": "Observant",
+  "prerequisite": "",
+  "description": "Increase Intelligence or Wisdom by 1. You can lip-read, gain +5 to passive Perception and Investigation, and can search for secret doors as a bonus action."
+ },
+ {
+  "name": "Polearm Master",
+  "prerequisite": "",
+  "description": "Bonus-action attack with the butt of a glaive, halberd, quarterstaff or spear; opportunity attacks with those weapons can target a creature entering your reach."
+ },
+ {
+  "name": "Resilient",
+  "prerequisite": "",
+  "description": "Choose one ability; increase it by 1 and gain proficiency in saving throws using that ability."
+ },
+ {
+  "name": "Ritual Caster",
+  "prerequisite": "Intelligence or Wisdom 13 or higher",
+  "description": "You gain a ritual book with two 1st-level ritual spells from one class and can cast rituals from it; you can add further ritual spells you find."
+ },
+ {
+  "name": "Sentinel",
+  "prerequisite": "",
+  "description": "When you hit with an opportunity attack the target's speed becomes 0; creatures provoke opportunity attacks even when Disengaging; when a creature within 5 feet attacks an ally you can use your reaction to attack it."
+ },
+ {
+  "name": "Sharpshooter",
+  "prerequisite": "",
+  "description": "Ranged attacks within normal range have no long-range disadvantage, cover gives no AC bonus to your ranged attacks, and you can take -5 to hit for +10 damage."
+ },
+ {
+  "name": "Shield Master",
+  "prerequisite": "",
+  "description": "Add your shield AC bonus to Dexterity saves against effects targeting only you; use your reaction to take no damage on a successful Dex save; bonus-action shove with your shield."
+ },
+ {
+  "name": "Spell Sniper",
+  "prerequisite": "Spellcasting feature",
+  "description": "Double the range of attack-roll spells, ignore half and three-quarters cover for spell attacks, and learn one attack-roll cantrip."
+ },
+ {
+  "name": "Tavern Brawler",
+  "prerequisite": "",
+  "description": "Increase Strength or Constitution by 1. Proficient with improvised weapons and unarmed strikes deal 1d4; bonus-action grapple after hitting with an unarmed strike or improvised weapon."
+ },
+ {
+  "name": "Tough",
+  "prerequisite": "",
+  "description": "Your hit point maximum increases by 2 per character level when you take this feat."
+ },
+ {
+  "name": "War Caster",
+  "prerequisite": "Spellcasting feature",
+  "description": "Advantage on concentration saves, can perform somatic components with hands full, and can cast a spell as an opportunity attack."
+ },
+ {
+  "name": "Weapon Master",
+  "prerequisite": "",
+  "description": "Increase Strength or Dexterity by 1. You gain proficiency with four weapons of your choice."
+ }
+]
