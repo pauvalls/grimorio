@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [v5.7.0] - 2026-12-23
+
+### Docs
+
+- Update changelog for v5.6.0
+
+### Feat
+
+- Add NPC knowledge, dialogue briefs and anti-metagaming checks 36) (npc)
+
 ## [v5.6.0] - 2026-12-23
 
 ### Docs
