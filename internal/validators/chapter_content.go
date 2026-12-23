@@ -5,20 +5,31 @@ import "strings"
 // ValidatePartAreas validates the area blocks contained in a single draft
 // part without enforcing the whole-chapter minimum/maximum area count.
 func ValidatePartAreas(md string) ValidationResult {
+	return ValidatePartAreasWithRules(md, DefaultAreaRules())
+}
+
+// ValidatePartAreasWithRules validates area blocks using configurable word limits.
+func ValidatePartAreasWithRules(md string, rules AreaRules) ValidationResult {
+	if rules.MinAreaWords <= 0 {
+		rules.MinAreaWords = 150
+	}
+	if rules.MaxAreaWords <= 0 {
+		rules.MaxAreaWords = 600
+	}
 	result := ValidationResult{Valid: true}
 	areas := parseAreas(md)
 	for _, area := range areas {
 		wordCount := CountWords(area.Content)
-		if wordCount < 150 {
+		if wordCount < rules.MinAreaWords {
 			result.Errors = append(result.Errors, ValidationError{
 				Field:   "word_count",
-				Message: "Area " + area.AreaID() + " has " + itoa(wordCount) + " words, minimum is 150",
+				Message: "Area " + area.AreaID() + " has " + itoa(wordCount) + " words, minimum is " + itoa(rules.MinAreaWords),
 			})
 		}
-		if wordCount > 600 {
+		if wordCount > rules.MaxAreaWords {
 			result.Errors = append(result.Errors, ValidationError{
 				Field:   "word_count",
-				Message: "Area " + area.AreaID() + " has " + itoa(wordCount) + " words, maximum is 600",
+				Message: "Area " + area.AreaID() + " has " + itoa(wordCount) + " words, maximum is " + itoa(rules.MaxAreaWords),
 			})
 		}
 		if relativeDCPattern.MatchString(area.Content) {
@@ -56,4 +67,9 @@ func CountSubtraits(md string) int {
 		}
 	}
 	return count
+}
+
+// CountAreas returns the number of parsed area headings in markdown.
+func CountAreas(md string) int {
+	return len(parseAreas(md))
 }

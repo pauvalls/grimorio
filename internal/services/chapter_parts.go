@@ -60,21 +60,38 @@ type DraftContext struct {
 
 // FinalizeResult is returned by FinalizeChapter
 type FinalizeResult struct {
-	Status     string               `json:"status"`
-	Valid      bool                 `json:"valid"`
-	Chapter    string               `json:"chapter"`
-	Areas      int                  `json:"areas"`
-	NPCs       int                  `json:"npcs"`
-	Encounters int                  `json:"encounters"`
-	WordCount  int                  `json:"word_count"`
-	IsPrologue bool                 `json:"is_prologue,omitempty"`
-	Issues     []domain.CheckResult `json:"issues,omitempty"`
-	Warnings   []domain.CheckResult `json:"warnings,omitempty"`
+	Status       string               `json:"status"`
+	Valid        bool                 `json:"valid"`
+	Chapter      string               `json:"chapter"`
+	Areas        int                  `json:"areas"`
+	NPCs         int                  `json:"npcs"`
+	Encounters   int                  `json:"encounters"`
+	WordCount    int                  `json:"word_count"`
+	IsPrologue   bool                 `json:"is_prologue,omitempty"`
+	Issues       []domain.CheckResult `json:"issues,omitempty"`
+	Warnings     []domain.CheckResult `json:"warnings,omitempty"`
+	AppliedFixes []domain.AppliedFix  `json:"applied_fixes,omitempty"`
+	Metrics      map[string]any       `json:"metrics_summary,omitempty"`
 }
 
 // FinalizeChapterOptions configures finalize behavior.
 type FinalizeChapterOptions struct {
 	IsPrologue bool
+	AutoFix    bool
+}
+
+// ChapterLintResult is returned by LintChapter (read-only check).
+type ChapterLintResult struct {
+	CampaignID string                    `json:"campaign_id"`
+	ChapterNum int                       `json:"chapter_number"`
+	Source     string                    `json:"source"`
+	Valid      bool                      `json:"valid"`
+	Areas      int                       `json:"areas"`
+	WordCount  int                       `json:"word_count"`
+	IsPrologue bool                      `json:"is_prologue,omitempty"`
+	Issues     []domain.CheckResult      `json:"issues,omitempty"`
+	Warnings   []domain.CheckResult      `json:"warnings,omitempty"`
+	Outline    *ChapterOutlineValidation `json:"outline,omitempty"`
 }
 
 // ChapterValidationError carries structured findings when finalize refuses a draft.
@@ -257,7 +274,8 @@ func (s *CampaignService) SaveChapterPart(campaignID string, chapterNum int, par
 	}
 	sort.SliceStable(partsList, func(i, j int) bool { return manifest.Parts[partsList[i]].Order < manifest.Parts[partsList[j]].Order })
 
-	issues := ValidateChapterPartContent(partName, content)
+	cfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
+	issues := ValidateChapterPartContentWithConfig(partName, content, cfg)
 	valid := len(filterBlockingIssues(issues)) == 0
 	return &ChapterPartResult{
 		Status: "ok", PartsSaved: len(manifest.Parts), DraftPath: draftDir,
@@ -310,7 +328,8 @@ func (s *CampaignService) ValidateChapterPartFile(campaignID string, chapterNum 
 		return nil, err
 	}
 	content := string(data)
-	issues := ValidateChapterPartContent(partName, content)
+	cfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
+	issues := ValidateChapterPartContentWithConfig(partName, content, cfg)
 	campaignDir := filepath.Join(s.baseDir, campaignID)
 	issues = append(issues, ValidateChapterLinks(campaignDir, "chapters/"+part.File, content)...)
 	return &ChapterValidation{Valid: len(filterBlockingIssues(issues)) == 0, Issues: issues}, nil
@@ -479,10 +498,18 @@ func (s *CampaignService) FinalizeChapterWithOptions(campaignID string, chapterN
 	}
 
 	// Run deterministic validation (structured issues with area/line context).
-	wordCount := validators.CountWords(content)
-	issues := ValidateChapterContent(content, chapterNum, opts.IsPrologue)
 	campaignDir := filepath.Join(s.baseDir, campaignID)
-	issues = append(issues, ValidateChapterLinks(campaignDir, fmt.Sprintf("chapters/chapter_%02d.md", chapterNum), content)...)
+	relFile := fmt.Sprintf("chapters/chapter_%02d.md", chapterNum)
+	cfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
+	appliedFixes := []domain.AppliedFix{}
+	if opts.AutoFix {
+		var fixes []domain.AppliedFix
+		content, fixes = AutoFixChapterContent(campaignDir, relFile, content)
+		appliedFixes = append(appliedFixes, fixes...)
+	}
+	wordCount := validators.CountWords(content)
+	issues := ValidateChapterContentWithConfig(content, chapterNum, opts.IsPrologue, cfg)
+	issues = append(issues, ValidateChapterLinks(campaignDir, relFile, content)...)
 	if blocking := filterBlockingIssues(issues); len(blocking) > 0 {
 		return nil, &ChapterValidationError{Issues: issues}
 	}
@@ -541,16 +568,84 @@ func (s *CampaignService) FinalizeChapterWithOptions(campaignID string, chapterN
 		}
 	}
 	return &FinalizeResult{
-		Status:     "ok",
-		Valid:      true,
-		Chapter:    filename,
-		Areas:      len(result.Areas),
-		NPCs:       len(result.NPCs),
-		Encounters: len(result.Encounters),
-		WordCount:  wordCount,
-		IsPrologue: opts.IsPrologue,
-		Warnings:   warnings,
+		Status:       "ok",
+		Valid:        true,
+		Chapter:      filename,
+		Areas:        len(result.Areas),
+		NPCs:         len(result.NPCs),
+		Encounters:   len(result.Encounters),
+		WordCount:    wordCount,
+		IsPrologue:   opts.IsPrologue,
+		Warnings:     warnings,
+		AppliedFixes: appliedFixes,
 	}, nil
+}
+
+// LintChapter validates a chapter draft or final file without mutating any state.
+func (s *CampaignService) LintChapter(campaignID string, chapterNum int) (*ChapterLintResult, error) {
+	if !s.campaignRepo.Exists(campaignID) {
+		return nil, fmt.Errorf("campaign not found: %s", campaignID)
+	}
+	campaignDir := filepath.Join(s.baseDir, campaignID)
+	relFile := fmt.Sprintf("chapters/chapter_%02d.md", chapterNum)
+	cfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
+	source := "draft"
+	content := ""
+	draftDir := filepath.Join(campaignDir, "chapters", ".draft", fmt.Sprintf("chapter_%02d", chapterNum))
+	if _, err := os.Stat(draftDir); err == nil {
+		draft, parts, derr := s.assembleDraft(draftDir)
+		if derr == nil && len(parts) > 0 {
+			content = draft
+		}
+	}
+	if content == "" {
+		source = "final"
+		data, err := os.ReadFile(filepath.Join(campaignDir, relFile))
+		if err != nil {
+			return nil, fmt.Errorf("no draft or final chapter found for chapter %d: %w", chapterNum, err)
+		}
+		content = string(data)
+	}
+	issues := ValidateChapterContentWithConfig(content, chapterNum, chapterNum == 0, cfg)
+	issues = append(issues, ValidateChapterLinks(campaignDir, relFile, content)...)
+	warnings := []domain.CheckResult{}
+	blocking := []domain.CheckResult{}
+	for _, issue := range issues {
+		if issue.Passed {
+			continue
+		}
+		if issue.Severity == "critical" || issue.Severity == "error" {
+			blocking = append(blocking, issue)
+		} else {
+			warnings = append(warnings, issue)
+		}
+	}
+	out := &ChapterLintResult{
+		CampaignID: campaignID, ChapterNum: chapterNum, Source: source,
+		Valid: len(blocking) == 0, Areas: validators.CountAreas(content),
+		WordCount: validators.CountWords(content), IsPrologue: chapterNum == 0,
+		Issues: blocking, Warnings: warnings,
+	}
+	if outline, oerr := s.GetChapterOutline(campaignID, chapterNum); oerr == nil && outline != nil {
+		out.Outline = ValidateChapterOutline(outline, cfg)
+		if out.Outline != nil && !out.Outline.Valid {
+			for _, issue := range out.Outline.Issues {
+				if issue.Severity == "error" || issue.Severity == "critical" {
+					out.Issues = append(out.Issues, issue)
+				} else {
+					out.Warnings = append(out.Warnings, issue)
+				}
+			}
+			out.Valid = len(out.Issues) == 0
+		}
+	} else if cfg.Normalize().OutlineRequired {
+		out.Warnings = append(out.Warnings, domain.CheckResult{
+			Rule: "chapter_outline", Passed: false, Severity: "warning",
+			Code: "outline_missing", Message: "no chapter outline saved for this chapter",
+			SuggestedFix: "Call save_chapter_outline before generating prose",
+		})
+	}
+	return out, nil
 }
 
 // assembleDraft reads all part files in order and concatenates them

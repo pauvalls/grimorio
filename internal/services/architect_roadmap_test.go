@@ -165,12 +165,20 @@ func TestCanonBriefAndCache(t *testing.T) {
 	if _, err := os.Stat(cachePath); err != nil {
 		t.Fatalf("cache file missing: %v", err)
 	}
+	// Second call reuses the revision+token-budget cache file.
+	second, err := engine.CanonBrief(context.Background(), campaignID, 1200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second["cached"] != true || second["cache_path"] != cachePath {
+		t.Fatalf("expected cache hit on second call: %+v", second)
+	}
 	small, err := engine.CanonBrief(context.Background(), campaignID, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(small["brief"].(string)) > 200 {
-		t.Fatalf("max_tokens truncation not applied: %d chars", len(small["brief"].(string)))
+	if len(small["brief"].(string)) > 200 || small["cached"] == true {
+		t.Fatalf("max_tokens truncation/cache key wrong: cached=%v len=%d", small["cached"], len(small["brief"].(string)))
 	}
 }
 
@@ -341,7 +349,7 @@ func TestChapterManifestPatchValidationAndPrologue(t *testing.T) {
 		t.Fatal("expected content_path outside campaign to be rejected")
 	}
 
-	// Finalize with warnings (no *** subtraits) still succeeds.
+	// Finalize succeeds with the generated subtraits and word budget.
 	res, err := svc.FinalizeChapterWithOptions("test-campaign", 1, "The Cavern", FinalizeChapterOptions{IsPrologue: false})
 	if err != nil {
 		t.Fatalf("FinalizeChapterWithOptions: %v", err)
@@ -349,8 +357,8 @@ func TestChapterManifestPatchValidationAndPrologue(t *testing.T) {
 	if res.Status != "ok" || !res.Valid || res.Chapter != "chapter_01.md" {
 		t.Fatalf("finalize result wrong: %+v", res)
 	}
-	if len(res.Warnings) == 0 {
-		t.Fatalf("expected missing_subtraits warning, got %+v", res.Warnings)
+	if len(res.Warnings) != 0 {
+		t.Fatalf("expected no warnings for valid fixture, got %+v", res.Warnings)
 	}
 }
 

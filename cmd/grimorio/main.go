@@ -40,17 +40,18 @@ func main() {
 				},
 			},
 			commands.NewValidateCommandWithEngines(defaultCampaignsDir()),
-	campaign.NewCampaignCommand(),
-		func() *cli.Command {
-			cmd := update.NewUpdateCommand(version)
-			cmd.Subcommands = []*cli.Command{
-				update.NewUpdateSkillsCommand(),
-				update.NewUpdateAgentsCommand(),
-				update.NewUpdateCommandsCommand(),
-				update.NewUpdateAllCommand(version),
-			}
-			return cmd
-		}(),
+			commands.NewLintChapterCommand(defaultCampaignsDir()),
+			campaign.NewCampaignCommand(),
+			func() *cli.Command {
+				cmd := update.NewUpdateCommand(version)
+				cmd.Subcommands = []*cli.Command{
+					update.NewUpdateSkillsCommand(),
+					update.NewUpdateAgentsCommand(),
+					update.NewUpdateCommandsCommand(),
+					update.NewUpdateAllCommand(version),
+				}
+				return cmd
+			}(),
 		},
 	}
 

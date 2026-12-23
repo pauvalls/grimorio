@@ -504,17 +504,27 @@ func (e *ValidationEngine) CanonBrief(ctx context.Context, campaignID string, ma
 		b.WriteString("\n## Forbidden terms\n- " + strings.Join(forbidden, "\n- ") + "\n")
 	}
 	brief := b.String()
-	// Approximate token budget: ~4 chars/token. Truncate deterministically if
-	// a campaign has an unusually large canon.
-	if maxChars := maxTokens * 4; maxChars > 0 && len(brief) > maxChars {
-		brief = brief[:maxChars] + "\n... (canon brief truncated; call campaign_brief for details)\n"
-	}
-
 	cachePath := ""
 	if e.campaignDir != "" {
 		cacheDir := filepath.Join(e.campaignDir, campaignID, "state", "cache")
 		if err := os.MkdirAll(cacheDir, 0755); err == nil {
-			cachePath = filepath.Join(cacheDir, fmt.Sprintf("canon_brief_%s.md", strings.TrimPrefix(rev, "sha256:")))
+			cachePath = filepath.Join(cacheDir, fmt.Sprintf("canon_brief_%s_%d.md", strings.TrimPrefix(rev, "sha256:"), maxTokens))
+		}
+	}
+	cached := false
+	if cachePath != "" {
+		if data, err := os.ReadFile(cachePath); err == nil && len(strings.TrimSpace(string(data))) > 0 {
+			brief = string(data)
+			cached = true
+		}
+	}
+	if !cached {
+		// Approximate token budget: ~4 chars/token. Truncate deterministically if
+		// a campaign has an unusually large canon.
+		if maxChars := maxTokens * 4; maxChars > 0 && len(brief) > maxChars {
+			brief = brief[:maxChars] + "\n... (canon brief truncated; call campaign_brief for details)\n"
+		}
+		if cachePath != "" {
 			_ = os.WriteFile(cachePath, []byte(brief), 0644)
 		}
 	}
@@ -530,6 +540,7 @@ func (e *ValidationEngine) CanonBrief(ctx context.Context, campaignID string, ma
 		"facts":          facts,
 		"forbidden":      forbidden,
 		"cache_path":     cachePath,
+		"cached":         cached,
 		"generated_at":   time.Now().UTC().Format(time.RFC3339),
 	}, nil
 }

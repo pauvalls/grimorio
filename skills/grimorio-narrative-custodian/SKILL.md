@@ -119,7 +119,7 @@ Para cada pieza de contenido, chequear:
 
 **13A: Boxed Text Word Count**
 - ✅ 2-4 párrafos en "Texto para Leer"
-- ✅ 100-600 palabras total
+- ✅ 50-400 palabras total
 - ❌ Si no → ERROR con word count específico
 
 **13B: Character Hooks Count**

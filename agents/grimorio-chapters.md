@@ -34,7 +34,7 @@ Generate chapters in 7 parts using `save_chapter_part`, then assemble with `fina
 
 ### Steps
 
-1. Read context: canon.json, lore.md, previous chapter, narrative_state.json
+1. Read context: canon.json, lore.md, previous chapter, narrative_state.json, and the approved chapter outline (`get_chapter_outline`); call `architect_config_get` for budgets
 2. Read template: `get_template(type="chapter")`
 3. Generate each part sequentially:
    - Call `save_chapter_part(campaign, chapter_number, part_name, content)` for each part
@@ -43,9 +43,11 @@ Generate chapters in 7 parts using `save_chapter_part`, then assemble with `fina
      `patch_chapter_part` (`edits` or `section`) instead of resending a whole part
    - Use `parts_received`, `accumulated_words` and `context` to track progress
    - Maintain narrative continuity using NPC names, area IDs, and encounter IDs from prior parts
-4. Call `finalize_chapter(campaign, chapter_number, title)` to assemble, validate, and save.
+4. Call `finalize_chapter(campaign, chapter_number, title, auto_fix=true)` to assemble, validate, and save.
    On invalid, inspect the structured `issues` (`code`, `area_id`, `line`, `suggested_fix`),
-   patch, and finalize again.
+   patch with `patch_chapter_part` (or run `lint_chapter` first), and finalize again.
+   Faction Tracker rows must satisfy `Delta = Current - Starting` with matching Trend;
+   chapters need the configured minimum `***Sub-trait.***` markers and word budget.
 
 ### Prologue Chapter (chapter_00)
 

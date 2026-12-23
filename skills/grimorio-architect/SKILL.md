@@ -259,9 +259,13 @@ moving to the next. This produces self-contained, playable chapters.
 
 ### For each chapter (typically 3):
 
-#### Step 2.x.1: Generate Chapter (Sequential Parts)
+#### Step 2.x.1: Outline, then Generate Chapter (Sequential Parts)
 
-Use `campaign_brief(campaign_id=...)` and prepend its `brief` to the prompt.
+Call `architect_config_get(campaign_id=...)` for budgets/model profiles. First save
+the chapter outline with `save_chapter_outline` (7-15 areas, bidirectional
+connections, budgets) and resolve all outline issues. Then use
+`campaign_brief(campaign_id=...)` and prepend its `brief` + the approved outline to
+the writer prompt.
 Generate the 7 parts sequentially with `save_chapter_part`, inspect the returned
 `validation.issues`, and use `patch_chapter_part` for line-scoped fixes instead of
 resending whole parts. Large parts can be written to `<campaign>/.tmp/...` and passed
@@ -278,10 +282,11 @@ Campaign type: {duration}. Levels: {level-range}. Tone: {tone}.
 Brief: {brief-description}
 
 Use save_chapter_part with parts opener, general-features, npcs, encounters,
-areas-1, areas-2, closing; then finalize_chapter. Follow the WotC contract:
-7-15 areas, area 150-600 words, boxed text 50-400 words, ***Sub-trait.*** markers,
-numeric DCs, bidirectional connections, Faction Tracker consistent with decisions.
-Fix reported issues with patch_chapter_part before finalizing.")
+areas-1, areas-2, closing; lint with lint_chapter if needed; then finalize_chapter
+(auto_fix=true). Follow the configured budgets (defaults: 7-15 areas, area 150-600
+words, chapter 3000-16000 words, boxed 50-400, ***Sub-trait.*** markers, numeric DCs,
+bidirectional connections, Faction Tracker Delta = Current - Starting with matching
+Trend). Fix remaining issues with patch_chapter_part.")
 ```
 
 #### Step 2.x.2: Generate Maps & Dividers (per chapter)
@@ -971,3 +976,23 @@ For each creature the bestiary agent drafts:
   `retry_exhausted: true`. Stop and report to the user.
 - **Metrics**: call `metrics_record` around orchestrator phases and `metrics_summary`
   to see per-phase duration/issues; avoid ad-hoc shell/Python editing in `/tmp`.
+
+
+---
+
+## v5.6 Addendum: Outline, Config, Lint & Auto-Fix
+
+- **Outline:** `save_chapter_outline` / `get_chapter_outline` persist and validate
+  `<campaign>/chapters/.draft/chapter_NN/outline.json` (areas count, duplicate IDs,
+  connection targets, bidirectional links, optional word budgets). Outline must be
+  valid before prose; cartography can start from the approved outline.
+- **Config:** `architect_config_get` / `architect_config_set` store
+  `state/architect_config.json` (chapter/area word budgets, min subtraits,
+  `phase_models` map, `outline_required`).
+- **Lint/CLI:** `lint_chapter` tool or `grimorio lint-chapter --campaign X --chapter N --json`
+  returns `{valid, source, areas, word_count, issues, warnings, outline}` and exits
+  1 when invalid.
+- **Auto-fix:** `finalize_chapter(auto_fix=true)` repairs duplicate H1, stray backticks,
+  Faction Tracker delta/trend arithmetic and unambiguous root-relative links; reports
+  `applied_fixes`. Faction Tracker arithmetic errors and missing sub-traits are now
+  blocking errors; analyze chapter word budget from config.

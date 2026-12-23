@@ -268,7 +268,7 @@ func generateTestAreas(start, end, total int) string {
 	var sb strings.Builder
 	sb.WriteString("## Areas\n\n")
 
-	filler := strings.Repeat("word ", 100)
+	filler := strings.Repeat("word ", 170)
 
 	for i := start; i <= end; i++ {
 		next := i + 1
@@ -281,6 +281,7 @@ func generateTestAreas(start, end, total int) string {
 		}
 
 		fmt.Fprintf(&sb, "### Area %d: Room %d\n\n", i, i)
+		fmt.Fprintf(&sb, "***Room %d.***\n\n", i)
 		fmt.Fprintf(&sb, "> **Read-Aloud Text:** *%s*\n\n", filler)
 		fmt.Fprintf(&sb, "**Description:** %s\n\n", filler)
 		sb.WriteString("**Creatures:**\n- 1 **Goblin**\n\n")

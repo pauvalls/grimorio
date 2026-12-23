@@ -579,3 +579,16 @@ Capítulo N: {título} — guardado en campaigns/{name}/chapters/chapter_N.md
 ## Notas de Deprecación
 
 Este skill REEMPLAZA a `grimorio-areas` para nuevas campañas. Las campañas existentes con `areas/` siguen funcionando (backwards compatibility en el compilador — ver WU2 de v5.0.2 que agrega warning cuando ambos directorios coexisten).
+
+
+---
+
+## v5.6 Addendum: Outline, Config, Lint & Auto-Fix
+
+- Read the approved outline with `get_chapter_outline` and budgets with
+  `architect_config_get` before writing.
+- Save parts via `save_chapter_part` (or `content_path`), fix with
+  `patch_chapter_part`, validate with `lint_chapter`, and finalize with
+  `finalize_chapter(..., auto_fix=true)`.
+- Enforce configured area/chapter word budgets, minimum `***Sub-trait.***` markers and
+  Faction Tracker arithmetic (`Delta = Current - Starting`, Trend arrow matches sign).

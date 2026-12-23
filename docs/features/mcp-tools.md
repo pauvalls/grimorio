@@ -31,6 +31,9 @@ and in its handler file under `internal/mcp/handlers/`.
 - `campaign_brief` — compact locked-canon brief (entities, factions, timeline, rules, forbidden terms, `canon_revision`) for subagent prompts
 - `patch_chapter_part` — exact literal edits or section replacement on chapter draft parts
 - `metrics_record` / `metrics_summary` — per-phase timing/issues/outcome telemetry in `state/run_metrics.jsonl`
+- `save_chapter_outline` / `get_chapter_outline` / `lint_chapter` — outline plan gate, outline readback and read-only chapter lint
+- `architect_config_get` / `architect_config_set` — per-campaign word/area/subtrait budgets and phase model profiles
+- `patch_chapter_part` — literal edits or section replacement on chapter draft parts; `finalize_chapter(auto_fix=true)` mechanical fixes
 - `grimorio_process_consistency_gate` — proposal-level gate
 - `grimorio_validate_canon` — `domain.ValidationReport`
 - `grimorio_visualize_relationship_graph` — D3 entity graph

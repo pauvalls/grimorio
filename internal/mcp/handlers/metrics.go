@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -66,5 +67,44 @@ func (h *MetricsHandlers) HandleMetricsSummary() server.ToolHandlerFunc {
 			return playErr(err)
 		}
 		return playJSON(res), nil
+	}
+}
+
+// WithMetrics wraps a tool handler to record duration/bytes/outcome metrics
+// under the given phase/tool name. Campaign is resolved from the request args
+// (campaign, campaign_id or name).
+func WithMetrics(metrics *services.MetricsService, phase string, h server.ToolHandlerFunc) server.ToolHandlerFunc {
+	if metrics == nil {
+		return h
+	}
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		start := time.Now()
+		campaign := ""
+		if args, ok := request.Params.Arguments.(map[string]any); ok {
+			for _, key := range []string{"campaign", "campaign_id", "name"} {
+				if v := getStringArg(args, key); v != "" {
+					campaign = v
+					break
+				}
+			}
+		}
+		res, err := h(ctx, request)
+		outcome := "ok"
+		if err != nil {
+			outcome = "error"
+		} else if res != nil && res.IsError {
+			outcome = "error"
+		}
+		if campaign == "" {
+			campaign = "unknown"
+		}
+		_ = metrics.Record(services.RunMetric{
+			Campaign:   campaign,
+			Phase:      phase,
+			Tool:       phase,
+			DurationMS: time.Since(start).Milliseconds(),
+			Outcome:    outcome,
+		})
+		return res, err
 	}
 }

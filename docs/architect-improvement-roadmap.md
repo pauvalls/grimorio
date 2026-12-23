@@ -1,6 +1,6 @@
 # Grimorio Architect — Defined Improvement Roadmap
 
-Status: Partially implemented (M0-M2 + prompt cleanup done; M3-M4 pending)  
+Status: Implemented (M0-M4)  
 Scope: `grimorio-architect` campaign generation pipeline (intake, foundation, chapters, gates, finalize, artifacts/PDF)  
 Last updated: 2026-12-23
 
@@ -570,5 +570,26 @@ Implemented:
   `internal/mcp/handlers/architect_handlers_test.go`, chapter part/patch/validation tests,
   installer/update tests.
 
-Still pending from the roadmap: outline artifact stage, configurable word budgets/model profiles,
-golden performance fixture in CI (M3/M4 remainder).
+M3/M4 follow-up implemented in the same branch:
+
+- **Outline stage:** `save_chapter_outline` / `get_chapter_outline` persist and validate
+  `<campaign>/chapters/.draft/chapter_NN/outline.json` (area count/IDs, connections,
+  word budgets); prompt flow validates outline before prose and lets cartography start
+  from the approved outline.
+- **Configurable budgets & phase model profiles:** `architect_config_get` /
+  `architect_config_set` persist `state/architect_config.json` (area/chapter budgets,
+  min subtraits, `phase_models`, `outline_required`); chapter validation consumes it.
+- **CLI:** `grimorio lint-chapter --campaign X --chapter N --json` (plus `lint_chapter`
+  MCP tool) returns structured issues/warnings/outline and exit code 1 when invalid.
+- **Metrics completion:** `WithMetrics` wraps campaign `save_*` and `compile_pdf`;
+  `metrics_summary` is embedded in `validate_canon`, `check_consistency` and
+  `finalize_chapter` results.
+- **Canon brief cache:** revision+budget keyed cache file is read on subsequent calls
+  (`cached: true`) and invalidated by canon revision.
+- **WS5 completion:** Faction Tracker arithmetic/trend/duplicate-row checks, blocking
+  sub-trait minimum, chapter word budget, and `finalize_chapter(auto_fix=true)` for
+  duplicate H1, stray backticks, tracker Delta/Trend and unambiguous root-relative links.
+- **M4 guardrails:** golden pipeline test (`TestGoldenArchitectPipeline`), CLI/outline/
+  config auto-fix tests and `BenchmarkArchitectChapterLint`; CI already runs `-race`
+  over all non-cmd packages and the benchmark workflow.
+

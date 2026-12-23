@@ -183,6 +183,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	// Initialize handlers
 	metricsService := services.NewMetricsService(cfg.OutputDir)
 	metricsHandlers := handlers.NewMetricsHandlers(metricsService)
+	architectConfigHandlers := handlers.NewArchitectConfigHandlers(cfg.OutputDir)
 	campaignHandlers := handlers.NewCampaignHandlers(campaignService)
 	chapterPartHandlers := handlers.NewChapterPartHandlers(campaignService, metricsService)
 	characterHandlers := handlers.NewCharacterHandlers(characterService)
@@ -264,7 +265,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithNumber("chapter_number", mcp.Required(), mcp.Description("Chapter number (1, 2, 3...)"), mcp.Title("Chapter Number")),
 		mcp.WithString("title", mcp.Required(), mcp.Description("Chapter title")),
 		mcp.WithString("content", mcp.Required(), mcp.Description("Full Markdown content with inline NPCs, encounters, and numbered areas (WotC format)")),
-	), campaignHandlers.HandleSaveChapter())
+	), handlers.WithMetrics(metricsService, "save_chapter", campaignHandlers.HandleSaveChapter()))
 
 	s.AddTool(mcp.NewTool("save_chapter_part",
 		mcp.WithDescription("Save a chapter part to the draft directory for sequential generation. Parts: opener, general-features, npcs, encounters, areas-1, areas-2, closing. Returns per-part validation issues and cached draft context; then call finalize_chapter. Use content_path (inside the campaign dir) for large parts."),
@@ -287,12 +288,58 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithBoolean("allow_missing", mcp.Description("Ignore edits whose find is not present and append missing sections")),
 	), chapterPartHandlers.HandlePatchChapterPart())
 
+	s.AddTool(mcp.NewTool("save_chapter_outline",
+		mcp.WithDescription("Save and deterministically validate a chapter outline/plan (areas, connections, NPCs, encounters, word budgets) before generating prose"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+		mcp.WithNumber("chapter_number", mcp.Required(), mcp.Description("Chapter number (0 for prologue)")),
+		mcp.WithString("title", mcp.Required(), mcp.Description("Chapter title")),
+		mcp.WithString("level_range", mcp.Description("Level range, e.g. 1-3")),
+		mcp.WithArray("areas", mcp.Required(), mcp.Description("Array of {id, name, summary, connections[], npcs[], encounters[], word_budget}")),
+		mcp.WithArray("npcs", mcp.Description("Planned NPC names")),
+		mcp.WithArray("encounters", mcp.Description("Planned encounter names")),
+		mcp.WithArray("links", mcp.Description("Planned relative links")),
+		mcp.WithNumber("total_word_budget", mcp.Description("Planned chapter word budget")),
+	), chapterPartHandlers.HandleSaveChapterOutline())
+
+	s.AddTool(mcp.NewTool("get_chapter_outline",
+		mcp.WithDescription("Read the saved outline for a chapter"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+		mcp.WithNumber("chapter_number", mcp.Required(), mcp.Description("Chapter number")),
+	), chapterPartHandlers.HandleGetChapterOutline())
+
+	s.AddTool(mcp.NewTool("lint_chapter",
+		mcp.WithDescription("Read-only deterministic lint of a chapter draft or final chapter file, returning structured issues/warnings and outline validation"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+		mcp.WithNumber("chapter_number", mcp.Required(), mcp.Description("Chapter number")),
+	), chapterPartHandlers.HandleLintChapter())
+
+	s.AddTool(mcp.NewTool("architect_config_get",
+		mcp.WithDescription("Get per-campaign architect budgets (areas, words, subtraits) and phase model profiles"),
+		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+	), architectConfigHandlers.HandleGet())
+
+	s.AddTool(mcp.NewTool("architect_config_set",
+		mcp.WithDescription("Update per-campaign architect budgets and phase model profiles (non-zero fields merge; phase_models merges unless replace_models=true)"),
+		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+		mcp.WithString("session_language", mcp.Description("Session language")),
+		mcp.WithNumber("chapter_min_areas", mcp.Description("Minimum areas per chapter")),
+		mcp.WithNumber("chapter_max_areas", mcp.Description("Maximum areas per chapter")),
+		mcp.WithNumber("area_min_words", mcp.Description("Minimum words per area")),
+		mcp.WithNumber("area_max_words", mcp.Description("Maximum words per area")),
+		mcp.WithNumber("chapter_min_words", mcp.Description("Minimum chapter words")),
+		mcp.WithNumber("chapter_max_words", mcp.Description("Maximum chapter words")),
+		mcp.WithNumber("min_subtraits", mcp.Description("Minimum ***Sub-trait.*** markers per chapter")),
+		mcp.WithObject("phase_models", mcp.Description("Optional map of phase -> model id/profile")),
+		mcp.WithBoolean("replace_models", mcp.Description("Replace the whole phase_models map instead of merging")),
+	), architectConfigHandlers.HandleSet())
+
 	s.AddTool(mcp.NewTool("finalize_chapter",
 		mcp.WithDescription("Assemble draft parts into final chapter, run deterministic validation (structured issues with area/line context), and sync canon. Call after all save_chapter_part calls."),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithNumber("chapter_number", mcp.Required(), mcp.Description("Chapter number")),
 		mcp.WithString("title", mcp.Required(), mcp.Description("Chapter title")),
 		mcp.WithBoolean("is_prologue", mcp.Description("Prologue mode (defaults true when chapter_number is 0)")),
+		mcp.WithBoolean("auto_fix", mcp.Description("Apply safe mechanical fixes before validation (duplicate H1, backticks, faction tracker arithmetic, root-relative links)")),
 	), chapterPartHandlers.HandleFinalizeChapter())
 
 	s.AddTool(mcp.NewTool("metrics_record",
@@ -319,55 +366,55 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithDescription("Save world lore and history for the campaign"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("content", mcp.Required(), mcp.Description("Full Markdown content of the lore")),
-	), campaignHandlers.HandleSaveLore())
+	), handlers.WithMetrics(metricsService, "save_lore", campaignHandlers.HandleSaveLore()))
 
 	s.AddTool(mcp.NewTool("save_npcs",
 		mcp.WithDescription("Save NPCs and factions for the campaign"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("content", mcp.Required(), mcp.Description("Full Markdown content with NPCs and factions")),
-	), campaignHandlers.HandleSaveNPCs())
+	), handlers.WithMetrics(metricsService, "save_npcs", campaignHandlers.HandleSaveNPCs()))
 
 	s.AddTool(mcp.NewTool("save_encounters",
 		mcp.WithDescription("Save combat encounters and challenges for the campaign"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("content", mcp.Required(), mcp.Description("Full Markdown content with encounters")),
-	), campaignHandlers.HandleSaveEncounters())
+	), handlers.WithMetrics(metricsService, "save_encounters", campaignHandlers.HandleSaveEncounters()))
 
 	s.AddTool(mcp.NewTool("save_bestiary",
 		mcp.WithDescription("Save monsters and creatures to the bestiary"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("content", mcp.Required(), mcp.Description("Full Markdown content with monster stat blocks")),
-	), campaignHandlers.HandleSaveBestiary())
+	), handlers.WithMetrics(metricsService, "save_bestiary", campaignHandlers.HandleSaveBestiary()))
 
 	s.AddTool(mcp.NewTool("save_maps",
 		mcp.WithDescription("Save map descriptions and scene layouts for the campaign"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("content", mcp.Required(), mcp.Description("Full Markdown content with maps and scenes")),
-	), campaignHandlers.HandleSaveMaps())
+	), handlers.WithMetrics(metricsService, "save_maps", campaignHandlers.HandleSaveMaps()))
 
 	s.AddTool(mcp.NewTool("save_introduction",
 		mcp.WithDescription("Save campaign introduction/overview document"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("content", mcp.Required(), mcp.Description("Full Markdown content of the introduction")),
-	), campaignHandlers.HandleSaveIntroduction())
+	), handlers.WithMetrics(metricsService, "save_introduction", campaignHandlers.HandleSaveIntroduction()))
 
 	s.AddTool(mcp.NewTool("save_setting_guide",
 		mcp.WithDescription("Save campaign setting guide (DM-only, with spoilers)"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("content", mcp.Required(), mcp.Description("Full Markdown content of the setting guide")),
-	), campaignHandlers.HandleSaveSettingGuide())
+	), handlers.WithMetrics(metricsService, "save_setting_guide", campaignHandlers.HandleSaveSettingGuide()))
 
 	s.AddTool(mcp.NewTool("save_appendices",
 		mcp.WithDescription("Save campaign appendices (items, monsters, handouts)"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("content", mcp.Required(), mcp.Description("Full Markdown content of the appendices")),
-	), campaignHandlers.HandleSaveAppendices())
+	), handlers.WithMetrics(metricsService, "save_appendices", campaignHandlers.HandleSaveAppendices()))
 
 	s.AddTool(mcp.NewTool("compile_pdf",
 		mcp.WithDescription("Compile all campaign markdown files into a styled PDF"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("title", mcp.Description("PDF title (defaults to campaign name)")),
-	), campaignHandlers.HandleCompilePDF())
+	), handlers.WithMetrics(metricsService, "compile_pdf", campaignHandlers.HandleCompilePDF()))
 
 	s.AddTool(mcp.NewTool("get_template",
 		mcp.WithDescription("Get the Markdown/CSS template for a specific section type"),

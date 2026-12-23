@@ -99,6 +99,7 @@ func (h *ChapterPartHandlers) HandleFinalizeChapter() server.ToolHandlerFunc {
 		chapterNum := getIntArg(args, "chapter_number")
 		title := getStringArg(args, "title")
 		isPrologue := getBoolArg(args, "is_prologue") || chapterNum == 0
+		autoFix := getBoolArg(args, "auto_fix")
 
 		if campaign == "" {
 			return mcp.NewToolResultError("campaign is required"), nil
@@ -110,7 +111,7 @@ func (h *ChapterPartHandlers) HandleFinalizeChapter() server.ToolHandlerFunc {
 			return mcp.NewToolResultError("title is required"), nil
 		}
 
-		result, err := h.service.FinalizeChapterWithOptions(campaign, chapterNum, title, services.FinalizeChapterOptions{IsPrologue: isPrologue})
+		result, err := h.service.FinalizeChapterWithOptions(campaign, chapterNum, title, services.FinalizeChapterOptions{IsPrologue: isPrologue, AutoFix: autoFix})
 		if err != nil {
 			var valErr *services.ChapterValidationError
 			if errors.As(err, &valErr) {
@@ -126,6 +127,11 @@ func (h *ChapterPartHandlers) HandleFinalizeChapter() server.ToolHandlerFunc {
 		}
 
 		h.recordMetric(campaign, "finalize_chapter", "finalize_chapter", start, "ok", len(result.Warnings))
+		if h.metrics != nil {
+			if sum, serr := h.metrics.Summary(campaign); serr == nil {
+				result.Metrics = sum
+			}
+		}
 		data, _ := json.Marshal(result)
 		return mcp.NewToolResultText(fmt.Sprintf("Chapter %d '%s' finalized: %s", chapterNum, title, string(data))), nil
 	}
@@ -176,6 +182,104 @@ func (h *ChapterPartHandlers) HandlePatchChapterPart() server.ToolHandlerFunc {
 		}
 		h.recordMetric(campaign, "patch_chapter_part", "patch_chapter_part", start, "ok", issues)
 		data, _ := json.Marshal(result)
+		return mcp.NewToolResultText(string(data)), nil
+	}
+}
+
+// HandleSaveChapterOutline handles save_chapter_outline.
+func (h *ChapterPartHandlers) HandleSaveChapterOutline() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		start := time.Now()
+		args, ok := request.Params.Arguments.(map[string]any)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		outline := &services.ChapterOutline{
+			CampaignID:      campaign,
+			ChapterNum:      getIntArg(args, "chapter_number"),
+			Title:           getStringArg(args, "title"),
+			IsPrologue:      getBoolArg(args, "is_prologue") || getIntArg(args, "chapter_number") == 0,
+			LevelRange:      getStringArg(args, "level_range"),
+			NPCs:            getStringSliceArg(args, "npcs"),
+			Encounters:      getStringSliceArg(args, "encounters"),
+			Links:           getStringSliceArg(args, "links"),
+			TotalWordBudget: getIntArg(args, "total_word_budget"),
+		}
+		if areasRaw, ok := args["areas"].([]any); ok {
+			for _, raw := range areasRaw {
+				m, ok := raw.(map[string]any)
+				if !ok {
+					continue
+				}
+				outline.Areas = append(outline.Areas, services.ChapterOutlineArea{
+					ID:          getStringArg(m, "id"),
+					Name:        getStringArg(m, "name"),
+					Summary:     getStringArg(m, "summary"),
+					Connections: getStringSliceArg(m, "connections"),
+					NPCs:        getStringSliceArg(m, "npcs"),
+					Encounters:  getStringSliceArg(m, "encounters"),
+					WordBudget:  getIntArg(m, "word_budget"),
+				})
+			}
+		}
+		res, err := h.service.SaveChapterOutline(outline)
+		if err != nil {
+			return ToToolResult(err), nil
+		}
+		issues := 0
+		outcome := "ok"
+		if res.Validation != nil {
+			issues = len(res.Validation.Issues)
+			if !res.Validation.Valid {
+				outcome = "invalid"
+			}
+		}
+		h.recordMetric(campaign, "save_chapter_outline", "save_chapter_outline", start, outcome, issues)
+		data, _ := json.Marshal(res)
+		return mcp.NewToolResultText(string(data)), nil
+	}
+}
+
+// HandleGetChapterOutline handles get_chapter_outline.
+func (h *ChapterPartHandlers) HandleGetChapterOutline() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := request.Params.Arguments.(map[string]any)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		outline, err := h.service.GetChapterOutline(campaign, getIntArg(args, "chapter_number"))
+		if err != nil {
+			return ToToolResult(err), nil
+		}
+		data, _ := json.Marshal(outline)
+		return mcp.NewToolResultText(string(data)), nil
+	}
+}
+
+// HandleLintChapter handles lint_chapter.
+func (h *ChapterPartHandlers) HandleLintChapter() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := request.Params.Arguments.(map[string]any)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		res, err := h.service.LintChapter(campaign, getIntArg(args, "chapter_number"))
+		if err != nil {
+			return ToToolResult(err), nil
+		}
+		data, _ := json.MarshalIndent(res, "", "  ")
 		return mcp.NewToolResultText(string(data)), nil
 	}
 }

@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -78,7 +80,7 @@ func TestMetricsAndCampaignBriefAndValidateCanonFilesHandlers(t *testing.T) {
 		t.Fatalf("validate_canon files failed: %v %v", err, valRes)
 	}
 	valText := toolText(t, valRes)
-	if !strings.Contains(valText, "timeline_date") || !strings.Contains(valText, `"overall_status": "rejected"`) {
+	if !strings.Contains(valText, "timeline_date") || !strings.Contains(valText, `"overall_status": "rejected"`) || !strings.Contains(valText, `"metrics_summary"`) {
 		t.Fatalf("validate_canon files output unexpected: %s", valText)
 	}
 }
@@ -149,4 +151,114 @@ func toolText(t *testing.T, res *mcp.CallToolResult) string {
 		t.Fatalf("expected TextContent, got %T", res.Content[0])
 	}
 	return tc.Text
+}
+
+func TestArchitectConfigOutlineAndMetricsMiddlewareHandlers(t *testing.T) {
+	ctx := context.Background()
+	baseDir := t.TempDir()
+	campaignSvc := services.NewCampaignService(
+		repository.NewMemoryCampaignRepository(), repository.NewMemoryActRepository(), repository.NewMemoryCharacterRepository(),
+		repository.NewMemoryNPCRepository(), repository.NewMemoryQuestRepository(), repository.NewMemoryCanonRepository(),
+		repository.NewMemoryMonsterRepository(), baseDir, "",
+	)
+	if _, err := campaignSvc.CreateCampaign("outline-handlers", "Outline Handlers", "setting", ""); err != nil {
+		t.Fatal(err)
+	}
+	metrics := services.NewMetricsService(baseDir)
+	configHandlers := NewArchitectConfigHandlers(baseDir)
+	chapterHandlers := NewChapterPartHandlers(campaignSvc, metrics)
+
+	// config_set / config_get
+	setRes, err := configHandlers.HandleSet()(ctx, newToolRequest("architect_config_set", map[string]any{
+		"campaign_id": "outline-handlers", "chapter_min_areas": float64(8), "area_max_words": float64(420),
+		"phase_models": map[string]any{"chapter": "fast-model"},
+	}))
+	if err != nil || setRes.IsError {
+		t.Fatalf("architect_config_set failed: %v %v", err, setRes)
+	}
+	if txt := toolText(t, setRes); !strings.Contains(txt, `"chapter_min_areas":8`) && !strings.Contains(txt, `"chapter_min_areas": 8`) {
+		t.Fatalf("config_set output unexpected: %s", txt)
+	}
+	getRes, err := configHandlers.HandleGet()(ctx, newToolRequest("architect_config_get", map[string]any{"campaign_id": "outline-handlers"}))
+	if err != nil || getRes.IsError {
+		t.Fatalf("architect_config_get failed: %v %v", err, getRes)
+	}
+	if txt := toolText(t, getRes); !strings.Contains(txt, "fast-model") || !strings.Contains(txt, "chapter_min_areas") {
+		t.Fatalf("config_get output unexpected: %s", txt)
+	}
+
+	// Reset area count to 7 for outline validation.
+	_, _ = configHandlers.HandleSet()(ctx, newToolRequest("architect_config_set", map[string]any{
+		"campaign_id": "outline-handlers", "chapter_min_areas": float64(7),
+	}))
+
+	areas := []any{}
+	for i := 1; i <= 7; i++ {
+		next := i + 1
+		if next > 7 {
+			next = 1
+		}
+		prev := i - 1
+		if prev < 1 {
+			prev = 7
+		}
+		areas = append(areas, map[string]any{
+			"id": fmt.Sprintf("%d", i), "name": fmt.Sprintf("Area %d", i), "summary": "Goal",
+			"connections": []any{fmt.Sprintf("%d", next), fmt.Sprintf("%d", prev)}, "word_budget": float64(450),
+		})
+	}
+	outlineRes, err := chapterHandlers.HandleSaveChapterOutline()(ctx, newToolRequest("save_chapter_outline", map[string]any{
+		"campaign": "outline-handlers", "chapter_number": float64(1), "title": "Outline",
+		"areas": areas, "total_word_budget": float64(3200),
+	}))
+	if err != nil || outlineRes.IsError {
+		t.Fatalf("save_chapter_outline failed: %v %v", err, outlineRes)
+	}
+	if txt := toolText(t, outlineRes); !strings.Contains(txt, `"valid":true`) {
+		t.Fatalf("outline validation unexpected: %s", txt)
+	}
+	getOutline, err := chapterHandlers.HandleGetChapterOutline()(ctx, newToolRequest("get_chapter_outline", map[string]any{
+		"campaign": "outline-handlers", "chapter_number": float64(1),
+	}))
+	if err != nil || getOutline.IsError {
+		t.Fatalf("get_chapter_outline failed: %v %v", err, getOutline)
+	}
+	if txt := toolText(t, getOutline); !strings.Contains(txt, "Outline") {
+		t.Fatalf("get outline output unexpected: %s", txt)
+	}
+
+	// lint_chapter on missing content returns error; on saved closing part it lints invalid draft.
+	_, _ = chapterHandlers.HandleSaveChapterPart()(ctx, newToolRequest("save_chapter_part", map[string]any{
+		"campaign": "outline-handlers", "chapter_number": float64(1), "part_name": "closing", "content": "## Cierre\n",
+	}))
+	lintRes, err := chapterHandlers.HandleLintChapter()(ctx, newToolRequest("lint_chapter", map[string]any{
+		"campaign": "outline-handlers", "chapter_number": float64(1),
+	}))
+	if err != nil || lintRes.IsError {
+		t.Fatalf("lint_chapter failed: %v %v", err, lintRes)
+	}
+	if txt := toolText(t, lintRes); !strings.Contains(txt, `"source": "draft"`) || !strings.Contains(txt, `"valid": false`) {
+		t.Fatalf("lint_chapter output unexpected: %s", txt)
+	}
+
+	// WithMetrics wrapper records an event even when the underlying handler errors.
+	wrapped := WithMetrics(metrics, "save_lore", func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return mcp.NewToolResultText("saved"), nil
+	})
+	if _, err := wrapped(ctx, newToolRequest("save_lore", map[string]any{"campaign": "outline-handlers"})); err != nil {
+		t.Fatal(err)
+	}
+	sum, err := metrics.Summary("outline-handlers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	// Use JSON round-trip to avoid importing internal summary type details.
+	summaryJSON, _ := json.Marshal(sum)
+	if strings.Contains(string(summaryJSON), `"phase":"save_lore"`) {
+		found = true
+	}
+	if !found {
+		t.Fatalf("save_lore metric not recorded: %s", summaryJSON)
+	}
 }

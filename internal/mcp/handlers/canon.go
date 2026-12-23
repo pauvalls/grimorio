@@ -207,6 +207,11 @@ func (h *CanonHandlers) HandleValidateCanon() server.ToolHandlerFunc {
 				outcome = report.OverallStatus
 			}
 			h.recordMetric(campaignID, "gate1_validate_canon", "validate_canon", start, len(content), report.FilesScanned, len(report.Issues), outcome)
+			if h.metrics != nil {
+				if sum, serr := h.metrics.Summary(campaignID); serr == nil {
+					out["metrics_summary"] = sum
+				}
+			}
 			jsonBytes, err := json.MarshalIndent(out, "", "  ")
 			if err != nil {
 				return mcp.NewToolResultError(fmt.Sprintf("failed to marshal report: %v", err)), nil
@@ -610,6 +615,17 @@ func (h *CanonHandlers) HandleCheckConsistency() server.ToolHandlerFunc {
 		jsonBytes, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
 			return mcp.NewToolResultError(fmt.Sprintf("failed to marshal report: %v", err)), nil
+		}
+		if h.metrics != nil {
+			var payload map[string]any
+			if uerr := json.Unmarshal(jsonBytes, &payload); uerr == nil {
+				if sum, serr := h.metrics.Summary(campaignID); serr == nil {
+					payload["metrics_summary"] = sum
+					if rendered, rerr := json.MarshalIndent(payload, "", "  "); rerr == nil {
+						jsonBytes = rendered
+					}
+				}
+			}
 		}
 
 		return mcp.NewToolResultText(string(jsonBytes)), nil
