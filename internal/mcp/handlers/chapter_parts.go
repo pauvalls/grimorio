@@ -3,7 +3,9 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -13,11 +15,26 @@ import (
 // ChapterPartHandlers handles sequential chapter generation MCP tools
 type ChapterPartHandlers struct {
 	service *services.CampaignService
+	metrics *services.MetricsService
 }
 
 // NewChapterPartHandlers creates new chapter part handlers
-func NewChapterPartHandlers(service *services.CampaignService) *ChapterPartHandlers {
-	return &ChapterPartHandlers{service: service}
+func NewChapterPartHandlers(service *services.CampaignService, metrics ...*services.MetricsService) *ChapterPartHandlers {
+	h := &ChapterPartHandlers{service: service}
+	if len(metrics) > 0 {
+		h.metrics = metrics[0]
+	}
+	return h
+}
+
+func (h *ChapterPartHandlers) recordMetric(campaign, phase, tool string, start time.Time, outcome string, issues int) {
+	if h.metrics == nil {
+		return
+	}
+	_ = h.metrics.Record(services.RunMetric{
+		Campaign: campaign, Phase: phase, Tool: tool,
+		DurationMS: time.Since(start).Milliseconds(), Issues: issues, Outcome: outcome,
+	})
 }
 
 // HandleSaveChapterPart handles the save_chapter_part tool
@@ -28,10 +45,12 @@ func (h *ChapterPartHandlers) HandleSaveChapterPart() server.ToolHandlerFunc {
 			return mcp.NewToolResultError("invalid arguments"), nil
 		}
 
+		start := time.Now()
 		campaign := getStringArg(args, "campaign")
 		chapterNum := getIntArg(args, "chapter_number")
 		partName := getStringArg(args, "part_name")
 		content := getStringArg(args, "content")
+		contentPath := getStringArg(args, "content_path")
 
 		if campaign == "" {
 			return mcp.NewToolResultError("campaign is required"), nil
@@ -42,14 +61,25 @@ func (h *ChapterPartHandlers) HandleSaveChapterPart() server.ToolHandlerFunc {
 		if partName == "" {
 			return mcp.NewToolResultError("part_name is required"), nil
 		}
-		if content == "" {
-			return mcp.NewToolResultError("content is required"), nil
+		if content == "" && contentPath == "" {
+			return mcp.NewToolResultError("content or content_path is required"), nil
 		}
 
-		result, err := h.service.SaveChapterPart(campaign, chapterNum, partName, content)
+		var result *services.ChapterPartResult
+		var err error
+		if contentPath != "" {
+			result, err = h.service.SaveChapterPartFromFile(campaign, chapterNum, partName, contentPath)
+		} else {
+			result, err = h.service.SaveChapterPart(campaign, chapterNum, partName, content)
+		}
 		if err != nil {
 			return ToToolResult(err), nil
 		}
+		issues := 0
+		if result.Validation != nil {
+			issues = len(result.Validation.Issues)
+		}
+		h.recordMetric(campaign, "save_chapter_part", "save_chapter_part", start, "ok", issues)
 
 		data, _ := json.Marshal(result)
 		return mcp.NewToolResultText(string(data)), nil
@@ -64,9 +94,11 @@ func (h *ChapterPartHandlers) HandleFinalizeChapter() server.ToolHandlerFunc {
 			return mcp.NewToolResultError("invalid arguments"), nil
 		}
 
+		start := time.Now()
 		campaign := getStringArg(args, "campaign")
 		chapterNum := getIntArg(args, "chapter_number")
 		title := getStringArg(args, "title")
+		isPrologue := getBoolArg(args, "is_prologue") || chapterNum == 0
 
 		if campaign == "" {
 			return mcp.NewToolResultError("campaign is required"), nil
@@ -78,12 +110,72 @@ func (h *ChapterPartHandlers) HandleFinalizeChapter() server.ToolHandlerFunc {
 			return mcp.NewToolResultError("title is required"), nil
 		}
 
-		result, err := h.service.FinalizeChapter(campaign, chapterNum, title)
+		result, err := h.service.FinalizeChapterWithOptions(campaign, chapterNum, title, services.FinalizeChapterOptions{IsPrologue: isPrologue})
 		if err != nil {
+			var valErr *services.ChapterValidationError
+			if errors.As(err, &valErr) {
+				h.recordMetric(campaign, "finalize_chapter", "finalize_chapter", start, "invalid", len(valErr.Issues))
+				out := map[string]any{
+					"status": "invalid", "valid": false, "chapter_number": chapterNum,
+					"title": title, "issues": valErr.Issues,
+				}
+				data, _ := json.MarshalIndent(out, "", "  ")
+				return mcp.NewToolResultText(string(data)), nil
+			}
 			return ToToolResult(err), nil
 		}
 
+		h.recordMetric(campaign, "finalize_chapter", "finalize_chapter", start, "ok", len(result.Warnings))
 		data, _ := json.Marshal(result)
 		return mcp.NewToolResultText(fmt.Sprintf("Chapter %d '%s' finalized: %s", chapterNum, title, string(data))), nil
+	}
+}
+
+// HandlePatchChapterPart handles patch_chapter_part.
+func (h *ChapterPartHandlers) HandlePatchChapterPart() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		start := time.Now()
+		args, ok := request.Params.Arguments.(map[string]any)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		chapterNum := getIntArg(args, "chapter_number")
+		partName := getStringArg(args, "part_name")
+		if campaign == "" || partName == "" {
+			return mcp.NewToolResultError("campaign and part_name are required"), nil
+		}
+		opts := services.PatchChapterPartOptions{
+			CampaignID: campaign, ChapterNum: chapterNum, PartName: partName,
+			SectionHeading: getStringArg(args, "section_heading"),
+			SectionContent: getStringArg(args, "section_content"),
+			AllowMissing:   getBoolArg(args, "allow_missing"),
+		}
+		if section, ok := args["section"].(map[string]any); ok {
+			opts.SectionHeading = getStringArg(section, "heading")
+			opts.SectionContent = getStringArg(section, "content")
+		}
+		if editsRaw, ok := args["edits"].([]any); ok {
+			for _, raw := range editsRaw {
+				m, ok := raw.(map[string]any)
+				if !ok {
+					continue
+				}
+				opts.Edits = append(opts.Edits, services.DraftPartEdit{
+					Find: getStringArg(m, "find"), Replace: getStringArg(m, "replace"), All: getBoolArg(m, "all"),
+				})
+			}
+		}
+		result, err := h.service.PatchChapterPart(opts)
+		if err != nil {
+			return ToToolResult(err), nil
+		}
+		issues := 0
+		if result.Validation != nil {
+			issues = len(result.Validation.Issues)
+		}
+		h.recordMetric(campaign, "patch_chapter_part", "patch_chapter_part", start, "ok", issues)
+		data, _ := json.Marshal(result)
+		return mcp.NewToolResultText(string(data)), nil
 	}
 }

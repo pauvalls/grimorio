@@ -181,12 +181,14 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	}
 
 	// Initialize handlers
+	metricsService := services.NewMetricsService(cfg.OutputDir)
+	metricsHandlers := handlers.NewMetricsHandlers(metricsService)
 	campaignHandlers := handlers.NewCampaignHandlers(campaignService)
-	chapterPartHandlers := handlers.NewChapterPartHandlers(campaignService)
+	chapterPartHandlers := handlers.NewChapterPartHandlers(campaignService, metricsService)
 	characterHandlers := handlers.NewCharacterHandlers(characterService)
 	questHandlers := handlers.NewQuestHandlers(questService)
 	assetHandlers := handlers.NewAssetHandlers(assetService)
-	canonHandlers := handlers.NewCanonHandlers(canonService, narrativeStateService, validationEngine, consistencyGateService, campaignService)
+	canonHandlers := handlers.NewCanonHandlers(canonService, narrativeStateService, validationEngine, consistencyGateService, campaignService, metricsService)
 	factionHandlers := handlers.NewFactionHandlers(factionService)
 	tableHandlers := handlers.NewTableHandlers(tableService)
 	handoutHandlers := handlers.NewHandoutHandlers(handoutService)
@@ -265,19 +267,53 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), campaignHandlers.HandleSaveChapter())
 
 	s.AddTool(mcp.NewTool("save_chapter_part",
-		mcp.WithDescription("Save a chapter part to draft directory for sequential generation. Call 6 times (opener, npcs, encounters, areas-1, areas-2, closing), then call finalize_chapter."),
+		mcp.WithDescription("Save a chapter part to the draft directory for sequential generation. Parts: opener, general-features, npcs, encounters, areas-1, areas-2, closing. Returns per-part validation issues and cached draft context; then call finalize_chapter. Use content_path (inside the campaign dir) for large parts."),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithNumber("chapter_number", mcp.Required(), mcp.Description("Chapter number (0 for prologue, 1-N for chapters)")),
-		mcp.WithString("part_name", mcp.Required(), mcp.Description("Part name: opener, npcs, encounters, areas-1, areas-2, closing")),
-		mcp.WithString("content", mcp.Required(), mcp.Description("Markdown content for this part")),
+		mcp.WithString("part_name", mcp.Required(), mcp.Description("Part name: opener, general-features, npcs, encounters, areas-1, areas-2, closing")),
+		mcp.WithString("content", mcp.Description("Markdown content for this part (or use content_path)")),
+		mcp.WithString("content_path", mcp.Description("Optional path inside the campaign directory to read markdown content from")),
 	), chapterPartHandlers.HandleSaveChapterPart())
 
+	s.AddTool(mcp.NewTool("patch_chapter_part",
+		mcp.WithDescription("Apply exact literal edits or a section replacement to an existing draft chapter part without resending the whole part. Provide edits [{find, replace, all}] or section {heading, content}."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+		mcp.WithNumber("chapter_number", mcp.Required(), mcp.Description("Chapter number (0 for prologue)")),
+		mcp.WithString("part_name", mcp.Required(), mcp.Description("Part name: opener, general-features, npcs, encounters, areas-1, areas-2, closing")),
+		mcp.WithArray("edits", mcp.Description("Array of {find, replace, all} literal replacements")),
+		mcp.WithObject("section", mcp.Description("Section replacement {heading, content}")),
+		mcp.WithString("section_heading", mcp.Description("Heading to replace (alternative to section object)")),
+		mcp.WithString("section_content", mcp.Description("New section body")),
+		mcp.WithBoolean("allow_missing", mcp.Description("Ignore edits whose find is not present and append missing sections")),
+	), chapterPartHandlers.HandlePatchChapterPart())
+
 	s.AddTool(mcp.NewTool("finalize_chapter",
-		mcp.WithDescription("Assemble draft parts into final chapter, validate, and sync canon. Call after all save_chapter_part calls."),
+		mcp.WithDescription("Assemble draft parts into final chapter, run deterministic validation (structured issues with area/line context), and sync canon. Call after all save_chapter_part calls."),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithNumber("chapter_number", mcp.Required(), mcp.Description("Chapter number")),
 		mcp.WithString("title", mcp.Required(), mcp.Description("Chapter title")),
+		mcp.WithBoolean("is_prologue", mcp.Description("Prologue mode (defaults true when chapter_number is 0)")),
 	), chapterPartHandlers.HandleFinalizeChapter())
+
+	s.AddTool(mcp.NewTool("metrics_record",
+		mcp.WithDescription("Record an orchestrator/subagent phase metric (duration, bytes, issues, outcome) into the campaign run metrics JSONL"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("phase", mcp.Required(), mcp.Description("Phase name (e.g. foundation_lore, chapter_1_areas)")),
+		mcp.WithString("tool", mcp.Description("Tool or actor name")),
+		mcp.WithNumber("duration_ms", mcp.Description("Phase duration in milliseconds")),
+		mcp.WithNumber("bytes_in", mcp.Description("Input bytes if relevant")),
+		mcp.WithNumber("bytes_out", mcp.Description("Output bytes if relevant")),
+		mcp.WithNumber("files_scanned", mcp.Description("Files scanned")),
+		mcp.WithNumber("issues", mcp.Description("Issues found")),
+		mcp.WithNumber("attempt", mcp.Description("Attempt number")),
+		mcp.WithString("outcome", mcp.Description("Outcome: ok, approved, rejected, warning, error")),
+		mcp.WithString("notes", mcp.Description("Optional notes")),
+	), metricsHandlers.HandleMetricsRecord())
+
+	s.AddTool(mcp.NewTool("metrics_summary",
+		mcp.WithDescription("Summarize campaign run metrics per phase/tool: counts, total/avg/max duration and issues"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+	), metricsHandlers.HandleMetricsSummary())
 
 	s.AddTool(mcp.NewTool("save_lore",
 		mcp.WithDescription("Save world lore and history for the campaign"),
@@ -464,13 +500,24 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), canonHandlers.HandleGenerateAdventureBible())
 
 	s.AddTool(mcp.NewTool("validate_canon",
-		mcp.WithDescription("Validate a content proposal against the campaign canon"),
+		mcp.WithDescription("Validate content against canon. mode=files (default when content is empty) scans campaign markdown and runs cross-file analyzers, returning structured issues with code/file/line/suggested_fix."),
 		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
-		mcp.WithString("proposal_id", mcp.Required(), mcp.Description("Proposal ID")),
-		mcp.WithString("proposal_type", mcp.Required(), mcp.Description("Type: act, quest, encounter, npc, lore, item")),
-		mcp.WithString("content", mcp.Required(), mcp.Description("Content markdown or JSON to validate")),
+		mcp.WithString("proposal_id", mcp.Description("Proposal ID")),
+		mcp.WithString("proposal_type", mcp.Description("Type: act, quest, encounter, npc, lore, item, campaign")),
+		mcp.WithString("content", mcp.Description("Content markdown or JSON to validate (optional in file-scan mode)")),
 		mcp.WithString("faction_context", mcp.Description("Optional faction context for reputation-aware validation")),
+		mcp.WithString("mode", mcp.Description("files (scan campaign markdown) or content (validate inline content)")),
+		mcp.WithArray("files", mcp.Description("Optional explicit file list (relative to the campaign dir) for file-scan mode")),
+		mcp.WithString("severity_min", mcp.Description("Minimum severity to report: info, warning, error, critical")),
+		mcp.WithBoolean("include_analyzers", mcp.Description("Run cross-file consolidation analyzers (default true)")),
+		mcp.WithBoolean("auto_fix", mcp.Description("Apply safe mechanical fixes (e.g. stray backticks) and report applied_fixes")),
 	), canonHandlers.HandleValidateCanon())
+
+	s.AddTool(mcp.NewTool("campaign_brief",
+		mcp.WithDescription("Return a compact authoritative canon brief (locked entities, factions, timeline, rules, forbidden terms) for injection into content subagent prompts"),
+		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+		mcp.WithNumber("max_tokens", mcp.Description("Approximate token budget (default 1200)")),
+	), canonHandlers.HandleCampaignBrief())
 
 	s.AddTool(mcp.NewTool("update_narrative_state",
 		mcp.WithDescription("Update the narrative state after a session"),
@@ -500,9 +547,9 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), canonHandlers.HandleUpdateNarrativeState())
 
 	s.AddTool(mcp.NewTool("check_consistency",
-		mcp.WithDescription("Check campaign consistency across all artifacts"),
+		mcp.WithDescription("Check campaign consistency across all artifacts. Scopes: full (all checks + analyzers), lore_only, wotc (chapter/WotC format checks)"),
 		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
-		mcp.WithString("scope", mcp.Description("Scope: full, lore_only, acts_only, npcs_only, quests_only"), mcp.DefaultString("full")),
+		mcp.WithString("scope", mcp.Description("Scope: full, lore_only, wotc"), mcp.DefaultString("full")),
 	), canonHandlers.HandleCheckConsistency())
 
 	s.AddTool(mcp.NewTool("process_consistency_gate",

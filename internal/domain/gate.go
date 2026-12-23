@@ -29,11 +29,12 @@ const (
 type GateStatus string
 
 const (
-	GateStatusPending    GateStatus = "pending"
-	GateStatusValidating GateStatus = "validating"
-	GateStatusApproved   GateStatus = "approved"
-	GateStatusRejected   GateStatus = "rejected"
-	GateStatusRetrying   GateStatus = "retrying"
+	GateStatusPending        GateStatus = "pending"
+	GateStatusValidating     GateStatus = "validating"
+	GateStatusApproved       GateStatus = "approved"
+	GateStatusRejected       GateStatus = "rejected"
+	GateStatusRetrying       GateStatus = "retrying"
+	GateStatusRetryExhausted GateStatus = "retry_exhausted"
 )
 
 // BatchProposal represents a collection of artifacts submitted for gate approval
@@ -63,13 +64,16 @@ func (b *BatchProposal) Validate() error {
 
 // GateResult represents the outcome of a gate evaluation
 type GateResult struct {
-	Status       GateStatus         `json:"status"`
-	BatchID      string             `json:"batch_id"`
-	Reports      []ValidationReport `json:"reports"`       // one per artifact
-	RetryPrompt  string             `json:"retry_prompt,omitempty"`
-	Suggestions  []Suggestion       `json:"suggestions"`
-	CanonUpdated bool               `json:"canon_updated"`
-	StateUpdated bool               `json:"state_updated"`
+	Status         GateStatus         `json:"status"`
+	BatchID        string             `json:"batch_id"`
+	Reports        []ValidationReport `json:"reports"` // one per artifact
+	RetryPrompt    string             `json:"retry_prompt,omitempty"`
+	Suggestions    []Suggestion       `json:"suggestions"`
+	CanonUpdated   bool               `json:"canon_updated"`
+	StateUpdated   bool               `json:"state_updated"`
+	RetryExhausted bool               `json:"retry_exhausted,omitempty"`
+	Terminal       bool               `json:"terminal,omitempty"`
+	Attempt        int                `json:"attempt,omitempty"`
 }
 
 // Validate checks if the gate result is valid
@@ -78,7 +82,7 @@ func (g *GateResult) Validate() error {
 		return NewValidationError("batch_id", "batch ID is required")
 	}
 	switch g.Status {
-	case GateStatusPending, GateStatusValidating, GateStatusApproved, GateStatusRejected, GateStatusRetrying:
+	case GateStatusPending, GateStatusValidating, GateStatusApproved, GateStatusRejected, GateStatusRetrying, GateStatusRetryExhausted:
 		// valid
 	default:
 		return NewValidationError("status", fmt.Sprintf("invalid gate status: %s", g.Status))
@@ -115,15 +119,15 @@ type ConsistencyGate struct {
 
 // PipelineCheckpoint represents a saved state for rollback
 type PipelineCheckpoint struct {
-	CampaignID     string             `json:"campaign_id"`
-	BatchID        string             `json:"batch_id"`
-	CanonSnapshot  *CanonDocument     `json:"canon_snapshot"`
-	StateSnapshot  *NarrativeState    `json:"state_snapshot"`
-	CreatedAt      time.Time          `json:"created_at"`
-	SessionNum     int                `json:"session_num"`           // Session at checkpoint time
-	ChapterID      string             `json:"chapter_id,omitempty"`  // Chapter at checkpoint time (V3+)
-	CheckpointHash string             `json:"checkpoint_hash"`       // SHA256 of canon+state for integrity
-	CheckpointType string             `json:"checkpoint_type"`       // "session" or "chapter"
+	CampaignID     string          `json:"campaign_id"`
+	BatchID        string          `json:"batch_id"`
+	CanonSnapshot  *CanonDocument  `json:"canon_snapshot"`
+	StateSnapshot  *NarrativeState `json:"state_snapshot"`
+	CreatedAt      time.Time       `json:"created_at"`
+	SessionNum     int             `json:"session_num"`          // Session at checkpoint time
+	ChapterID      string          `json:"chapter_id,omitempty"` // Chapter at checkpoint time (V3+)
+	CheckpointHash string          `json:"checkpoint_hash"`      // SHA256 of canon+state for integrity
+	CheckpointType string          `json:"checkpoint_type"`      // "session" or "chapter"
 }
 
 // Validate checks if the checkpoint is valid

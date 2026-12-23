@@ -66,6 +66,12 @@ func (a *ConsolidationAdapter) RunAnalyzer(ctx context.Context, campaignID strin
 	if err != nil {
 		return nil, err
 	}
+	return a.RunAnalyzerWithFiles(ctx, files, analyzer)
+}
+
+// RunAnalyzerWithFiles runs an analyzer against an already-loaded file
+// snapshot, avoiding repeated full-campaign directory walks.
+func (a *ConsolidationAdapter) RunAnalyzerWithFiles(ctx context.Context, files []consolidation.CampaignFile, analyzer consolidation.Analyzer) (*consolidation.AnalysisResult, error) {
 	if files == nil {
 		return nil, nil
 	}

@@ -38,13 +38,18 @@ Generate chapters in 7 parts using `save_chapter_part`, then assemble with `fina
 2. Read template: `get_template(type="chapter")`
 3. Generate each part sequentially:
    - Call `save_chapter_part(campaign, chapter_number, part_name, content)` for each part
-   - Use the `parts_received` and `accumulated_words` from each response to track progress
+     (or `content_path` pointing inside the campaign directory for large parts)
+   - Read `validation.issues` on every save; patch small fixes with
+     `patch_chapter_part` (`edits` or `section`) instead of resending a whole part
+   - Use `parts_received`, `accumulated_words` and `context` to track progress
    - Maintain narrative continuity using NPC names, area IDs, and encounter IDs from prior parts
-4. Call `finalize_chapter(campaign, chapter_number, title)` to assemble, validate, and save
+4. Call `finalize_chapter(campaign, chapter_number, title)` to assemble, validate, and save.
+   On invalid, inspect the structured `issues` (`code`, `area_id`, `line`, `suggested_fix`),
+   patch, and finalize again.
 
 ### Prologue Chapter (chapter_00)
 
-For the prologue, use `chapter_number: 0` and include `is_prologue: true` in the content frontmatter. Prologue areas are social encounters (no combat stat blocks required). Include 3-5 social areas, NPC introductions, and character hook presentation.
+For the prologue, use `chapter_number: 0` and pass `is_prologue: true` to `finalize_chapter` (the server also infers it from chapter 0). Prologue areas are social encounters (no combat stat blocks required). Include 3-5 social areas, NPC introductions, and character hook presentation.
 
 ### Bilingual Support
 

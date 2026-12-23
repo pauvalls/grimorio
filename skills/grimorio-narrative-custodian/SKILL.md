@@ -180,72 +180,16 @@ Para cada pieza de contenido, chequear:
 - ✅ Anchors siguen convención: lowercase, sin espacios, sin acentos
 - ❌ Si hay inconsistencia → ERROR: "Anchor inconsistente para {entity}"
 
-**Implementation:**
+**Implementation:** do not hand-roll Python or shell scripts. Call the
+server-side deterministic validators instead:
 
-```python
-# Extraer todos los enlaces markdown del contenido
-all_links = extract_markdown_links(content)
-
-for link in all_links:
-    # Parsear enlace: [text](file.md#anchor)
-    text, file_path, anchor = parse_link(link)
-    
-    # Verificar que el archivo existe
-    if not file_exists(file_path):
-        errors.append({
-            "rule": "link_file_exists",
-            "severity": "critical",
-            "message": f"Enlace roto: {link} - archivo {file_path} no existe"
-        })
-        continue
-    
-    # Verificar que el anchor existe en el archivo
-    target_content = read_file(file_path)
-    if not anchor_in_content(target_content, anchor):
-        errors.append({
-            "rule": "link_anchor_exists",
-            "severity": "critical",
-            "message": f"Enlace roto: {link} - anchor #{anchor} no existe en {file_path}"
-        })
-
-# Verificar INDEX.md
-if not file_exists("INDEX.md"):
-    errors.append({
-        "rule": "index_exists",
-        "severity": "critical",
-        "message": "INDEX.md no existe en raíz de la campaña"
-    })
-else:
-    index_content = read_file("INDEX.md")
-    # Verificar secciones requeridas
-    required_sections = ["Capítulos y Áreas", "NPCs y Facciones", "Bestiario", "Quests", "Mapas"]
-    for section in required_sections:
-        if section not in index_content:
-            errors.append({
-                "rule": "index_complete",
-                "severity": "critical",
-                "message": f"INDEX.md falta sección: {section}"
-            })
-
-# Verificar breadcrumbs en cada archivo
-for file_path in all_campaign_files:
-    content = read_file(file_path)
-    if "[🏠 Home](INDEX.md)" not in content:
-        errors.append({
-            "rule": "breadcrumbs_present",
-            "severity": "critical",
-            "message": f"Breadcrumbs faltantes en {file_path}"
-        })
-
-# Verificar formato de referencias (texto plano → enlace)
-plain_refs = detect_plain_references(content)
-for ref in plain_refs:
-    errors.append({
-        "rule": "markdown_link_format",
-        "severity": "critical",
-        "message": f"Referencia en texto plano detectada: '{ref}' → convertir a [Name](file.md#anchor)"
-    })
-```
+- `validate_canon(campaign_id, mode="files", include_analyzers=true)` — scans
+  campaign markdown and returns structured issues (`code`, `severity`, `file`,
+  `line`, `entity`, `suggested_fix`, `auto_fixable`).
+- `check_consistency(campaign_id, scope="wotc" | "full")` — WotC chapter format
+  or full cross-file analyzers.
+- `patch_chapter_part` for line/section fixes; never rewrite whole parts for a
+  broken link or format issue.
 
 ### Phase 3: Generar Validation Report
 

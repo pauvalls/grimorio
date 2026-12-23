@@ -84,7 +84,14 @@ Todos los validadores aceptan marcadores en español E inglés. NO mezclar idiom
 - Áreas por capítulo: 7-15
 - Áreas con letras (A1-A7, E1-E7) soportadas para capítulos urbanos
 
-## Workflow Obligatorio (Legacy — aún soportado)
+## Workflow Obligatorio (Sequential v5.1 — preferred)
+
+Generate the chapter in the 7 parts defined by the v5.1 addendum
+(opener, general-features, npcs, encounters, areas-1, areas-2, closing) using
+`save_chapter_part`, inspect per-part `validation.issues`, patch with
+`patch_chapter_part`, and finish with `finalize_chapter(is_prologue=...)`.
+The legacy monolithic flow below is retained only as historical reference; do
+not use `save_chapter` for new campaigns.
 
 ```
 1. LEER contexto:
@@ -100,7 +107,7 @@ Todos los validadores aceptan marcadores en español E inglés. NO mezclar idiom
    - Apertura narrativa (200-400 palabras)
    - NPCs inline (2-5, perfiles condensados 150-300w)
    - Encuentros (2-4, con dificultad y monstruos por nombre)
-   - 10-15 áreas por capítulo (one-shot: 8-12)
+   - 7-15 áreas por capítulo
    - DM Sidebars (≥ 1 por área de riesgo)
    - Roleplay cues (≥ 1 por NPC)
    - Random Encounter Tables (≥ 1 por capítulo)
@@ -112,15 +119,16 @@ Todos los validadores aceptan marcadores en español E inglés. NO mezclar idiom
 
 4. VALIDAR antes de guardar:
    - validate_canon() con entity_references
-   - Mínimo 10 áreas, máximo 15
+   - Mínimo 7 áreas, máximo 15
    - Todos los monstruos referenciados por nombre (NO stat blocks inline)
    - ≥ 1 DM Sidebar, ≥ 1 Roleplay cue, ≥ 1 Random Encounter Table
    - Per-encounter XP presente
    - Faction tracker presente si la campaña tiene facciones
    - What's Next? handoff al final
 
-5. GUARDAR solo si validación pasa:
-   - save_chapter(campaign, chapter_number, title, content)
+5. GUARDAR por partes y finalizar:
+   - save_chapter_part(campaign, chapter_number, part_name, content)
+   - finalize_chapter(campaign, chapter_number, title, is_prologue=...)
 
 6. REPORTAR al architect
 ```
@@ -151,7 +159,7 @@ Cada capítulo DEBE ser un único archivo markdown que el DM pueda ejecutar sin 
 ## Adventure Background
 ## NPCs en este Capítulo
 ## Encounters
-## Areas (10-15)
+## Areas (7-15)
 ## Consecuencias y Transición
 ## What's Next? (handoff al siguiente capítulo)
 ```
@@ -252,7 +260,7 @@ Cada encuentro incluye: nombre, dificultad, monstruos por nombre, descripción, 
 ### Regla 8: Area Structure (WotC)
 
 Cada área DEBE incluir:
-- **Boxed text** (100-600 palabras, read-aloud)
+- **Boxed text** (50-400 palabras, read-aloud)
 - **DCs** para habilidades clave (Perception, Investigation, opcionalmente Arcana/Religion/Nature)
 - **Criaturas** referenciadas por nombre (no stat blocks)
 - **Treasure** con valor en gp
@@ -534,7 +542,7 @@ Antes de guardar, verificá que el capítulo tenga:
 - [ ] **Adventure Background:** 150-300 palabras, conecta con lore.md
 - [ ] **NPCs Inline:** 2-5 NPCs con roleplay cue (Regla 16)
 - [ ] **Encuentros:** 2-4 con XP por PC explícito (Regla 18)
-- [ ] **Áreas:** 10-15 (one-shot: 8-12), cada una con DM Sidebar si tiene secretos (Regla 15)
+- [ ] **Áreas:** 7-15, cada una con DM Sidebar si tiene secretos (Regla 15)
 - [ ] **DM Sidebars:** ≥ 1 por capítulo (Regla 15)
 - [ ] **Roleplay Cues:** ≥ 1 por NPC principal (Regla 16)
 - [ ] **Random Encounter Table:** ≥ 1 (Regla 17)
