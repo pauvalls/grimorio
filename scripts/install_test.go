@@ -759,3 +759,59 @@ func extractFunction(path, name string) string {
 	}
 	return strings.Join(result, "\n")
 }
+
+// ---------------------------------------------------------------------------
+// Hardened installer/update behavior
+// ---------------------------------------------------------------------------
+
+func TestInstallSh_UpdateHardening(t *testing.T) {
+	content, err := os.ReadFile(installShPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := string(content)
+	for _, want := range []string{
+		"download_with_retry", "--connect-timeout", "--max-time", "--retry",
+		"releases/latest/download", "verify_installation \"$tag\"",
+		"previous binary restored", "Installed version:",
+	} {
+		if !strings.Contains(c, want) {
+			t.Errorf("install.sh missing hardened update behavior %q", want)
+		}
+	}
+	if strings.Contains(c, "curl -sSL -o") {
+		t.Error("install.sh still uses curl without fail/timeout/retry flags")
+	}
+}
+
+func TestInstallSh_VerifyInstallationChecksVersion(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script test not portable to Windows")
+	}
+	tmpDir := t.TempDir()
+	script := `
+log() { printf "[Grimorio] %s\n" "$1" >&2; }
+warn() { printf "[WARNING] %s\n" "$1" >&2; }
+` + extractFunction(installShPath(), "verify_installation") + `
+INSTALL_DIR="` + tmpDir + `"
+cat > "$INSTALL_DIR/grimorio" <<'BIN'
+#!/bin/sh
+echo 'grimorio version v5.5.0 (commit: abc, build date: today, go: go1.25)'
+BIN
+chmod +x "$INSTALL_DIR/grimorio"
+verify_installation v5.5.0 || exit 10
+if verify_installation v9.9.9; then
+  echo "SHOULD_HAVE_FAILED"
+  exit 11
+fi
+echo VERIFY_OK
+`
+	cmd := exec.Command("sh", "-c", script)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("verify_installation test failed: %v\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "VERIFY_OK") || !strings.Contains(string(out), "Installed version:") {
+		t.Fatalf("unexpected output: %s", out)
+	}
+}

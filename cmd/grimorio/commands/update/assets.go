@@ -33,7 +33,7 @@ func updateAssets(assetType string) error {
 	}
 
 	// Find the correct asset
-	downloadURL, _, err := findAsset(release, goos, goarch)
+	downloadURL, checksumURL, err := findAsset(release, goos, goarch)
 	if err != nil {
 		return fmt.Errorf("finding asset: %w", err)
 	}
@@ -52,6 +52,23 @@ func updateAssets(assetType string) error {
 	client := &http.Client{Timeout: 5 * time.Minute}
 	if err := downloadFile(downloadURL, archivePath, client); err != nil {
 		return fmt.Errorf("downloading archive: %w", err)
+	}
+	if checksumURL != "" {
+		checksumsPath := filepath.Join(tmpDir, "checksums.txt")
+		if err := downloadFile(checksumURL, checksumsPath, client); err != nil {
+			return fmt.Errorf("downloading checksums: %w", err)
+		}
+		checksumData, err := os.ReadFile(checksumsPath)
+		if err != nil {
+			return fmt.Errorf("reading checksums: %w", err)
+		}
+		expectedHash, err := parseChecksums(string(checksumData), archiveName(goos, goarch))
+		if err != nil {
+			return fmt.Errorf("parsing checksums: %w", err)
+		}
+		if err := verifyChecksum(archivePath, expectedHash); err != nil {
+			return fmt.Errorf("checksum verification failed: %w", err)
+		}
 	}
 
 	// Extract
@@ -456,7 +473,8 @@ func runBinaryUpdate(currentVersion string, dryRun bool) error {
 		installDirs:    installDirs,
 		backupDir:      filepath.Join(home, ".grimorio"),
 		currentVersion: currentVersion,
-		httpClient:     nil,
+		httpClient:     defaultHTTPClient(),
+		metadataPath:   filepath.Join(home, ".config", "grimorio", "install-meta.json"),
 	}
 	return u.runUpdate(dryRun)
 }

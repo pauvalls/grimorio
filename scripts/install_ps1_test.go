@@ -166,3 +166,20 @@ func TestInstallPs1_ConfigMergeV2(t *testing.T) {
 		}
 	}
 }
+
+func TestInstallPs1_UpdateHardening(t *testing.T) {
+	content, err := os.ReadFile(installPs1Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := string(content)
+	for _, want := range []string{
+		"TimeoutSec", "releases/latest/download", "Get-VersionTagFromOutput",
+		"Test-Installation -ExpectedVersion", "Tls12", "Installed version:",
+		"previous binary restored",
+	} {
+		if !strings.Contains(c, want) {
+			t.Errorf("install.ps1 missing hardened update behavior %q", want)
+		}
+	}
+}
