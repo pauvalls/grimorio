@@ -60,6 +60,59 @@ func TestCampaignConsolidator_Consolidate_AutoFix(t *testing.T) {
 	// With high-similarity canonical map, only variants below threshold remain unchanged.
 }
 
+func TestCampaignConsolidator_AutoFixBackupIsOutsideCampaignTree(t *testing.T) {
+	base := t.TempDir()
+	campaignDir := filepath.Join(base, "campaign")
+	npcsDir := filepath.Join(campaignDir, "npcs")
+	require.NoError(t, os.MkdirAll(npcsDir, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(npcsDir, "npcs.md"), []byte("# Velaplata\nVelaplata is a house."), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(campaignDir, "lore.md"), []byte("# Velaplanta\nVelaplanta is old."), 0644))
+
+	c := NewCampaignConsolidator(base)
+	_, err := c.Consolidate(context.Background(), "campaign", domain.ConsolidationOptions{AutoFix: true})
+	require.NoError(t, err)
+
+	backupsRoot := filepath.Join(base, ".consolidation-backups", "campaign")
+	entries, err := os.ReadDir(backupsRoot)
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+	backupDir := filepath.Join(backupsRoot, entries[0].Name())
+	_, err = os.Stat(filepath.Join(backupDir, "npcs", "npcs.md"))
+	require.NoError(t, err)
+
+	_, err = os.Stat(filepath.Join(campaignDir, ".consolidation"))
+	assert.True(t, os.IsNotExist(err), "backup must not be created inside the campaign tree")
+}
+
+func TestCampaignConsolidator_AutoFixHonorsAbsoluteBackupDir(t *testing.T) {
+	base := t.TempDir()
+	campaignDir := filepath.Join(base, "campaign")
+	require.NoError(t, os.MkdirAll(campaignDir, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(campaignDir, "npcs.md"), []byte("# Velaplata\nVelaplata is a house."), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(campaignDir, "history.md"), []byte("# Velaplanta\nVelaplanta is old."), 0644))
+
+	externalBackup := filepath.Join(t.TempDir(), "backup")
+	c := NewCampaignConsolidator(base)
+	_, err := c.Consolidate(context.Background(), "campaign", domain.ConsolidationOptions{
+		AutoFix:   true,
+		BackupDir: externalBackup,
+	})
+	require.NoError(t, err)
+
+	_, err = os.Stat(filepath.Join(externalBackup, "npcs.md"))
+	require.NoError(t, err)
+	_, err = os.Stat(filepath.Join(campaignDir, externalBackup))
+	assert.True(t, os.IsNotExist(err), "absolute backup dir must not be nested in campaign dir")
+}
+
+func TestReplaceWholeWordSkipsEmbeddedOccurrences(t *testing.T) {
+	got, replaced := replaceWholeWord("Velaplata and Velaplatax, also (Velaplata).", "Velaplata", "Velaplanta")
+	if replaced != 2 {
+		t.Fatalf("expected 2 whole-word replacements, got %d in %q", replaced, got)
+	}
+	assert.Equal(t, "Velaplanta and Velaplatax, also (Velaplanta).", got)
+}
+
 func TestCampaignConsolidator_RegenerateIndex(t *testing.T) {
 	tmp := t.TempDir()
 	files := []CampaignFile{

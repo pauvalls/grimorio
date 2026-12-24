@@ -781,7 +781,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithBoolean("auto_fix", mcp.Description("Apply safe fixes automatically (default: false)"), mcp.DefaultBool(false)),
 		mcp.WithNumber("similarity_threshold", mcp.Description("Entity merge threshold (0.0-1.0, default 0.85)"), mcp.DefaultNumber(0.85)),
-		mcp.WithString("backup_dir", mcp.Description("Override backup directory (default: .consolidation/backups/<timestamp>)")),
+		mcp.WithString("backup_dir", mcp.Description("Override backup directory (must be outside the campaign tree; default: .consolidation-backups/<campaign>/<timestamp> under the campaigns root)")),
 	), consolidationHandlers.HandleConsolidateCampaign())
 
 	s.AddTool(mcp.NewTool("detect_inconsistencies",
