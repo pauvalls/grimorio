@@ -95,8 +95,22 @@ func (r *FilesystemCanonRepository) Exists(campaignID string) bool {
 	return err == nil
 }
 
+// Fingerprint returns a token derived from the canon.json metadata so callers
+// can detect external rewrites that bypassed the repository's Save method.
+func (r *FilesystemCanonRepository) Fingerprint(campaignID string) (string, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	info, err := os.Stat(filepath.Join(r.canonDir(campaignID), "canon.json"))
+	if err != nil {
+		return "", false
+	}
+	return fmt.Sprintf("%d:%d", info.ModTime().UnixNano(), info.Size()), true
+}
+
 // Ensure interface is implemented
 var _ CanonRepository = (*FilesystemCanonRepository)(nil)
+var _ CanonFingerprintProvider = (*FilesystemCanonRepository)(nil)
 
 // FilesystemNarrativeStateRepository implements NarrativeStateRepository using filesystem JSON persistence
 type FilesystemNarrativeStateRepository struct {

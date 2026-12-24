@@ -213,6 +213,12 @@ var genericHeadingPrefixes = []string{
 	"objetivo", "recompensa", "resolución", "resolucion",
 	"enemigos y desafíos", "enemigos y desafios",
 	"desarrollo ronda a ronda", "condiciones ambientales",
+	"acciones", "reacciones", "acciones legendarias", "tácticas", "tacticas",
+	"debilidades", "variantes de encuentro", "variantes de",
+	"notas para el dm", "descripción y trasfondo", "descripcion y trasfondo",
+	"frentes de facción", "frentes de faccion", "subtramas", "trama principal",
+	"personajes principales", "quests personales", "hooks por",
+	"instrucciones para el dm", "pj pregenerados",
 }
 
 func isGenericHeading(name string, hNumberRe *regexp.Regexp) bool {
@@ -266,15 +272,103 @@ func (r *EntityResolver) clusterNames(names []string) [][]string {
 }
 
 func (r *EntityResolver) similarity(a, b string) float64 {
-	lev := levenshteinRatio(a, b)
-	jac := tokenJaccard(a, b)
-	if lev >= r.threshold || jac >= 0.8 {
+	tokensA, tokensB := distinctiveTokens(a), distinctiveTokens(b)
+	if len(tokensA) == 0 || len(tokensB) == 0 {
+		tokensA, tokensB = rawTokens(a), rawTokens(b)
+	}
+
+	lev := levenshteinRatio(strings.Join(tokensA, ""), strings.Join(tokensB, ""))
+	jac := tokenJaccardSets(tokensA, tokensB)
+	sameShape := len(tokensA) == len(tokensB)
+
+	if lev >= r.threshold || (sameShape && jac >= 0.8) {
 		if lev > jac {
 			return lev
 		}
 		return jac
 	}
+	// Names that differ in the number of distinctive tokens (for example
+	// "Veta Viva" vs "Veta Viva grande") share common words but describe
+	// different entities. Without token-count parity, do not let the shared
+	// tokens inflate the score above the ambiguity threshold.
+	if !sameShape {
+		return lev
+	}
 	return (lev + jac) / 2
+}
+
+// nonDistinctiveTokens are articles, prepositions and honorifics that do not
+// distinguish one entity name from another.
+var nonDistinctiveTokens = map[string]bool{
+	"el": true, "la": true, "los": true, "las": true, "un": true, "una": true,
+	"unos": true, "unas": true, "de": true, "del": true, "al": true,
+	"y": true, "e": true, "en": true, "a": true, "por": true, "para": true,
+	"con": true, "sin": true, "que": true, "su": true, "sus": true,
+	"lo": true, "le": true, "les": true, "se": true,
+	"the": true, "of": true, "and": true, "an": true, "in": true,
+	"on": true, "to": true, "for": true, "at": true, "by": true,
+	"rey": true, "reina": true, "lord": true, "lady": true,
+	"duque": true, "duke": true, "conde": true, "condesa": true,
+	"barón": true, "baron": true, "sir": true, "dama": true,
+}
+
+// distinctiveTokens normalizes a name into lowercase alphanumeric tokens,
+// dropping non-distinctive stopwords/titles and one-character tokens.
+func distinctiveTokens(name string) []string {
+	return filterTokens(name, true)
+}
+
+// rawTokens is the fallback when every token was filtered out.
+func rawTokens(name string) []string {
+	return filterTokens(name, false)
+}
+
+func filterTokens(name string, dropStopwords bool) []string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(name) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		} else {
+			b.WriteRune(' ')
+		}
+	}
+	fields := strings.Fields(b.String())
+	out := make([]string, 0, len(fields))
+	for _, field := range fields {
+		if len([]rune(field)) < 2 {
+			continue
+		}
+		if dropStopwords && nonDistinctiveTokens[field] {
+			continue
+		}
+		out = append(out, field)
+	}
+	return out
+}
+
+func tokenJaccardSets(tokensA, tokensB []string) float64 {
+	if len(tokensA) == 0 && len(tokensB) == 0 {
+		return 1.0
+	}
+	setA := make(map[string]bool, len(tokensA))
+	for _, tok := range tokensA {
+		setA[tok] = true
+	}
+	setB := make(map[string]bool, len(tokensB))
+	for _, tok := range tokensB {
+		setB[tok] = true
+	}
+	intersection := 0
+	for tok := range setA {
+		if setB[tok] {
+			intersection++
+		}
+	}
+	union := len(setA) + len(setB) - intersection
+	if union == 0 {
+		return 0.0
+	}
+	return float64(intersection) / float64(union)
 }
 
 func (r *EntityResolver) chooseCanonical(cluster []string) string {
@@ -373,36 +467,6 @@ func levenshteinDistance(a, b []rune) int {
 		prev, curr = curr, prev
 	}
 	return prev[len(b)]
-}
-
-func tokenJaccard(a, b string) float64 {
-	tokensA := tokenSet(a)
-	tokensB := tokenSet(b)
-	if len(tokensA) == 0 && len(tokensB) == 0 {
-		return 1.0
-	}
-	intersection := 0
-	for tok := range tokensA {
-		if tokensB[tok] {
-			intersection++
-		}
-	}
-	union := len(tokensA) + len(tokensB) - intersection
-	if union == 0 {
-		return 0.0
-	}
-	return float64(intersection) / float64(union)
-}
-
-func tokenSet(s string) map[string]bool {
-	set := make(map[string]bool)
-	for _, f := range strings.Fields(strings.ToLower(s)) {
-		f = strings.TrimFunc(f, func(r rune) bool { return r < 'a' || r > 'z' && (r < '0' || r > '9') })
-		if len(f) >= 2 {
-			set[f] = true
-		}
-	}
-	return set
 }
 
 func min(a, b, c int) int {

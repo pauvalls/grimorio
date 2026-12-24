@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/pauvalls/grimorio/internal/domain"
 )
@@ -260,7 +262,7 @@ func (c *CampaignConsolidator) toDomainQuestion(q domainQuestion) domain.Ambigui
 
 func (c *CampaignConsolidator) applySafeFixes(ctx context.Context, campaignID string, report *domain.ConsolidationReport, files []CampaignFile, opts domain.ConsolidationOptions) error {
 	campaignDir := filepath.Join(c.baseDir, campaignID)
-	backupDir := c.backupDir(opts)
+	backupDir := c.backupDir(campaignID, opts)
 	if backupDir != "" {
 		if err := c.writeBackup(campaignDir, backupDir, files); err != nil {
 			return fmt.Errorf("failed to write backup: %w", err)
@@ -268,7 +270,11 @@ func (c *CampaignConsolidator) applySafeFixes(ctx context.Context, campaignID st
 	}
 
 	// Entity renames above threshold.
-	resolver := NewEntityResolver(0.85)
+	threshold := opts.EntitySimilarityThreshold
+	if threshold <= 0 {
+		threshold = 0.85
+	}
+	resolver := NewEntityResolver(threshold)
 	canonicalMap := resolver.CanonicalMap(files)
 	for variant, canonical := range canonicalMap {
 		fixed, err := c.renameEntityInFiles(files, variant, canonical)
@@ -306,8 +312,8 @@ func (c *CampaignConsolidator) renameEntityInFiles(files []CampaignFile, variant
 	fixed := 0
 	for i := range files {
 		content := files[i].Content
-		newContent := strings.ReplaceAll(content, variant, canonical)
-		if newContent == content {
+		newContent, replaced := replaceWholeWord(content, variant, canonical)
+		if replaced == 0 || newContent == content {
 			continue
 		}
 		if err := os.WriteFile(files[i].Path, []byte(newContent), 0644); err != nil {
@@ -317,6 +323,52 @@ func (c *CampaignConsolidator) renameEntityInFiles(files []CampaignFile, variant
 		fixed++
 	}
 	return fixed, nil
+}
+
+// replaceWholeWord replaces occurrences of variant that are not embedded in a
+// larger word. This prevents a short entity variant from corrupting unrelated
+// prose or structural headings.
+func replaceWholeWord(content, variant, replacement string) (string, int) {
+	if content == "" || variant == "" {
+		return content, 0
+	}
+	var b strings.Builder
+	b.Grow(len(content))
+	count := 0
+	for i := 0; i < len(content); {
+		idx := strings.Index(content[i:], variant)
+		if idx < 0 {
+			b.WriteString(content[i:])
+			break
+		}
+		start := i + idx
+		end := start + len(variant)
+		beforeOK := start == 0 || !isWordRune(lastRune(content[:start]))
+		afterOK := end == len(content) || !isWordRune(firstRune(content[end:]))
+		b.WriteString(content[i:start])
+		if beforeOK && afterOK {
+			b.WriteString(replacement)
+			count++
+		} else {
+			b.WriteString(content[start:end])
+		}
+		i = end
+	}
+	return b.String(), count
+}
+
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+}
+
+func lastRune(s string) rune {
+	r, _ := utf8.DecodeLastRuneInString(s)
+	return r
+}
+
+func firstRune(s string) rune {
+	r, _ := utf8.DecodeRuneInString(s)
+	return r
 }
 
 func (c *CampaignConsolidator) applyEntityDecision(ctx context.Context, campaignID string, resolver *EntityResolver, files []CampaignFile, decision string) error {
@@ -329,15 +381,46 @@ func (c *CampaignConsolidator) applyEntityDecision(ctx context.Context, campaign
 	return nil
 }
 
-func (c *CampaignConsolidator) backupDir(opts domain.ConsolidationOptions) string {
+func (c *CampaignConsolidator) backupDir(campaignID string, opts domain.ConsolidationOptions) string {
 	if opts.BackupDir != "" {
-		return opts.BackupDir
+		if filepath.IsAbs(opts.BackupDir) {
+			return opts.BackupDir
+		}
+		// Relative backup dirs resolve against the campaigns root, never
+		// inside the campaign tree being consolidated.
+		return filepath.Join(c.absBaseDir(), opts.BackupDir)
 	}
-	return filepath.Join(".consolidation", "backups", time.Now().UTC().Format("20060102-150405"))
+	return filepath.Join(c.absBaseDir(), ".consolidation-backups", campaignID, time.Now().UTC().Format("20060102-150405"))
+}
+
+func (c *CampaignConsolidator) absBaseDir() string {
+	base := c.baseDir
+	if base == "" {
+		base = "."
+	}
+	if abs, err := filepath.Abs(base); err == nil {
+		return abs
+	}
+	return base
 }
 
 func (c *CampaignConsolidator) writeBackup(campaignDir, backupDir string, files []CampaignFile) error {
-	fullBackup := filepath.Join(campaignDir, backupDir)
+	fullBackup := backupDir
+	if !filepath.IsAbs(fullBackup) {
+		fullBackup = filepath.Join(campaignDir, fullBackup)
+	}
+	absCampaignDir, err := filepath.Abs(campaignDir)
+	if err == nil {
+		if absBackup, absErr := filepath.Abs(fullBackup); absErr == nil {
+			fullBackup = absBackup
+			// Refuse to place backups inside the source tree: a backup left
+			// inside the campaign would be read back as campaign content and
+			// copied into itself.
+			if rel, relErr := filepath.Rel(absCampaignDir, absBackup); relErr == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				return fmt.Errorf("backup directory %s must be outside campaign directory %s", absBackup, absCampaignDir)
+			}
+		}
+	}
 	if err := os.MkdirAll(fullBackup, 0755); err != nil {
 		return fmt.Errorf("failed to create backup directory: %w", err)
 	}

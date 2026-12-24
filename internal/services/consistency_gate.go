@@ -222,6 +222,10 @@ func (s *ConsistencyGateService) isLocked(campaignID string) bool {
 
 // autoSave persists canon and narrative state
 func (s *ConsistencyGateService) autoSave(ctx context.Context, campaignID string) error {
+	// Never save a cached canon snapshot: an external writer (another process
+	// or a manual edit) may have updated canon.json since this process loaded
+	// it. Invalidate first so autoSave reloads the current file.
+	s.canonSvc.InvalidateCache(campaignID)
 	doc, err := s.canonSvc.LoadCanon(ctx, campaignID)
 	if err != nil {
 		return fmt.Errorf("failed to load canon for auto-save: %w", err)

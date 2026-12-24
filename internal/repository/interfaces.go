@@ -79,6 +79,14 @@ type CanonRepository interface {
 	Exists(campaignID string) bool
 }
 
+// CanonFingerprintProvider is optionally implemented by canon repositories
+// whose backing store can change outside the CanonService cache (for example
+// a canon.json edited by another process). Fingerprint returns an opaque
+// token that changes whenever the stored document changes.
+type CanonFingerprintProvider interface {
+	Fingerprint(campaignID string) (string, bool)
+}
+
 // NarrativeStateRepository defines operations for narrative state persistence
 type NarrativeStateRepository interface {
 	Save(campaignID string, state *domain.NarrativeState) error

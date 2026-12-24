@@ -15,12 +15,21 @@ import (
 	"golang.org/x/text/language"
 )
 
+// canonCacheEntry stores a cached canon document together with the backing
+// store fingerprint observed when it was loaded. The fingerprint lets
+// LoadCanon detect external rewrites (for example canon.json edited by another
+// process) instead of serving stale data forever.
+type canonCacheEntry struct {
+	doc         *domain.CanonDocument
+	fingerprint string
+}
+
 // CanonService handles canon document business logic
 type CanonService struct {
 	canonRepo      repository.CanonRepository
 	stateRepo      repository.NarrativeStateRepository
 	checkpointRepo repository.CheckpointRepository
-	cache          *cache.LRUCache[string, *domain.CanonDocument]
+	cache          *cache.LRUCache[string, canonCacheEntry]
 	cacheEnabled   bool
 	degraded       bool
 }
@@ -44,7 +53,7 @@ func NewCanonService(canonRepo repository.CanonRepository, stateRepo repository.
 				size = parsed
 			}
 		}
-		svc.cache = cache.NewLRU[string, *domain.CanonDocument](size)
+		svc.cache = cache.NewLRU[string, canonCacheEntry](size)
 	}
 
 	return svc
@@ -156,10 +165,21 @@ func (s *CanonService) LoadCanon(ctx context.Context, campaignID string) (*domai
 		}, nil
 	}
 
-	// Check cache
+	provider, tracksChanges := s.canonRepo.(repository.CanonFingerprintProvider)
+
+	// Check cache, but only trust it while the backing store fingerprint is
+	// unchanged. Repositories without fingerprint support keep the previous
+	// cache behaviour.
 	if s.cacheEnabled && s.cache != nil {
-		if doc, ok := s.cache.Get(campaignID); ok {
-			return doc, nil
+		if entry, ok := s.cache.Get(campaignID); ok {
+			if !tracksChanges {
+				return entry.doc, nil
+			}
+			current, fpOK := provider.Fingerprint(campaignID)
+			if fpOK && current == entry.fingerprint {
+				return entry.doc, nil
+			}
+			s.cache.Remove(campaignID)
 		}
 	}
 
@@ -170,7 +190,13 @@ func (s *CanonService) LoadCanon(ctx context.Context, campaignID string) (*domai
 
 	// Store in cache
 	if s.cacheEnabled && s.cache != nil {
-		s.cache.Put(campaignID, doc)
+		fingerprint := ""
+		if tracksChanges {
+			if fp, fpOK := provider.Fingerprint(campaignID); fpOK {
+				fingerprint = fp
+			}
+		}
+		s.cache.Put(campaignID, canonCacheEntry{doc: doc, fingerprint: fingerprint})
 	}
 
 	return doc, nil

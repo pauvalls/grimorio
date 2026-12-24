@@ -120,6 +120,38 @@ func TestEntityResolver_PathAwareHeadingLevels(t *testing.T) {
 	assert.True(t, res.Passed)
 }
 
+func TestEntityResolver_SharedPrefixDistinctEntitiesDoNotCollide(t *testing.T) {
+	files := []CampaignFile{
+		{RelPath: "npcs/npcs.md", Content: "### El Eco del barrenero\n### El Eco del mozo"},
+		{RelPath: "bestiary/bestiary.md", Content: "## Veta Viva\n## Veta Viva grande"},
+	}
+
+	r := NewEntityResolver(0.85)
+	res, err := r.Analyze(context.Background(), files)
+	require.NoError(t, err)
+	assert.True(t, res.Passed)
+	assert.Empty(t, res.Fixes)
+	assert.Empty(t, res.Questions)
+	assert.Empty(t, r.CanonicalMap(files))
+}
+
+func TestEntityResolver_StatBlockHeadingsAreIgnored(t *testing.T) {
+	files := []CampaignFile{
+		{RelPath: "npcs/npcs.md", Content: "# Velaplata\n### Acciones\n### Facciones\n### Tácticas\n### Debilidades"},
+		{RelPath: "npcs/other.md", Content: "# Velaplanta\n### Acciones\n### Reacciones"},
+	}
+
+	r := NewEntityResolver(0.85)
+	res, err := r.Analyze(context.Background(), files)
+	require.NoError(t, err)
+	// Velaplata/Velaplanta is a real typo collision; the structural
+	// sub-headings must not become rename targets themselves.
+	require.Len(t, res.Fixes, 1)
+	assert.Equal(t, "Velaplanta", res.Fixes[0].After)
+	assert.NotContains(t, res.Fixes[0].Before, "Acciones")
+	assert.NotContains(t, res.Fixes[0].Before, "Facciones")
+}
+
 func TestEntityResolver_TrueTypoCollisionStillReported(t *testing.T) {
 	files := []CampaignFile{
 		{RelPath: "npcs/villains.md", Content: "# Velaplata"},

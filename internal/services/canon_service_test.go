@@ -374,6 +374,50 @@ func TestCanonService_CacheHit(t *testing.T) {
 	}
 }
 
+func TestCanonService_FilesystemCacheRefreshesAfterExternalRewrite(t *testing.T) {
+	dir := t.TempDir()
+	canonRepo := repository.NewFilesystemCanonRepository(dir)
+	stateRepo := repository.NewFilesystemNarrativeStateRepository(dir)
+	svc := NewCanonService(canonRepo, stateRepo, nil)
+	ctx := context.Background()
+
+	brief := domain.CampaignBrief{Name: "external-canon", McGuffinType: "artifact"}
+	if _, err := svc.InitializeCanon(ctx, brief); err != nil {
+		t.Fatalf("failed to initialize canon: %v", err)
+	}
+
+	// Warm the cache.
+	if _, err := svc.LoadCanon(ctx, brief.Name); err != nil {
+		t.Fatalf("failed to load canon: %v", err)
+	}
+
+	// Simulate another process rewriting canon.json outside this service.
+	doc, err := canonRepo.Load(brief.Name)
+	if err != nil {
+		t.Fatalf("failed to load canon from repo: %v", err)
+	}
+	doc.Facts = append(doc.Facts, domain.CanonFact{
+		ID: "fact-external", Category: "lore", Statement: "Written by another process",
+	})
+	if err := canonRepo.Save(brief.Name, doc); err != nil {
+		t.Fatalf("failed to save external canon: %v", err)
+	}
+
+	loaded, err := svc.LoadCanon(ctx, brief.Name)
+	if err != nil {
+		t.Fatalf("failed to reload canon: %v", err)
+	}
+	found := false
+	for _, fact := range loaded.Facts {
+		if fact.ID == "fact-external" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("LoadCanon served stale cached document after external canon.json rewrite")
+	}
+}
+
 func TestCanonService_CacheInvalidateOnSave(t *testing.T) {
 	svc, canonRepo, _ := setupCanonService()
 	ctx := context.Background()
