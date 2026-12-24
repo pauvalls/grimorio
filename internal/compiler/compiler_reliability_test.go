@@ -260,6 +260,18 @@ func TestRegexes(t *testing.T) {
 			want:  true,
 		},
 		{
+			name:  "texto para leer prefix",
+			re:    readAloudPrefixRe,
+			input: "**Texto para Leer:** descripción",
+			want:  true,
+		},
+		{
+			name:  "texto para leer en voz alta prefix",
+			re:    readAloudPrefixRe,
+			input: "**Texto para Leer en Voz Alta:** descripción",
+			want:  true,
+		},
+		{
 			name:  "worksheet div",
 			re:    worksheetDivRe,
 			input: `<div class="character-worksheet">`,
@@ -409,6 +421,13 @@ func TestClassifyBlockquote(t *testing.T) {
 			name:      "para leer en voz alta",
 			sectionID: "sec-chapter-test",
 			lines:     []string{"**Para Leer en Voz Alta:** La habitación es oscura."},
+			wantClass: bqReadAloud,
+			wantLines: []string{"La habitación es oscura."},
+		},
+		{
+			name:      "texto para leer",
+			sectionID: "sec-chapter-test",
+			lines:     []string{"**Texto para Leer:** La habitación es oscura."},
 			wantClass: bqReadAloud,
 			wantLines: []string{"La habitación es oscura."},
 		},

@@ -1213,9 +1213,10 @@ var (
 
 	htmlBlockPlaceholderRegex = regexp.MustCompile(`^\x00HTMLBLOCK\d+\x00$`)
 
-	// readAloudPrefixRe strips **Read-Aloud Text:**, **Read-Aloud:** or **Para Leer en Voz Alta:** labels from blockquote text
-	// (CSS .read-aloud::before pseudo-element provides the visual label, so the inline text would duplicate it)
-	readAloudPrefixRe = regexp.MustCompile(`^\*{0,2}(?:Read-Aloud(?:\s+Text)?|Para Leer en Voz Alta)\*{0,2}:\s*\*{0,2}\s*`)
+	// readAloudPrefixRe strips **Read-Aloud Text:**, **Read-Aloud:**, **Para Leer en Voz Alta:**
+	// and **Texto para Leer:** labels from blockquote text (CSS .read-aloud::before
+	// provides the visual label, so the inline text would duplicate it).
+	readAloudPrefixRe = regexp.MustCompile(`^\*{0,2}(?:Read-Aloud(?:\s+Text)?|Para Leer en Voz Alta|Texto para Leer(?:\s+en\s+Voz\s+Alta)?)\*{0,2}:\s*\*{0,2}\s*`)
 
 	// dmSidebarPrefixRe strips DM Sidebar labels from blockquote text.
 	// The trailing colon is OPTIONAL — both `DM Sidebar:` and `DM Sidebar`
@@ -1235,7 +1236,7 @@ var (
 	// rawTagRe strips raw HTML tags (e.g. <div>, <span>) — <img> tags are preserved via stash/restore
 	rawTagRe = regexp.MustCompile(`<[^>]+>`)
 
-	blockquoteRe    = regexp.MustCompile(`^>\s*(.*)`)
+	blockquoteRe    = regexp.MustCompile(`^>+\s*(.*)`)
 	codeAssetRegex  = regexp.MustCompile("`assets/([\\w\\-]+\\.(svg|png|jpg|jpeg|gif|webp))`")
 	inlineCodeRegex = regexp.MustCompile("`([^`\\n]+)`")
 	sceneRegex      = regexp.MustCompile(`\[SCENE:\s*(.*?)\]`)
@@ -1661,6 +1662,19 @@ func parseStatBlockWithImages(name string, lines []string, typeLineIdx int, imag
 
 		// Empty line — skip (stat blocks are dense).
 		if t == "" {
+			consumed = j + 1
+			continue
+		}
+
+		// Blockquote inside a stat block (usually a Read-Aloud/Texto para Leer
+		// note): render it as a real read-aloud callout and strip the duplicate
+		// inline label.
+		if strings.HasPrefix(t, ">") {
+			quote := strings.TrimSpace(strings.TrimLeft(t, ">"))
+			quote = strings.TrimSpace(readAloudPrefixRe.ReplaceAllString(quote, ""))
+			if quote != "" {
+				fmt.Fprintf(&b, `<div class="read-aloud"><p>%s</p></div>`, processInlineText(quote, baseDir, seenImages, reg))
+			}
 			consumed = j + 1
 			continue
 		}
