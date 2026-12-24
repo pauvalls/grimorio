@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [v5.8.1] - 2026-12-24
+
+### Docs
+
+- Update changelog for v5.8.0
+
+### Fix
+
+- Canon cache freshness, safe consolidation auto-fix, and chapter-based flowcharts 40)
+
 ## [v5.8.0] - 2026-12-24
 
 ### Docs
