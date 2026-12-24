@@ -322,38 +322,11 @@ table {
  * so Chromium's page-break algorithm can split at row boundaries instead
  * of slicing the table across columns. See visual-issues-pdf PR 3 / REQ-3.2. */
 .table-wrap {
-  column-span: all;
-  break-inside: auto;
-  page-break-inside: auto;
-}
-
-/* Top-level Markdown tables are promoted by flushTable to a page-level island.
- * The wrapper spans both campaign columns, but remains fragmentable so a
- * multi-page table can repeat its header and continue at row boundaries. */
-.table-wrap.table-page {
   width: 100%;
   column-span: all;
-  break-before: page;
-  page-break-before: always;
   break-inside: auto;
   page-break-inside: auto;
   overflow: visible;
-}
-
-/* A separate sibling is required after a page table. Chromium can otherwise
- * resume the following two-column content in the final column of the page
- * containing the table's last fragment. Keep this block in layout (rather
- * than display:none) so the page break is observable to the print engine. */
-.table-page-boundary {
-  display: block;
-  width: 100%;
-  height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  column-span: all;
-  break-before: page;
-  page-break-before: always;
 }
 
 /* Tables inside a card belong to that card's text column. The top-level
@@ -368,27 +341,6 @@ table {
   column-span: none;
   break-inside: auto;
   page-break-inside: auto;
-}
-
-/* Defensive containment if a future renderer ever emits a marker while
- * recursively rendering a callout. Nested tables must never force a global
- * page transition or escape their card. */
-.nested-card .table-page-boundary,
-.read-aloud .table-page-boundary,
-.dm-sidebar .table-page-boundary,
-.chapter-summary .table-page-boundary,
-.introduction-sidebar .table-page-boundary {
-  display: none;
-}
-
-.nested-card .table-wrap.table-page,
-.read-aloud .table-wrap.table-page,
-.dm-sidebar .table-wrap.table-page,
-.chapter-summary .table-wrap.table-page,
-.introduction-sidebar .table-wrap.table-page {
-  column-span: none;
-  break-before: auto;
-  page-break-before: auto;
 }
 
 thead {
@@ -734,6 +686,13 @@ h3 .area-number {
   border-radius: 4px;
 }
 
+img.campaign-image {
+  max-width: 100%;
+  height: auto;
+  border: 2px solid #c9ad6a;
+  border-radius: 4px;
+}
+
 .campaign-image svg {
   max-width: 100%;
   height: auto;
@@ -772,6 +731,15 @@ h3 .area-number {
   font-family: 'Courier New', monospace;
   font-size: 9pt;
   color: #1a1a1a;
+}
+
+code {
+  font-family: 'Courier New', monospace;
+  font-size: 0.92em;
+  color: #3d2e1f;
+  background: #f0ebe0;
+  padding: 1px 3px;
+  border-radius: 2px;
 }
 
 .chapter-summary {

@@ -744,6 +744,110 @@ func TestImageEmbedding_Dedup(t *testing.T) {
 	}
 }
 
+func TestImageEmbedding_TableCells(t *testing.T) {
+	tmpDir := t.TempDir()
+	assetsDir := filepath.Join(tmpDir, "assets")
+	if err := os.MkdirAll(assetsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(assetsDir, "cell.png"), []byte("cell-image"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	md := `| Explicit Image | Code Asset |
+| --- | --- |
+| ![Cell](assets/cell.png) | ` + "`assets/cell.png`" + ` |
+`
+	result := markdownToHTML(md, tmpDir)
+
+	if !strings.Contains(result, `alt="Cell"`) {
+		t.Errorf("explicit markdown image in table cell was not embedded: %s", result)
+	}
+	if !strings.Contains(result, "class=\"campaign-image\"") {
+		t.Errorf("expected campaign-image for explicit markdown image in table cell: %s", result)
+	}
+	codeCellIdx := strings.Index(result, "<code>assets/cell.png</code>")
+	if codeCellIdx == -1 {
+		t.Errorf("code asset reference in table cell should remain literal code text: %s", result)
+	}
+	// Only the explicit markdown image should become an <img>; the code ref must not.
+	if got := strings.Count(result, "<img"); got != 1 {
+		t.Errorf("expected exactly 1 <img> from explicit markdown image, got %d: %s", got, result)
+	}
+}
+
+func TestImageEmbedding_RepeatedAcrossSeparateDocuments(t *testing.T) {
+	tmpDir := t.TempDir()
+	assetsDir := filepath.Join(tmpDir, "assets")
+	if err := os.MkdirAll(assetsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	shared := filepath.Join(assetsDir, "shared.png")
+	if err := os.WriteFile(shared, []byte("shared-image"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Two separate top-level markdown files reference the same image.
+	if err := os.WriteFile(filepath.Join(tmpDir, "introduction.md"), []byte("# Intro\n\n![Shared](assets/shared.png)\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, "appendices.md"), []byte("# Appendices\n\n![Shared](assets/shared.png)\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	c := New(tmpDir, "")
+	parts, err := c.generateHTML("Repeated Image Test")
+	if err != nil {
+		t.Fatalf("generateHTML: %v", err)
+	}
+	htmlOut := strings.Join(parts, "\n")
+	if got := strings.Count(htmlOut, `alt="Shared"`); got != 2 {
+		t.Errorf("repeated image across two files should render twice, got %d alt occurrences", got)
+	}
+
+	// Separate helper renderers must not share a global seen map either.
+	if err := os.WriteFile(filepath.Join(tmpDir, "session-zero.md"), []byte("# SZ\n\n![Helper](assets/shared.png)\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, "prologue.md"), []byte("# Prologue\n\n![Helper](assets/shared.png)\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, "session-prep-1.md"), []byte("# Prep\n\n![Helper](assets/shared.png)\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	charsDir := filepath.Join(tmpDir, "characters")
+	if err := os.MkdirAll(charsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(charsDir, "hero.md"), []byte("# Hero\n\n![Helper](assets/shared.png)\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for name, out := range map[string]string{
+		"session zero":    c.generateSessionZero(),
+		"prologue":        c.generatePrologue(),
+		"session prep":    c.generateSessionPrepHTML(1),
+		"character sheet": c.generateCharacterSheetHTML("hero"),
+	} {
+		if !strings.Contains(out, `alt="Helper"`) {
+			t.Errorf("%s renderer did not embed repeated image: %s", name, out)
+		}
+	}
+}
+
+func TestMarkdownToHTML_RendersInlineCode(t *testing.T) {
+	md := "## Chapter (`chapters/chapter_00.md`)\n\nSee `notes/other.md` and `chapters/chapter_00.md` for details."
+	result := markdownToHTML(md, ".")
+
+	if !strings.Contains(result, "<code>notes/other.md</code>") {
+		t.Errorf("expected inline code for first path, got: %s", result)
+	}
+	if !strings.Contains(result, "<code>chapters/chapter_00.md</code>") {
+		t.Errorf("expected inline code for chapter path, got: %s", result)
+	}
+	if strings.Contains(result, "`") {
+		t.Errorf("inline code backticks leaked into HTML: %s", result)
+	}
+}
+
 func TestImageEmbedding_InlineImage(t *testing.T) {
 	tmpDir := t.TempDir()
 	pngPath := filepath.Join(tmpDir, "inline.png")

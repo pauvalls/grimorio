@@ -993,35 +993,26 @@ func TestCSSRegression_TablePage(t *testing.T) {
 		t.Fatalf("Failed to get CSS: %v", err)
 	}
 
-	page := regexp.MustCompile(`(?ms)\.table-wrap\.table-page\s*\{[^}]*\}`).FindString(css)
-	if page == "" {
-		t.Fatal("CSS regression: .table-wrap.table-page block not found")
+	if strings.Contains(css, ".table-wrap.table-page") {
+		t.Error("CSS regression: forced table-page selector must be removed")
 	}
-	for _, property := range []string{"column-span: all", "break-before: page", "page-break-before: always", "break-inside: auto", "page-break-inside: auto"} {
-		if !strings.Contains(page, property) {
-			t.Errorf("table-page block missing %q: %s", property, page)
-		}
-	}
-	for _, property := range []string{"width: 100%", "overflow: visible"} {
-		if !strings.Contains(page, property) {
-			t.Errorf("table-page block missing %q: %s", property, page)
-		}
+	if strings.Contains(css, ".table-page-boundary") {
+		t.Error("CSS regression: table-page-boundary selector must be removed")
 	}
 
-	boundary := regexp.MustCompile(`(?ms)\.table-page-boundary\s*\{[^}]*\}`).FindString(css)
-	if boundary == "" {
-		t.Fatal("CSS regression: .table-page-boundary block not found")
+	wrap := regexp.MustCompile(`(?ms)^\.table-wrap\s*\{[^}]*\}`).FindString(css)
+	if wrap == "" {
+		t.Fatal("CSS regression: .table-wrap block not found")
 	}
-	for _, property := range []string{"display: block", "width: 100%", "height: 0", "margin: 0", "padding: 0", "border: 0", "column-span: all", "break-before: page", "page-break-before: always"} {
-		if !strings.Contains(boundary, property) {
-			t.Errorf("boundary block missing %q: %s", property, boundary)
+	for _, property := range []string{"width: 100%", "column-span: all", "break-inside: auto", "page-break-inside: auto", "overflow: visible"} {
+		if !strings.Contains(wrap, property) {
+			t.Errorf(".table-wrap block missing %q: %s", property, wrap)
 		}
 	}
-	if strings.Contains(boundary, "display: none") {
-		t.Error("boundary must remain in layout; display:none defeats the page break")
-	}
-	if strings.Contains(page, "break-after: page") || strings.Contains(boundary, "break-after: page") {
-		t.Error("table-page pagination must use the wrapper and sibling break-before, not break-after")
+	for _, property := range []string{"break-before: page", "page-break-before: always"} {
+		if strings.Contains(wrap, property) {
+			t.Errorf(".table-wrap must not force a page break with %q: %s", property, wrap)
+		}
 	}
 }
 
@@ -1038,8 +1029,12 @@ func TestCSSRegression_AdaptiveTableFragmentation(t *testing.T) {
 	if !strings.Contains(css, "display: table-header-group") {
 		t.Error("thead must repeat as a table-header-group")
 	}
-	if !strings.Contains(css, ".table-wrap.table-page") || strings.Contains(css, ".table-wrap.table-page {\n  overflow-x") {
-		t.Error("table-page must remain a full-width, non-scrolling fragmentable surface")
+	wrap := regexp.MustCompile(`(?ms)^\.table-wrap\s*\{[^}]*\}`).FindString(css)
+	if wrap == "" || !strings.Contains(wrap, "break-inside: auto") || !strings.Contains(wrap, "page-break-inside: auto") {
+		t.Error("table-wrap must remain full-width and fragmentable across pages")
+	}
+	if strings.Contains(wrap, "break-before: page") || strings.Contains(wrap, "page-break-before: always") {
+		t.Error("table-wrap must not force a page break before every table")
 	}
 }
 
@@ -1049,16 +1044,38 @@ func TestCSSRegression_TablePageNestedNeutralizers(t *testing.T) {
 		t.Fatalf("Failed to get CSS: %v", err)
 	}
 	for _, selector := range []string{
-		".nested-card .table-wrap.table-page",
-		".read-aloud .table-wrap.table-page",
-		".dm-sidebar .table-wrap.table-page",
-		".chapter-summary .table-wrap.table-page",
-		".introduction-sidebar .table-wrap.table-page",
-		".nested-card .table-page-boundary",
-		".read-aloud .table-page-boundary",
+		".nested-card .table-wrap",
+		".read-aloud .table-wrap",
+		".dm-sidebar .table-wrap",
+		".chapter-summary .table-wrap",
+		".introduction-sidebar .table-wrap",
 	} {
 		if !strings.Contains(css, selector) {
 			t.Errorf("nested containment selector missing %q", selector)
+		}
+	}
+	for _, selector := range []string{
+		".table-wrap.table-page",
+		".table-page-boundary",
+	} {
+		if strings.Contains(css, selector) {
+			t.Errorf("obsolete page-isolation selector still present: %q", selector)
+		}
+	}
+}
+
+func TestCSSRegression_CampaignImageElementStyling(t *testing.T) {
+	css, err := compiler.GetTemplate("dnd-style")
+	if err != nil {
+		t.Fatalf("Failed to get CSS: %v", err)
+	}
+	m := regexp.MustCompile(`(?ms)img\.campaign-image\s*\{[^}]*\}`).FindString(css)
+	if m == "" {
+		t.Fatal("CSS regression: img.campaign-image block not found")
+	}
+	for _, property := range []string{"max-width: 100%", "height: auto", "border: 2px solid #c9ad6a", "border-radius: 4px"} {
+		if !strings.Contains(m, property) {
+			t.Errorf("img.campaign-image block missing %q: %s", property, m)
 		}
 	}
 }

@@ -360,6 +360,58 @@ func TestValidationEngine_CheckConsistency_DeadNPCInCanon(t *testing.T) {
 	}
 }
 
+func TestValidationEngine_CheckConsistency_EntityIsolationRollup(t *testing.T) {
+	validator, canonSvc, _ := setupValidationEngine()
+	ctx := context.Background()
+
+	brief := domain.CampaignBrief{Name: "isolation-campaign", McGuffinType: "artifact"}
+	if _, err := canonSvc.InitializeCanon(ctx, brief); err != nil {
+		t.Fatalf("failed to initialize canon: %v", err)
+	}
+
+	doc, err := canonSvc.LoadCanon(ctx, "isolation-campaign")
+	if err != nil {
+		t.Fatalf("failed to load canon: %v", err)
+	}
+	doc.Entities = append(doc.Entities,
+		domain.CanonEntity{ID: "npc-a", Name: "Ana", Type: domain.EntityTypeNPC, CanonState: domain.EntityStateAlive},
+		domain.CanonEntity{ID: "npc-b", Name: "Beto", Type: domain.EntityTypeNPC, CanonState: domain.EntityStateAlive},
+		domain.CanonEntity{ID: "npc-c", Name: "Carla", Type: domain.EntityTypeNPC, CanonState: domain.EntityStateAlive, Connections: []string{"loc-harbor"}},
+		domain.CanonEntity{ID: "loc-harbor", Name: "Harbor", Type: domain.EntityTypeLocation, CanonState: domain.EntityStateAlive, Connections: []string{"npc-c"}},
+	)
+	if err := canonSvc.SaveCanon(ctx, doc); err != nil {
+		t.Fatalf("failed to save canon: %v", err)
+	}
+
+	report, err := validator.CheckConsistency(ctx, "isolation-campaign", domain.ConsistencyScopeFull)
+	if err != nil {
+		t.Fatalf("CheckConsistency error: %v", err)
+	}
+
+	var isolationIssues []domain.CheckResult
+	for _, issue := range report.Issues {
+		if issue.Rule == "entity_isolation" {
+			isolationIssues = append(isolationIssues, issue)
+		}
+	}
+	if len(isolationIssues) != 1 {
+		t.Fatalf("expected exactly one rolled-up entity_isolation warning, got %d: %+v", len(isolationIssues), isolationIssues)
+	}
+	issue := isolationIssues[0]
+	if issue.Severity != "warning" {
+		t.Errorf("entity_isolation severity = %q, want warning", issue.Severity)
+	}
+	if !strings.Contains(issue.Message, "2 NPCs") {
+		t.Errorf("entity_isolation message should report 2 isolated NPCs, got %q", issue.Message)
+	}
+	if !strings.Contains(issue.Message, "Ana") || !strings.Contains(issue.Message, "Beto") {
+		t.Errorf("entity_isolation message should name isolated NPCs, got %q", issue.Message)
+	}
+	if strings.Contains(issue.Message, "Carla") {
+		t.Errorf("entity_isolation should not include NPC with Connections, got %q", issue.Message)
+	}
+}
+
 func TestValidationEngine_CheckConsistency_LoreOnlyScope(t *testing.T) {
 	validator, canonSvc, stateSvc := setupValidationEngine()
 	ctx := context.Background()
@@ -584,8 +636,8 @@ func TestValidationEngine_LocationExistence_Valid(t *testing.T) {
 	}
 
 	report, err := validator.validate(ctx, "test-campaign", domain.ContentProposal{
-		ID:      "act-1",
-		Type:    "act",
+		ID:   "act-1",
+		Type: "act",
 		Content: `### Área 1: The Rusty Nail
 
 >> **Texto para Leer:** *Ves una taberna acogedora con mesas de madera desgastada. El aire huele a cerveza y comida casera. Los lugareños te observan con curiosidad mientras escuchas el murmullo de conversaciones.*

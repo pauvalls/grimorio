@@ -55,6 +55,16 @@ func (s *CanonService) SetDegraded(degraded bool) {
 	s.degraded = degraded
 }
 
+// InvalidateCache removes a campaign's canon document from the cache when
+// caching is enabled. Callers that write canon directly through the
+// repository can invoke this to keep subsequent loads fresh.
+func (s *CanonService) InvalidateCache(campaignID string) {
+	if s == nil || !s.cacheEnabled || s.cache == nil {
+		return
+	}
+	s.cache.Remove(campaignID)
+}
+
 // IsDegraded returns whether the service is in degraded mode.
 func (s *CanonService) IsDegraded() bool {
 	return s.degraded
@@ -116,9 +126,7 @@ func (s *CanonService) InitializeCanon(ctx context.Context, brief domain.Campaig
 	}
 
 	// Invalidate cache
-	if s.cacheEnabled && s.cache != nil {
-		s.cache.Remove(brief.Name)
-	}
+	s.InvalidateCache(brief.Name)
 
 	// Initialize empty narrative state
 	state := &domain.NarrativeState{
@@ -178,9 +186,7 @@ func (s *CanonService) SaveCanon(ctx context.Context, doc *domain.CanonDocument)
 		return err
 	}
 	// Invalidate cache
-	if s.cacheEnabled && s.cache != nil {
-		s.cache.Remove(doc.CampaignID)
-	}
+	s.InvalidateCache(doc.CampaignID)
 	return nil
 }
 
@@ -202,9 +208,7 @@ func (s *CanonService) RegisterFact(ctx context.Context, campaignID string, fact
 		return err
 	}
 	// Invalidate cache
-	if s.cacheEnabled && s.cache != nil {
-		s.cache.Remove(campaignID)
-	}
+	s.InvalidateCache(campaignID)
 	return nil
 }
 
@@ -264,9 +268,7 @@ func (s *CanonService) UpdateEntityState(ctx context.Context, campaignID string,
 		return err
 	}
 	// Invalidate cache
-	if s.cacheEnabled && s.cache != nil {
-		s.cache.Remove(campaignID)
-	}
+	s.InvalidateCache(campaignID)
 	return nil
 }
 
@@ -426,9 +428,7 @@ func (s *CanonService) RollbackToSession(
 	}
 
 	// 5. Invalidate cache
-	if s.cacheEnabled && s.cache != nil {
-		s.cache.Remove(campaignID)
-	}
+	s.InvalidateCache(campaignID)
 
 	// 6. Generate warnings
 	warnings := []string{}

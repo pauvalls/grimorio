@@ -395,8 +395,14 @@ func (r *filesystemReader) ReadCampaign(ctx context.Context, campaignID string) 
 		}
 		if d.IsDir() {
 			rel, _ := filepath.Rel(campaignDir, path)
-			if rel == ".consolidation" || rel == ".git" {
-				return filepath.SkipDir
+			if rel == "." {
+				return nil
+			}
+			for _, seg := range strings.Split(filepath.ToSlash(rel), "/") {
+				switch seg {
+				case "state", ".draft", "assets", ".consolidation", ".git":
+					return filepath.SkipDir
+				}
 			}
 			return nil
 		}

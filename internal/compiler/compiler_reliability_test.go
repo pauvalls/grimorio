@@ -35,13 +35,12 @@ func TestFlushTableAdaptiveHTML(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := markdownToHTML(tt.md, ".")
-			wrapper := `<div class="table-wrap table-page"><table>`
-			boundary := `<div class="table-page-boundary" aria-hidden="true"></div>`
+			wrapper := `<div class="table-wrap"><table>`
 			if !strings.Contains(got, wrapper) {
-				t.Fatalf("top-level table missing page wrapper %q: %s", wrapper, got)
+				t.Fatalf("top-level table missing wrapper %q: %s", wrapper, got)
 			}
-			if !strings.Contains(got, `</table></div>`+boundary) {
-				t.Fatalf("top-level table missing immediate sibling boundary %q: %s", boundary, got)
+			if strings.Contains(got, "table-page") || strings.Contains(got, "table-page-boundary") {
+				t.Fatalf("top-level table must not emit page-isolation markers: %s", got)
 			}
 			for _, cell := range tt.cells {
 				if !strings.Contains(got, ">"+cell+"</td>") {
@@ -152,14 +151,11 @@ between tables
 | two | 2 |
 `
 	got := markdownToHTML(md, ".")
-	if pages := strings.Count(got, `class="table-wrap table-page"`); pages != 2 {
-		t.Fatalf("consecutive top-level tables = %d page wrappers, want 2: %s", pages, got)
+	if wraps := strings.Count(got, `class="table-wrap"`); wraps != 2 {
+		t.Fatalf("consecutive top-level tables = %d table-wrap wrappers, want 2: %s", wraps, got)
 	}
-	if boundaries := strings.Count(got, `class="table-page-boundary"`); boundaries != 2 {
-		t.Fatalf("consecutive top-level tables = %d boundaries, want 2: %s", boundaries, got)
-	}
-	if strings.Count(got, `table-page-boundary" aria-hidden="true"></div>`) != 2 {
-		t.Fatalf("each page table must have exactly one immediate boundary: %s", got)
+	if strings.Contains(got, "table-page") || strings.Contains(got, "table-page-boundary") {
+		t.Fatalf("consecutive top-level tables must not emit page-isolation markers: %s", got)
 	}
 }
 
@@ -1270,14 +1266,11 @@ func TestFlushTable_WrapsInTableWrap(t *testing.T) {
 					probeEnd = len(rest)
 				}
 				blockStart := rest[divIdx:probeEnd]
-				if !strings.Contains(blockStart, `class="table-wrap`) {
+				if !strings.Contains(blockStart, `class="table-wrap"`) {
 					t.Errorf("table at offset %d not wrapped in .table-wrap, surrounding div: %q", tblIdx, blockStart)
 				}
-				if !strings.Contains(blockStart, `class="table-wrap table-page"`) {
-					t.Errorf("top-level table should use a table-page wrapper, surrounding div: %q", blockStart)
-				}
-				if !strings.Contains(rest, `</table></div><div class="table-page-boundary" aria-hidden="true"></div>`) {
-					t.Errorf("top-level table should have an immediate page boundary, output: %s", rest)
+				if strings.Contains(rest, "table-page") || strings.Contains(rest, "table-page-boundary") {
+					t.Errorf("top-level table must not use page-isolation markers, output: %s", rest)
 				}
 				// Advance past this <table>.
 				rest = rest[tblIdx+len("<table>"):]

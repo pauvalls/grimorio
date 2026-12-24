@@ -73,6 +73,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		fmt.Fprintf(os.Stderr, "warning: image cache disabled: %v\n", err)
 	}
 	canonService := services.NewCanonService(canonRepo, narrativeStateRepo, checkpointRepo)
+	campaignService.SetCanonCacheInvalidator(canonService.InvalidateCache)
 
 	// Initialize structured logger
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))

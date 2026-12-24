@@ -9,8 +9,8 @@ import (
 
 // CampaignHealthScore aggregates health checks and consistency reports into 0-100 scores.
 type CampaignHealthScore struct {
-	healthCheck       *CampaignHealthCheck
-	validationEngine  *ValidationEngine
+	healthCheck      *CampaignHealthCheck
+	validationEngine *ValidationEngine
 }
 
 // NewCampaignHealthScore creates a new health score aggregator.
@@ -63,10 +63,17 @@ func calculateScores(health *HealthReport, consistency *domain.ConsistencyReport
 	coherenceScore := 100 - (health.Summary.CriticalCount*25 + health.Summary.WarningCount*10 + health.Summary.InfoCount*2)
 	coherenceScore = clampScore(coherenceScore)
 
-	// Canon completeness: percentage of passed checks vs total
+	// Canon completeness: percentage of passed checks vs total. The
+	// ValidationEngine currently records only failing checks, so when no
+	// explicit passes are present fall back to the consistency score as the
+	// completeness proxy instead of collapsing to zero.
 	canonScore := 0
 	if consistency.TotalChecks > 0 {
-		canonScore = (consistency.Passed * 100) / consistency.TotalChecks
+		if consistency.Passed > 0 {
+			canonScore = (consistency.Passed * 100) / consistency.TotalChecks
+		} else {
+			canonScore = clampScore(consistencyScore)
+		}
 	}
 
 	// WotC compliance: penalize failures

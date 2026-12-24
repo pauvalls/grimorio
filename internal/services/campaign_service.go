@@ -30,16 +30,17 @@ type BestiaryAuditorHook interface {
 
 // CampaignService handles campaign business logic
 type CampaignService struct {
-	canonRepo       repository.CanonRepository
-	campaignRepo    repository.CampaignRepository
-	actRepo         repository.ActRepository
-	charRepo        repository.CharacterRepository
-	npcRepo         repository.NPCRepository
-	questRepo       repository.QuestRepository
-	monsterRepo     repository.MonsterRepository
-	baseDir         string
-	pdfEngine       string
-	bestiaryAuditor BestiaryAuditorHook // optional; nil = no advisory audit
+	canonRepo             repository.CanonRepository
+	campaignRepo          repository.CampaignRepository
+	actRepo               repository.ActRepository
+	charRepo              repository.CharacterRepository
+	npcRepo               repository.NPCRepository
+	questRepo             repository.QuestRepository
+	monsterRepo           repository.MonsterRepository
+	baseDir               string
+	pdfEngine             string
+	bestiaryAuditor       BestiaryAuditorHook // optional; nil = no advisory audit
+	canonCacheInvalidator func(string)        // optional; called after direct canon writes
 }
 
 // SetBestiaryAuditor wires an advisory CR audit hook into the
@@ -48,6 +49,12 @@ type CampaignService struct {
 // Passing nil removes the hook (legacy behavior).
 func (s *CampaignService) SetBestiaryAuditor(auditor BestiaryAuditorHook) {
 	s.bestiaryAuditor = auditor
+}
+
+// SetCanonCacheInvalidator wires the canon cache invalidation hook invoked
+// after CampaignService writes canon directly through canonRepo.
+func (s *CampaignService) SetCanonCacheInvalidator(fn func(string)) {
+	s.canonCacheInvalidator = fn
 }
 
 // NewCampaignService creates a new campaign service
@@ -709,7 +716,13 @@ func (s *CampaignService) syncCanonEntities(campaignID string, npcs []domain.NPC
 	}
 
 	canonDoc.UpdatedAt = time.Now()
-	return s.canonRepo.Save(campaignID, canonDoc)
+	if err := s.canonRepo.Save(campaignID, canonDoc); err != nil {
+		return err
+	}
+	if s.canonCacheInvalidator != nil {
+		s.canonCacheInvalidator(campaignID)
+	}
+	return nil
 }
 
 // writeNPCJSONFiles writes individual JSON files for each NPC

@@ -161,6 +161,46 @@ func TestMonsterCRDriftAnalyzer_MalformedMonsterReportsAsCritical(t *testing.T) 
 	}
 }
 
+func TestMonsterCRDriftAnalyzer_AllOKFindingsPass(t *testing.T) {
+	t.Parallel()
+	files := []consolidation.CampaignFile{makeTestBestiaryFile(goodGoblinBlock)}
+	a := NewMonsterCRDriftAnalyzer()
+	res, err := a.Analyze(context.Background(), files)
+	if err != nil {
+		t.Fatalf("Analyze returned error: %v", err)
+	}
+	if !res.Passed {
+		t.Errorf("AnalysisResult.Passed = false for all-OK bestiary, want true")
+	}
+	if res.Severity != "info" {
+		t.Errorf("AnalysisResult.Severity = %q for all-OK bestiary, want info", res.Severity)
+	}
+	if len(res.Issues) == 0 {
+		t.Fatal("expected informational findings for analyzed monsters")
+	}
+	for _, issue := range res.Issues {
+		if issue.Severity != "info" {
+			t.Errorf("all-OK bestiary emitted non-info issue: %+v", issue)
+		}
+	}
+}
+
+func TestMonsterCRDriftAnalyzer_DriftFails(t *testing.T) {
+	t.Parallel()
+	files := []consolidation.CampaignFile{makeTestBestiaryFile(goodGoblinBlock + "\n" + minorDriftBlock)}
+	a := NewMonsterCRDriftAnalyzer()
+	res, err := a.Analyze(context.Background(), files)
+	if err != nil {
+		t.Fatalf("Analyze returned error: %v", err)
+	}
+	if res.Passed {
+		t.Error("AnalysisResult.Passed = true for bestiary with drift, want false")
+	}
+	if res.Severity != "warning" && res.Severity != "critical" {
+		t.Errorf("AnalysisResult.Severity = %q for drift, want warning/critical", res.Severity)
+	}
+}
+
 func TestMonsterCRDriftAnalyzer_NoFilesIsClean(t *testing.T) {
 	t.Parallel()
 	a := NewMonsterCRDriftAnalyzer()

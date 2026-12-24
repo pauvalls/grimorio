@@ -8,38 +8,45 @@ import (
 
 var (
 	// Development branch patterns (bilingual ES|EN)
-	developmentBranchPattern   = regexp.MustCompile(`(?i)###?\s*(?:Developments?|Desarrollo)`)
-	ifThenPattern             = regexp.MustCompile(`(?i)\*\*(?:Si|If)\s+(?:(?:the\s+)?PCs?\s+|los\s+PJs?\s+)?[^:]+:\*\*`)
-	consecuenciaPattern       = regexp.MustCompile(`(?i)\*\*(?:(?:Consecuencia|Consequence)\s+(?:inmediata|futura|a\s+largo\s+plazo|immediate|future|long-term)|(?:Immediate|Future|Long-term)\s+(?:consecuencia|consequence)):\*\*`)
-	recuperacionPattern       = regexp.MustCompile(`(?i)\*\*(?:Recuperación|Recovery):\*\*`)
-	ramasPattern              = regexp.MustCompile(`(?i)(?:rama|branch|opción|path|camino)\s*#?\d*`)
-	
+	developmentBranchPattern = regexp.MustCompile(`(?i)###?\s*(?:Developments?|Desarrollo)`)
+	ifThenPattern            = regexp.MustCompile(`(?i)\*\*(?:Si|If)\s+(?:(?:the\s+)?PCs?\s+|los\s+PJs?\s+)?[^:]+:\*\*`)
+	consecuenciaPattern      = regexp.MustCompile(`(?i)\*\*(?:(?:Consecuencia|Consequence)\s+(?:inmediata|futura|a\s+largo\s+plazo|immediate|future|long-term)|(?:Immediate|Future|Long-term)\s+(?:consecuencia|consequence)):\*\*`)
+	recuperacionPattern      = regexp.MustCompile(`(?i)\*\*(?:Recuperación|Recovery):\*\*`)
+	ramasPattern             = regexp.MustCompile(`(?i)(?:rama|branch|opción|path|camino)\s*#?\d*`)
+
 	// Solution path patterns
-	stealthSolutionPattern    = regexp.MustCompile(`(?i)(sigilo|stealth|oculto|invisibl|sneak)`)
-	stealthDCPattern          = regexp.MustCompile(`(?i)(CD|DC)\s*\d+\s*(sigilo|stealth)`)
-	socialSolutionPattern     = regexp.MustCompile(`(?i)(persuas|diplom|engañ|deception|intimid|amenaz|negoci)`)
-	socialDCPattern           = regexp.MustCompile(`(?i)(CD|DC)\s*\d+\s*(persuas|diplom|engañ|intimid)`)
-	combatSolutionPattern     = regexp.MustCompile(`(?i)(combate|atac|pele|fight|attack|enemig|criatura)`)
-	
-	// Boxed text patterns (bilingual ES|EN, colon optional)
-	boxedTextPattern          = regexp.MustCompile(`(?i)>>\s*\*\*(?:Texto para Leer|Read-Aloud\s+Text):?\*\*`)
-	secondPersonPattern       = regexp.MustCompile(`(?i)(ves|escuch|sient|percib|not|mir|huel|you\s+see|you\s+hear|you\s+feel|you\s+notice|you\s+observe)`)
-	presentTensePattern       = regexp.MustCompile(`(?i)(está|hay|son|encuentr|observ|aparec|\bis\b|\bare\b|stands|appears|stretches|stretching|lies|glows|shimmers|echoes|fills|surrounds|rises|falls)`)
+	stealthSolutionPattern = regexp.MustCompile(`(?i)(sigilo|stealth|oculto|invisibl|sneak)`)
+	stealthDCPattern       = regexp.MustCompile(`(?i)(?:(?:CD|DC)\s*\d+\s*(?:sigilo|stealth)|(?:sigilo|stealth)\S*\s*(?:\(\s*)?(?:CD|DC)\s*\d+)`)
+	socialSolutionPattern  = regexp.MustCompile(`(?i)(persuas|diplom|engañ|deception|intimid|amenaz|negoci)`)
+	socialDCPattern        = regexp.MustCompile(`(?i)(?:(?:CD|DC)\s*\d+\s*(?:persuas|diplom|engañ|deception|intimid|amenaz|negoci)|(?:persuas|diplom|engañ|deception|intimid|amenaz|negoci)\S*\s*(?:\(\s*)?(?:CD|DC)\s*\d+)`)
+	combatSolutionPattern  = regexp.MustCompile(`(?i)(combate|atac|pele|fight|attack|enemig|criatura)`)
+
+	// Mechanics tokens use Unicode-aware boundaries and require values for stat
+	// abbreviations so Spanish narrative words such as "hace", "creo", "cruz" or
+	// "caña" do not trigger false spoiler findings.
+	mechanicsPattern = regexp.MustCompile(`(?i)(?:(?:^|[^\p{L}])(?:CD|DC)\s*\d+|(?:^|[^\p{L}])(?:AC|CA|HP|PG|CR|XP)\s*[:=]?\s*\d+|proficienc|saving\s+throw|skill\s+bonus|tirada\s+de\s+salvaci[oó]n|bonificaci[oó]n\s+de\s+habilidad)`)
+
+	// Boxed text patterns (bilingual ES|EN, colon optional). Second-person and
+	// present-tense checks cover Spanish vosotros/usted forms used by campaign
+	// chapters, not only singular tú forms.
+	boxedTextPattern    = regexp.MustCompile(`(?i)>>\s*\*\*(?:Texto para Leer|Read-Aloud\s+Text):?\*\*`)
+	secondPersonPattern = regexp.MustCompile(`(?i)(?:^|[^\p{L}])(?:ves|veis|miras|miráis|mirais|observas|observáis|observais|escuchas|escucháis|escuchais|sientes|sentís|sentis|percibes|percibís|percibis|notas|notáis|notais|hueles|oléis|oleis|salís|salis|entráis|entrais|llegáis|llegais|tenéis|teneis|estáis|estais|podéis|podeis|sois|vais|venís|venis|traéis|traeis|oís|ois|recibís|recibis|tocáis|tocais|abres|abrís|abris|pasas|pasáis|pasais|tomas|tomáis|tomais|dejas|dejáis|dejais|sigues|seguís|seguis|encuentras|encontráis|encontrais|conocéis|conoceis|sabéis|sabeis|subes|subís|subis|bajas|bajáis|bajais|oyes|mira|mirad|ved|ven|tened|salid|entrad|escuchad|observad|sentaos|acercaos|alejaos|quedaos|volved|id|venid|te|os|tu|tus|tuyo|tuya|vuestro|vuestra|vosotros|contigo|you\s+see|you\s+hear|you\s+feel|you\s+notice|you\s+observe)(?:[^\p{L}]|$)`)
+	presentTensePattern = regexp.MustCompile(`(?i)(?:^|[^\p{L}])(?:está|están|hay|es|son|encuentr\p{L}*|observ\p{L}*|aparec\p{L}*|da|dan|deja|dejan|preside|falta|seca|espera|esperan|sabe|saben|huele|huelen|tiene|tienen|flota|flotan|susurra|susurran|gotea|gotean|sube|suben|baja|bajan|llega|llegan|toca|tocan|habla|hablan|entra|entran|sale|salen|queda|quedan|parece|parecen|mira|miran|brilla|brillan|se\s+abre|se\s+cierra|se\s+vuelve|se\s+alza|se\s+oye|se\s+ve|se\s+recorta|se\s+derrama|se\s+estrecha|se\s+multiplican|se\s+oscurece|ha\s+empezado|han\s+empezado|amanecer|stands|appears|stretches|stretching|lies|glows|shimmers|echoes|fills|surrounds|rises|falls|is|are)(?:[^\p{L}]|$)`)
 )
 
 // DevelopmentBranch represents a decision branch in an area
 type DevelopmentBranch struct {
-	Trigger        string
-	Immediate      string
-	Future         string
-	Recovery       string
-	HasRecovery    bool
+	Trigger     string
+	Immediate   string
+	Future      string
+	Recovery    string
+	HasRecovery bool
 }
 
 // ValidateDevelopments checks that an area has proper development branches
 func ValidateDevelopments(md string) ValidationResult {
 	result := ValidationResult{Valid: true}
-	
+
 	// Check 0: Mixed language detection
 	_, langErr := DetectLanguage(md)
 	if langErr != nil {
@@ -60,13 +67,13 @@ func ValidateDevelopments(md string) ValidationResult {
 		result.Valid = false
 		return result
 	}
-	
+
 	// Extract Developments section (bilingual)
 	developmentsSection := extractSectionRegex(md, developmentBranchPattern)
-	
+
 	// Normalize for pattern matching
 	normalized := strings.ReplaceAll(developmentsSection, "\n", " ")
-	
+
 	// Check 2: Minimum 3 branches
 	branchCount := countBranches(developmentsSection)
 	if branchCount < 3 {
@@ -75,7 +82,7 @@ func ValidateDevelopments(md string) ValidationResult {
 			Message: "Developments must have minimum 3 branches, found " + itoa(branchCount),
 		})
 	}
-	
+
 	// Check 3: Each branch has IF-THEN structure
 	ifThenCount := len(ifThenPattern.FindAllString(normalized, -1))
 	if ifThenCount < branchCount {
@@ -84,7 +91,7 @@ func ValidateDevelopments(md string) ValidationResult {
 			Message: "not all branches have **Si [condición]**: structure",
 		})
 	}
-	
+
 	// Check 4: Branches have consequences
 	consecuenciaCount := len(consecuenciaPattern.FindAllString(normalized, -1))
 	if consecuenciaCount < branchCount {
@@ -93,7 +100,7 @@ func ValidateDevelopments(md string) ValidationResult {
 			Message: "not all branches have **Consecuencia:** field",
 		})
 	}
-	
+
 	// Check 5: At least one recovery path
 	recuperacionCount := len(recuperacionPattern.FindAllString(normalized, -1))
 	if recuperacionCount == 0 {
@@ -102,7 +109,7 @@ func ValidateDevelopments(md string) ValidationResult {
 			Message: "no **Recuperación:** paths found - all failures need recovery options",
 		})
 	}
-	
+
 	result.Valid = len(result.Errors) == 0
 	return result
 }
@@ -110,10 +117,10 @@ func ValidateDevelopments(md string) ValidationResult {
 // ValidateMultipleSolutions checks that obstacles have 3+ solution paths
 func ValidateMultipleSolutions(md string) ValidationResult {
 	result := ValidationResult{Valid: true}
-	
+
 	// Normalize for pattern matching
 	normalized := strings.ReplaceAll(md, "\n", " ")
-	
+
 	// Check 1: Stealth option with numeric DC
 	hasStealth := stealthSolutionPattern.MatchString(normalized)
 	hasStealthDC := stealthDCPattern.MatchString(normalized)
@@ -123,7 +130,7 @@ func ValidateMultipleSolutions(md string) ValidationResult {
 			Message: "stealth solution mentioned but no numeric DC provided (e.g., CD 15 Sigilo)",
 		})
 	}
-	
+
 	// Check 2: Social option with numeric DC
 	hasSocial := socialSolutionPattern.MatchString(normalized)
 	hasSocialDC := socialDCPattern.MatchString(normalized)
@@ -133,10 +140,10 @@ func ValidateMultipleSolutions(md string) ValidationResult {
 			Message: "social solution mentioned but no numeric DC provided (e.g., CD 14 Persuasión)",
 		})
 	}
-	
+
 	// Check 3: Combat option
 	hasCombat := combatSolutionPattern.MatchString(normalized)
-	
+
 	// Check 4: At least 2 of 3 solution types present
 	solutionTypes := 0
 	if hasStealth || hasStealthDC {
@@ -148,14 +155,14 @@ func ValidateMultipleSolutions(md string) ValidationResult {
 	if hasCombat {
 		solutionTypes++
 	}
-	
+
 	if solutionTypes < 2 {
 		result.Errors = append(result.Errors, ValidationError{
 			Field:   "solution_variety",
 			Message: "obstacles must offer at least 2 different solution types (stealth/social/combat), found " + itoa(solutionTypes),
 		})
 	}
-	
+
 	// Check 5: No relative DCs (alto/bajo)
 	if relativeDCPattern.MatchString(md) {
 		result.Errors = append(result.Errors, ValidationError{
@@ -163,7 +170,7 @@ func ValidateMultipleSolutions(md string) ValidationResult {
 			Message: "relative DCs (alto/bajo/high/low) are not allowed - use numeric DCs only",
 		})
 	}
-	
+
 	result.Valid = len(result.Errors) == 0
 	return result
 }
@@ -193,13 +200,13 @@ func ValidateBoxedText(md string) ValidationResult {
 		result.Valid = false
 		return result
 	}
-	
+
 	// Extract boxed text sections
 	boxedTextSections := extractBoxedText(md)
-	
+
 	for i, text := range boxedTextSections {
 		wordCount := CountWords(text)
-		
+
 		// Check 2: Word count 50-400 (WotC calibrated)
 		if wordCount < 50 {
 			result.Errors = append(result.Errors, ValidationError{
@@ -213,26 +220,21 @@ func ValidateBoxedText(md string) ValidationResult {
 				Message: "boxed text #" + itoa(i+1) + " has " + itoa(wordCount) + " words, maximum is 400",
 			})
 		}
-		
+
 		// Normalize for pattern matching
 		normalized := strings.ReplaceAll(text, "\n", " ")
-		
-		// Check 3: Second person voice
+
+		// Check 3: Second person voice (style advisory; descriptive
+		// third-person read-aloud prose is accepted).
 		if !secondPersonPattern.MatchString(normalized) {
-			result.Errors = append(result.Errors, ValidationError{
-				Field:   "boxed_text_voice",
-				Message: "boxed text #" + itoa(i+1) + " should use second person (ves, escuchas, sientes)",
-			})
+			result.Warnings = append(result.Warnings, "boxed text #"+itoa(i+1)+" could use second person (ves, escuchas, sientes)")
 		}
-		
-		// Check 4: Present tense
+
+		// Check 4: Present tense (style advisory).
 		if !presentTensePattern.MatchString(normalized) {
-			result.Errors = append(result.Errors, ValidationError{
-				Field:   "boxed_text_tense",
-				Message: "boxed text #" + itoa(i+1) + " should use present tense (está, hay, son)",
-			})
+			result.Warnings = append(result.Warnings, "boxed text #"+itoa(i+1)+" could use present tense (está, hay, son)")
 		}
-		
+
 		// Check 5: No spoilers/mechanics
 		if containsMechanics(text) {
 			result.Errors = append(result.Errors, ValidationError{
@@ -241,7 +243,7 @@ func ValidateBoxedText(md string) ValidationResult {
 			})
 		}
 	}
-	
+
 	result.Valid = len(result.Errors) == 0
 	return result
 }
@@ -249,10 +251,10 @@ func ValidateBoxedText(md string) ValidationResult {
 // ValidateCharacterHooks checks that areas have character hooks
 func ValidateCharacterHooks(md string) ValidationResult {
 	result := ValidationResult{Valid: true}
-	
+
 	// Normalize for pattern matching
 	normalized := strings.ReplaceAll(md, "\n", " ")
-	
+
 	// Check 1: Has character hooks section
 	hookPattern := regexp.MustCompile(`(?i)(character\s+hook|gancho\s+de\s+personaje|hook\s+por\s+background)`)
 	if !hookPattern.MatchString(normalized) {
@@ -262,7 +264,7 @@ func ValidateCharacterHooks(md string) ValidationResult {
 		})
 		return result
 	}
-	
+
 	// Check 2: Minimum 2 hooks
 	hookCount := len(hookPattern.FindAllString(normalized, -1))
 	if hookCount < 2 {
@@ -271,7 +273,7 @@ func ValidateCharacterHooks(md string) ValidationResult {
 			Message: "areas must have minimum 2 character hooks, found " + itoa(hookCount),
 		})
 	}
-	
+
 	// Check 3: Hooks tied to background/class/race/faction
 	backgroundHookPattern := regexp.MustCompile(`(?i)(background|clase|raza|facción|origen)`)
 	if !backgroundHookPattern.MatchString(normalized) {
@@ -280,7 +282,7 @@ func ValidateCharacterHooks(md string) ValidationResult {
 			Message: "character hooks must be tied to background, class, race, or faction",
 		})
 	}
-	
+
 	result.Valid = len(result.Errors) == 0
 	return result
 }
@@ -293,21 +295,21 @@ func extractSectionRegex(md string, pattern *regexp.Regexp) string {
 	if loc == nil {
 		return ""
 	}
-	
+
 	// Extract from heading to next ### or end
 	start := loc[0]
 	nextSection := regexp.MustCompile(`(?m)^#{3,}`).FindStringIndex(md[start+1:])
 	if nextSection == nil {
 		return md[start:]
 	}
-	
+
 	return md[start : start+1+nextSection[0]]
 }
 
 func countBranches(text string) int {
 	// Normalize text for matching (remove newlines)
 	normalized := strings.ReplaceAll(text, "\n", " ")
-	
+
 	count := len(ifThenPattern.FindAllString(normalized, -1))
 	if count == 0 {
 		// Fallback: count numbered items
@@ -326,31 +328,48 @@ func countBranches(text string) int {
 }
 
 func extractBoxedText(md string) []string {
+	lines := strings.Split(md, "\n")
 	var texts []string
-	// Match >> followed by content until next >>, # heading, or end
-	// Note: Using [\s\S]*? instead of (?s:.) for Go regex compatibility
-	pattern := regexp.MustCompile(`>>([\s\S]*?)(?:\n>>|\n#|$)`)
-	matches := pattern.FindAllString(md, -1)
-	for _, m := range matches {
-		texts = append(texts, strings.TrimPrefix(m, ">>"))
+	for i := 0; i < len(lines); i++ {
+		if !boxedTextPattern.MatchString(lines[i]) {
+			continue
+		}
+		var block []string
+		for j := i; j < len(lines); j++ {
+			trimmed := strings.TrimSpace(lines[j])
+			if trimmed == "" {
+				break
+			}
+			if j > i && !strings.HasPrefix(trimmed, ">") {
+				break
+			}
+			stripped := strings.TrimLeft(lines[j], " \t")
+			for strings.HasPrefix(stripped, ">") {
+				stripped = strings.TrimPrefix(stripped, ">")
+			}
+			stripped = strings.TrimPrefix(stripped, " ")
+			block = append(block, stripped)
+		}
+		if len(block) > 0 {
+			texts = append(texts, strings.Join(block, "\n"))
+			i += len(block) - 1
+		}
 	}
 	return texts
 }
 
 func containsMechanics(text string) bool {
-	// Check for DCs, stats, monster names
-	mechanicsPattern := regexp.MustCompile(`(?i)(CD\s*\d+|DC\s*\d+|AC|HP|CR|XP|proficienc|saving throw|skill bonus)`)
 	return mechanicsPattern.MatchString(text)
 }
 
 // ValidateNPCStatLinks checks that NPCs reference stat blocks in bestiary
 func ValidateNPCStatLinks(npcsMD, bestiaryMD string) ValidationResult {
 	result := ValidationResult{Valid: true}
-	
+
 	// Extract NPC names from npcs.md
 	npcNamePattern := regexp.MustCompile(`(?i)###\s+([A-Za-z][A-Za-z\s']+?)\s*\n`)
 	npcMatches := npcNamePattern.FindAllStringSubmatch(npcsMD, -1)
-	
+
 	var npcNames []string
 	for _, m := range npcMatches {
 		name := strings.TrimSpace(m[1])
@@ -358,14 +377,14 @@ func ValidateNPCStatLinks(npcsMD, bestiaryMD string) ValidationResult {
 			npcNames = append(npcNames, name)
 		}
 	}
-	
+
 	// Check each NPC has a stat block reference
 	for _, npcName := range npcNames {
 		// Look for "Ver bestiary.md: [Name]" or "[Name]" in bestiary
 		refPattern := regexp.MustCompile(`(?i)(ver\s+bestiary\.md:\s*` + regexp.QuoteMeta(npcName) + `|` + regexp.QuoteMeta(npcName) + `)`)
-		
+
 		hasRef := refPattern.MatchString(npcsMD) || strings.Contains(bestiaryMD, npcName)
-		
+
 		if !hasRef {
 			result.Errors = append(result.Errors, ValidationError{
 				Field:   "npc_stat_link",
@@ -373,11 +392,11 @@ func ValidateNPCStatLinks(npcsMD, bestiaryMD string) ValidationResult {
 			})
 		}
 	}
-	
+
 	// Check for stat blocks in bestiary without corresponding NPC
 	bestiaryNPCPattern := regexp.MustCompile(`(?i)###\s+([A-Za-z][A-Za-z\s']+?)\s*\n.*?\*[A-Z][a-z]+\s+(male|female|neutral)\s+`)
 	bestiaryMatches := bestiaryNPCPattern.FindAllStringSubmatch(bestiaryMD, -1)
-	
+
 	for _, m := range bestiaryMatches {
 		name := strings.TrimSpace(m[1])
 		found := false
@@ -387,12 +406,12 @@ func ValidateNPCStatLinks(npcsMD, bestiaryMD string) ValidationResult {
 				break
 			}
 		}
-		
+
 		if !found {
 			result.Warnings = append(result.Warnings, fmt.Sprintf("Stat block '%s' in bestiary has no corresponding NPC in npcs.md", name))
 		}
 	}
-	
+
 	result.Valid = len(result.Errors) == 0
 	return result
 }
@@ -400,24 +419,24 @@ func ValidateNPCStatLinks(npcsMD, bestiaryMD string) ValidationResult {
 // ValidateNPCWordCount checks that NPCs meet WotC word count standards
 func ValidateNPCWordCount(npcsMD string) ValidationResult {
 	result := ValidationResult{Valid: true}
-	
+
 	// Split by NPC sections
 	sections := regexp.MustCompile(`(?m)^###\s+`).Split(npcsMD, -1)
-	
+
 	for i, section := range sections {
 		if i == 0 {
 			continue // Skip content before first NPC
 		}
-		
+
 		lines := strings.Split(section, "\n")
 		npcName := strings.TrimSpace(lines[0])
 		wordCount := CountWords(section)
-		
+
 		// Determine if major or minor NPC
 		isMajor := strings.Contains(strings.ToLower(section), "apariencia física") ||
 			strings.Contains(strings.ToLower(section), "personalidad") ||
 			strings.Contains(strings.ToLower(section), "secretos")
-		
+
 		if isMajor {
 			if wordCount < 500 {
 				result.Errors = append(result.Errors, ValidationError{
@@ -437,7 +456,7 @@ func ValidateNPCWordCount(npcsMD string) ValidationResult {
 			}
 		}
 	}
-	
+
 	result.Valid = len(result.Errors) == 0
 	return result
 }

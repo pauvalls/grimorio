@@ -3,9 +3,11 @@ package consolidation
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // EntityResolver detects similar entity name variants and unifies them.
@@ -66,10 +68,10 @@ func (r *EntityResolver) Analyze(ctx context.Context, files []CampaignFile) (*An
 		} else if score < r.threshold {
 			// Ambiguous: ask user/agent.
 			result.Questions = append(result.Questions, domainQuestion{
-				ID:      fmt.Sprintf("entity-%s-%s", sanitizeID(cluster[0]), sanitizeID(cluster[1])),
-				Rule:    result.Rule,
+				ID:       fmt.Sprintf("entity-%s-%s", sanitizeID(cluster[0]), sanitizeID(cluster[1])),
+				Rule:     result.Rule,
 				Question: fmt.Sprintf("Are '%s' and '%s' the same entity?", cluster[0], cluster[1]),
-				Options: []string{cluster[0], cluster[1], "keep_both"},
+				Options:  []string{cluster[0], cluster[1], "keep_both"},
 				Context: map[string]string{
 					"canonical_suggestion": canonical,
 					"similarity":           fmt.Sprintf("%.2f", score),
@@ -116,26 +118,124 @@ func (r *EntityResolver) CanonicalMap(files []CampaignFile) map[string]string {
 
 func (r *EntityResolver) extractNames(files []CampaignFile) []string {
 	var names []string
-	headingRe := regexp.MustCompile(`^#{1,3}\s+(.+)$`)
-	boldRe := regexp.MustCompile(`\*\*([A-Z][A-Za-z\s'-]+?)\*\*`)
+	headingRe := regexp.MustCompile(`^(#{1,6})\s+(.*?)\s*#*\s*$`)
+	hNumberRe := regexp.MustCompile(`(?i)^h\d`)
 
 	for _, f := range files {
+		if isGeneratedPath(f.RelPath) {
+			continue
+		}
+		minLevel, maxLevel := allowedHeadingLevels(f.RelPath)
 		lines := strings.Split(f.Content, "\n")
 		for _, line := range lines {
-			if m := headingRe.FindStringSubmatch(line); m != nil {
-				name := strings.TrimSpace(m[1])
-				if n := cleanName(name); n != "" {
-					names = append(names, n)
-				}
+			m := headingRe.FindStringSubmatch(line)
+			if m == nil {
+				continue
 			}
-		}
-		for _, m := range boldRe.FindAllStringSubmatch(f.Content, -1) {
-			if n := cleanName(m[1]); n != "" {
+			level := len(m[1])
+			if level < minLevel || level > maxLevel {
+				continue
+			}
+			name := strings.TrimSpace(m[2])
+			if name == "" || isGenericHeading(name, hNumberRe) {
+				continue
+			}
+			if n := cleanName(name); n != "" {
 				names = append(names, n)
 			}
 		}
 	}
 	return names
+}
+
+// isGeneratedPath reports whether a campaign-relative path lives in a
+// generated or non-prose directory that should not contribute entity names.
+func isGeneratedPath(relPath string) bool {
+	segments := strings.Split(filepath.ToSlash(relPath), "/")
+	if len(segments) <= 1 {
+		return false
+	}
+	for _, seg := range segments[:len(segments)-1] {
+		switch strings.ToLower(seg) {
+		case "state", "tables", "handouts", "maps", ".draft", "assets":
+			return true
+		}
+	}
+	return false
+}
+
+func allowedHeadingLevels(relPath string) (int, int) {
+	segments := strings.Split(filepath.ToSlash(relPath), "/")
+	if len(segments) <= 1 {
+		return 1, 1
+	}
+	hasDir := func(name string) bool {
+		for _, seg := range segments[:len(segments)-1] {
+			if strings.EqualFold(seg, name) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case hasDir("npcs"):
+		return 1, 3
+	case hasDir("bestiary"):
+		return 2, 2
+	case hasDir("characters"):
+		return 1, 1
+	case hasDir("factions"):
+		return 2, 3
+	case hasDir("quests"):
+		return 1, 2
+	default:
+		return 1, 1
+	}
+}
+
+var genericHeadingPrefixes = []string{
+	"área", "area", "capítulo", "capitulo", "chapter",
+	"encuentro", "encounter", "apéndice", "apendice", "appendix",
+	"handout", "tabla", "table", "tesoro", "treasure",
+	"hoard-", "ind-",
+	"sesión", "sesion", "session", "escena", "scene",
+	"cómo", "notas", "guía", "guia", "resumen", "objetivos",
+	"consecuencias", "desarrollo", "ganchos",
+	"pnj", "npc", "monstruos", "facciones", "encuentros", "tesoros",
+	"recuento", "índice", "indice", "antes de", "trasfondo", "bienvenida",
+	"rasgos", "si el grupo", "los personajes", "qué", "nace el",
+	"character", "suggested", "safety", "tone", "house rules",
+	"campaign information", "shock points", "timeline", "traits",
+	"actions", "reactions", "legendary actions", "structured tactics",
+	"description and lore", "weaknesses", "locked entities",
+	"historia", "history", "apariencia", "personalidad", "voz",
+	"secretos", "diálogo", "dialogo", "mapa táctico", "mapa tactico",
+	"objetivo", "recompensa", "resolución", "resolucion",
+	"enemigos y desafíos", "enemigos y desafios",
+	"desarrollo ronda a ronda", "condiciones ambientales",
+}
+
+func isGenericHeading(name string, hNumberRe *regexp.Regexp) bool {
+	if strings.ContainsAny(name, ":—–|`") {
+		return true
+	}
+	runes := []rune(strings.TrimSpace(name))
+	if len(runes) == 0 {
+		return true
+	}
+	if unicode.IsDigit(runes[0]) {
+		return true
+	}
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if hNumberRe.MatchString(lower) {
+		return true
+	}
+	for _, prefix := range genericHeadingPrefixes {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *EntityResolver) uniqueNames(names []string) []string {
