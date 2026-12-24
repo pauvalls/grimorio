@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image/png"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -230,6 +231,44 @@ func TestFlowchartService_GenerateMermaid_FromActRepo(t *testing.T) {
 	}
 	if !strings.Contains(mermaid, "The Twist") {
 		t.Fatalf("expected second act title from act repo, got: %s", mermaid)
+	}
+}
+
+func TestFlowchartService_GenerateMermaid_ChaptersFallback(t *testing.T) {
+	ctx := context.Background()
+	canonRepo := repository.NewMemoryCanonRepository()
+	baseDir := t.TempDir()
+	chaptersDir := filepath.Join(baseDir, "chapters-campaign", "chapters")
+	if err := os.MkdirAll(chaptersDir, 0755); err != nil {
+		t.Fatalf("mkdir chapters: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(chaptersDir, "chapter_00.md"), []byte("# Capítulo 0: La noche sin campana\n\nTexto.\n"), 0644); err != nil {
+		t.Fatalf("write chapter 0: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(chaptersDir, "chapter_01.md"), []byte("# Capítulo 1: La Corona\n\nTexto.\n"), 0644); err != nil {
+		t.Fatalf("write chapter 1: %v", err)
+	}
+
+	doc := &domain.CanonDocument{
+		SchemaVersion: domain.SchemaVersionV2,
+		CampaignID:    "chapters-campaign",
+		Entities:      []domain.CanonEntity{},
+	}
+	_ = canonRepo.Save("chapters-campaign", doc)
+
+	svc := NewFlowchartService(canonRepo, nil, baseDir)
+	mermaid, err := svc.GenerateMermaid(ctx, "chapters-campaign", "overview")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, want := range []string{"chapter-00", "chapter-01", "Capítulo 0: La noche sin campana", "Capítulo 1: La Corona", "chapter-00 --> chapter-01"} {
+		if !strings.Contains(mermaid, want) {
+			t.Fatalf("expected %q in mermaid, got:\n%s", want, mermaid)
+		}
+	}
+
+	if _, err := svc.GeneratePNG(ctx, "chapters-campaign", "overview"); err != nil {
+		t.Fatalf("expected chapter fallback PNG to render: %v", err)
 	}
 }
 

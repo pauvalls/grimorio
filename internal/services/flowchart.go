@@ -44,7 +44,7 @@ func (s *FlowchartService) GenerateMermaid(ctx context.Context, campaignID strin
 
 	nodes := s.buildNodes(ctx, campaignID, doc, detailLevel)
 	if len(nodes) == 0 {
-		return "", fmt.Errorf("campaign has no acts to chart")
+		return "", fmt.Errorf("campaign has no acts or chapters to chart")
 	}
 
 	var sb strings.Builder
@@ -83,7 +83,7 @@ func (s *FlowchartService) GeneratePNG(ctx context.Context, campaignID string, d
 	}
 	nodes := s.buildNodes(ctx, campaignID, doc, detailLevel)
 	if len(nodes) == 0 {
-		return nil, fmt.Errorf("campaign has no acts to chart")
+		return nil, fmt.Errorf("campaign has no acts or chapters to chart")
 	}
 	rasterNodes := make([]raster.FlowchartNode, 0, len(nodes))
 	for _, n := range nodes {
@@ -188,6 +188,11 @@ func (s *FlowchartService) buildNodes(ctx context.Context, campaignID string, do
 		}
 	}
 
+	// Fallback for modern campaigns that store chapters/ instead of acts/.
+	if len(nodeMap) == 0 && s.baseDir != "" {
+		s.addChapterNodes(campaignID, nodeMap)
+	}
+
 	// If overview, only return act nodes with inter-act relationships
 	if detailLevel == "overview" {
 		for id, node := range nodeMap {
@@ -267,6 +272,74 @@ func (s *FlowchartService) buildNodes(ctx context.Context, campaignID string, do
 	}
 	sort.Slice(nodes, func(i, j int) bool { return nodes[i].ID < nodes[j].ID })
 	return nodes
+}
+
+// addChapterNodes derives act-style nodes from chapters/chapter_*.md files.
+// Campaigns generated after the acts→chapters migration have no acts/ dir;
+// this keeps the flowchart usable for them.
+func (s *FlowchartService) addChapterNodes(campaignID string, nodeMap map[string]domain.FlowchartNode) {
+	chaptersDir := filepath.Join(s.baseDir, campaignID, "chapters")
+	entries, err := os.ReadDir(chaptersDir)
+	if err != nil {
+		return
+	}
+	var names []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasPrefix(name, "chapter_") && strings.HasSuffix(strings.ToLower(name), ".md") {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+
+	for i, name := range names {
+		content, err := os.ReadFile(filepath.Join(chaptersDir, name))
+		if err != nil {
+			continue
+		}
+		title := fmt.Sprintf("Chapter %d", i+1)
+		for _, line := range strings.Split(string(content), "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "# ") {
+				title = strings.TrimSpace(strings.TrimPrefix(line, "# "))
+				break
+			}
+		}
+		number := chapterNumberFromFilename(name)
+		if number < 0 {
+			number = i
+		}
+		nodeID := sanitizeNodeID(fmt.Sprintf("chapter-%02d", number))
+		node := domain.FlowchartNode{ID: nodeID, Label: title, Type: "act"}
+		if i > 0 {
+			prevName := names[i-1]
+			prevNumber := chapterNumberFromFilename(prevName)
+			if prevNumber < 0 {
+				prevNumber = i - 1
+			}
+			node.Dependencies = append(node.Dependencies, sanitizeNodeID(fmt.Sprintf("chapter-%02d", prevNumber)))
+		}
+		nodeMap[nodeID] = node
+	}
+}
+
+func chapterNumberFromFilename(name string) int {
+	base := strings.TrimSuffix(name, filepath.Ext(name))
+	base = strings.TrimPrefix(base, "chapter_")
+	if base == "" {
+		return -1
+	}
+	n := 0
+	for _, r := range base {
+		if r < '0' || r > '9' {
+			return -1
+		}
+		n = n*10 + int(r-'0')
+	}
+	return n
 }
 
 func sanitizeNodeID(id string) string {
