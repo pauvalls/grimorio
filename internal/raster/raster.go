@@ -305,7 +305,7 @@ func drawDiamond(img *image.RGBA, cx, cy, r float64, col rgb) {
 
 func encodePNG(img image.Image) ([]byte, error) {
 	var buf bytes.Buffer
-	enc := png.Encoder{CompressionLevel: png.BestCompression}
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
 	if err := enc.Encode(&buf, img); err != nil {
 		return nil, err
 	}
@@ -386,9 +386,9 @@ func paletteFor(style svg.MapStyle) mapPalette {
 	switch style {
 	case svg.MapStyleLandscape:
 		return mapPalette{
-			BG: c(0x1c, 0x2a, 0x1b, 255), BG2: c(0x24, 0x37, 0x24, 255), Grid: rgba(200, 220, 160, 0.16),
-			Wall: c(0x23, 0x32, 0x1e, 255), WallLight: c(0x6b, 0x8a, 0x4f, 255),
-			Floor: c(0x4a, 0x67, 0x3f, 255), FloorAlt: c(0x5b, 0x7a, 0x49, 255),
+			BG: c(0x2b, 0x3d, 0x28, 255), BG2: c(0x35, 0x48, 0x2f, 255), Grid: rgba(200, 220, 160, 0.16),
+			Wall: c(0x2e, 0x3d, 0x25, 255), WallLight: c(0x6b, 0x8a, 0x4f, 255),
+			Floor: c(0x4b, 0x62, 0x42, 255), FloorAlt: c(0x57, 0x70, 0x4b, 255),
 			Accent: c(0x8f, 0xd0, 0x6a, 255), Gold: c(0xd7, 0xbe, 0x78, 255),
 			Ink: c(0x1b, 0x21, 0x16, 255), Cream: c(0xf4, 0xf0, 0xdf, 255),
 			Path: c(0x9c, 0x7a, 0x4f, 255), PathEdge: c(0x5f, 0x49, 0x2f, 255),
@@ -404,7 +404,7 @@ func paletteFor(style svg.MapStyle) mapPalette {
 			Accent: c(0xe0, 0xa6, 0x4f, 255), Gold: c(0xe4, 0xc1, 0x72, 255),
 			Ink: c(0x2c, 0x1e, 0x14, 255), Cream: c(0xfa, 0xf5, 0xe8, 255),
 			Path: c(0xb8, 0xa6, 0x8c, 255), PathEdge: c(0x6d, 0x5d, 0x4c, 255),
-			RoofA: c(0x9c, 0x4f, 0x3d, 255), RoofB: c(0x5a, 0x6f, 0x80, 255),
+			RoofA: c(0x88, 0x4a, 0x3a, 255), RoofB: c(0x4f, 0x5e, 0x6d, 255),
 			Foliage: c(0x4d, 0x6b, 0x3d, 255), Trunk: c(0x54, 0x3a, 0x26, 255),
 			Water: c(0x4c, 0x7f, 0x93, 255), Shadow: c(0, 0, 0, 140),
 		}
@@ -462,19 +462,24 @@ func GenerateBattleMapPNG(cfg svg.BattleMapConfig) ([]byte, error) {
 
 	drawBackground(img, W, H, pal, rng)
 	drawGroundTexture(img, W, H, cfg.Style, pal, rng)
-	drawGrid(img, W, H, gs, pal)
-	drawMapBorder(img, W, H, pal)
 
-	for _, corr := range corridors {
-		drawCorridor(img, corr, cfg, gs, pal, rng)
+	// City buildings are separated by streets and walls, not linked by
+	// interior corridor tubes. Dungeon/landscape layouts keep only the MST
+	// connections so extra loop corridors cannot overlap into pipe-like bundles.
+	if cfg.Style != svg.MapStyleCity {
+		if len(rooms) > 1 && len(corridors) > len(rooms)-1 {
+			corridors = corridors[:len(rooms)-1]
+		}
+		for _, corr := range corridors {
+			drawCorridor(img, corr, cfg, gs, pal, rng)
+		}
 	}
 	for _, room := range rooms {
 		drawRoom(img, room, cfg, gs, pal, rng, scale)
 	}
-	for _, room := range rooms {
-		drawRoomLabel(img, room, gs, pal, scale)
-	}
-	drawMapDecorations(img, W, H, cfg, gs, pal, len(rooms), seed)
+	// VTT-ready maps omit titles, labels, legends, compass and decorative
+	// frames; only the optional square grid overlays the terrain.
+	drawGrid(img, W, H, gs, pal)
 	finishPainterly(img, rng)
 	return encodePNG(img)
 }
@@ -514,6 +519,17 @@ func drawBackground(img *image.RGBA, W, H int, pal mapPalette, rng *rand.Rand) {
 func drawGroundTexture(img *image.RGBA, W, H int, style svg.MapStyle, pal mapPalette, rng *rand.Rand) {
 	switch style {
 	case svg.MapStyleCity:
+		// Broad paved avenues that separate the building blocks.
+		for y := 150; y < H-80; y += 170 {
+			fillRect(img, 0, float64(y), float64(W), 44, withAlpha(pal.Path, 0.09))
+			fillRect(img, 0, float64(y)-2, float64(W), 2, withAlpha(pal.PathEdge, 0.25))
+			fillRect(img, 0, float64(y)+44, float64(W), 2, withAlpha(pal.PathEdge, 0.25))
+		}
+		for x := 190; x < W-120; x += 210 {
+			fillRect(img, float64(x), 0, 38, float64(H), withAlpha(pal.Path, 0.07))
+			fillRect(img, float64(x)-2, 0, 2, float64(H), withAlpha(pal.PathEdge, 0.2))
+			fillRect(img, float64(x)+38, 0, 2, float64(H), withAlpha(pal.PathEdge, 0.2))
+		}
 		// Cobbled streets and scattered paving/weather marks.
 		step := 46
 		for y := 0; y < H; y += step {
@@ -597,62 +613,164 @@ func roomRect(room svg.Room, gs int) (x, y, w, h float64) {
 	return float64(room.X * gs), float64(room.Y * gs), float64(room.W * gs), float64(room.H * gs)
 }
 
-func drawCorridor(img *image.RGBA, corr svg.Corridor, cfg svg.BattleMapConfig, gs int, pal mapPalette, rng *rand.Rand) {
+// organicBlobPoints builds a closed, irregular polygon around a center. Used
+// instead of rounded rectangles so caverns, clearings and buildings read as
+// natural shapes rather than modular diagram tiles.
+func organicBlobPoints(cx, cy, rx, ry, seed, wobble float64) []pt {
+	const n = 36
+	points := make([]pt, 0, n)
+	for i := 0; i < n; i++ {
+		a := 2 * math.Pi * float64(i) / n
+		r := 1 + wobble*(0.55*math.Sin(3*a+seed)+0.3*math.Sin(5*a+seed*1.7)+0.15*math.Sin(7*a+seed*0.31))
+		if r < 0.72 {
+			r = 0.72
+		}
+		points = append(points, pt{
+			X: cx + math.Cos(a)*rx*r,
+			Y: cy + math.Sin(a)*ry*r,
+		})
+	}
+	return points
+}
+
+func pointInPolygon(x, y float64, poly []pt) bool {
+	inside := false
+	j := len(poly) - 1
+	for i := 0; i < len(poly); i++ {
+		xi, yi := poly[i].X, poly[i].Y
+		xj, yj := poly[j].X, poly[j].Y
+		if (yi > y) != (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi)+xi {
+			inside = !inside
+		}
+		j = i
+	}
+	return inside
+}
+
+func randomPointInPoly(poly []pt, x, y, w, h float64, rng *rand.Rand) (float64, float64, bool) {
+	if w <= 0 || h <= 0 {
+		return 0, 0, false
+	}
+	for i := 0; i < 24; i++ {
+		px := x + rng.Float64()*w
+		py := y + rng.Float64()*h
+		if pointInPolygon(px, py, poly) {
+			return px, py, true
+		}
+	}
+	return 0, 0, false
+}
+
+func strokePolygon(img *image.RGBA, poly []pt, width float64, col rgb) {
+	if len(poly) < 2 {
+		return
+	}
+	for i := 0; i < len(poly); i++ {
+		a := poly[i]
+		b := poly[(i+1)%len(poly)]
+		drawThickLine(img, a.X, a.Y, b.X, b.Y, width, col)
+	}
+}
+
+func offsetPoly(poly []pt, dx, dy float64) []pt {
+	out := make([]pt, len(poly))
+	for i, p := range poly {
+		out[i] = pt{X: p.X + dx, Y: p.Y + dy}
+	}
+	return out
+}
+
+func corridorWaypoints(corr svg.Corridor, style svg.MapStyle, gs int) []pt {
 	x1, y1 := float64(corr.X1*gs), float64(corr.Y1*gs)
 	x2, y2 := float64(corr.X2*gs), float64(corr.Y2*gs)
+	if style == svg.MapStyleLandscape {
+		dx, dy := x2-x1, y2-y1
+		length := math.Hypot(dx, dy)
+		if length < 1 {
+			return []pt{{x1, y1}, {x2, y2}}
+		}
+		// Gentle bend for a natural trail instead of a ruler-straight tube.
+		off := math.Min(18, length*0.08)
+		px, py := -dy/length*off, dx/length*off
+		return []pt{
+			{x1, y1},
+			{x1 + dx*0.35 + px, y1 + dy*0.35 + py},
+			{x1 + dx*0.7 - px*0.6, y1 + dy*0.7 - py*0.6},
+			{x2, y2},
+		}
+	}
+	// Orthogonal hallway: clear right-angle turns, no diagonal pipe crossings.
+	if math.Abs(x2-x1) >= math.Abs(y2-y1) {
+		return []pt{{x1, y1}, {x2, y1}, {x2, y2}}
+	}
+	return []pt{{x1, y1}, {x1, y2}, {x2, y2}}
+}
+
+func drawPolylineThick(img *image.RGBA, pts []pt, width float64, col rgb) {
+	for i := 0; i+1 < len(pts); i++ {
+		drawThickLine(img, pts[i].X, pts[i].Y, pts[i+1].X, pts[i+1].Y, width, col)
+	}
+}
+
+func drawCorridor(img *image.RGBA, corr svg.Corridor, cfg svg.BattleMapConfig, gs int, pal mapPalette, rng *rand.Rand) {
+	pts := corridorWaypoints(corr, cfg.Style, gs)
 	cw := float64(gs) / 2
 	if cw < 18 {
 		cw = 18
 	}
-	// shadow
-	drawThickLine(img, x1+3, y1+4, x2+3, y2+4, cw+14, withAlpha(pal.Shadow, 0.55))
 	switch cfg.Style {
 	case svg.MapStyleLandscape:
-		drawThickLine(img, x1, y1, x2, y2, cw+10, pal.PathEdge)
-		drawThickLine(img, x1, y1, x2, y2, cw, pal.Path)
-		length := math.Hypot(x2-x1, y2-y1)
-		steps := int(length / 26)
-		for i := 1; i < steps; i++ {
-			t := float64(i) / float64(steps)
-			cx := x1 + (x2-x1)*t + float64(rng.Intn(10)-5)
-			cy := y1 + (y2-y1)*t + float64(rng.Intn(10)-5)
-			fillRoundedRect(img, cx-7, cy-4, 14, 8, 4, withAlpha(pal.FloorAlt, 0.7))
+		drawPolylineThick(img, offsetPoints(pts, 3, 4), cw+10, withAlpha(pal.Shadow, 0.45))
+		drawPolylineThick(img, pts, cw+10, pal.PathEdge)
+		drawPolylineThick(img, pts, cw, pal.Path)
+		drawPolylineThick(img, pts, cw-10, withAlpha(pal.FloorAlt, 0.5))
+		for i := 0; i+1 < len(pts); i++ {
+			a, b := pts[i], pts[i+1]
+			length := math.Hypot(b.X-a.X, b.Y-a.Y)
+			steps := int(length / 24)
+			for s := 1; s < steps; s++ {
+				t := float64(s) / float64(steps)
+				cx := a.X + (b.X-a.X)*t + float64(rng.Intn(10)-5)
+				cy := a.Y + (b.Y-a.Y)*t + float64(rng.Intn(10)-5)
+				fillRoundedRect(img, cx-7, cy-4, 14, 8, 4, withAlpha(pal.FloorAlt, 0.75))
+				if rng.Intn(3) == 0 {
+					fillCircle(img, cx+float64(rng.Intn(20)-10), cy+float64(rng.Intn(20)-10), float64(rng.Intn(4)+2), withAlpha(pal.Foliage, 0.8))
+				}
+			}
 		}
-		// foliage edges
-		for i := 0; i <= 8; i++ {
-			t := float64(i) / 8
-			cx, cy := x1+(x2-x1)*t, y1+(y2-y1)*t
-			fillCircle(img, cx+float64(rng.Intn(14)-7), cy+float64(rng.Intn(14)-7), float64(rng.Intn(4)+2), withAlpha(pal.Foliage, 0.8))
-		}
-	case svg.MapStyleCity:
-		drawThickLine(img, x1, y1, x2, y2, cw+12, pal.PathEdge)
-		drawThickLine(img, x1, y1, x2, y2, cw+4, pal.Path)
-		drawThickLine(img, x1, y1, x2, y2, 2, withAlpha(pal.Cream, 0.35))
-		length := math.Hypot(x2-x1, y2-y1)
-		steps := int(length / 24)
-		for i := 0; i < steps; i++ {
-			t := float64(i) / float64(maxInt(1, steps))
-			cx, cy := x1+(x2-x1)*t, y1+(y2-y1)*t
-			fillCircle(img, cx+float64(rng.Intn(12)-6), cy+float64(rng.Intn(12)-6), 2, withAlpha(pal.Wall, 0.35))
-		}
-		drawGlowLamp(img, x1, y1, pal)
-		drawGlowLamp(img, x2, y2, pal)
 	default:
-		drawThickLine(img, x1, y1, x2, y2, cw+14, pal.Wall)
-		drawThickLine(img, x1, y1, x2, y2, cw, pal.Path)
-		drawThickLine(img, x1, y1, x2, y2, cw-8, withAlpha(pal.PathEdge, 0.8))
-		drawThickLine(img, x1, y1, x2, y2, cw-14, withAlpha(pal.Path, 0.75))
-		length := math.Hypot(x2-x1, y2-y1)
-		steps := int(length / 30)
-		for i := 0; i <= steps; i++ {
-			t := float64(i) / float64(maxInt(1, steps))
-			cx, cy := x1+(x2-x1)*t, y1+(y2-y1)*t
-			fillCircle(img, cx, cy, 2, withAlpha(pal.WallLight, 0.35))
+		// Dungeon hallway: dark wall thickness + flagstone floor, with seams.
+		drawPolylineThick(img, offsetPoints(pts, 2, 3), cw+14, withAlpha(pal.Shadow, 0.4))
+		drawPolylineThick(img, pts, cw+14, pal.Wall)
+		drawPolylineThick(img, pts, cw, pal.Floor)
+		drawPolylineThick(img, pts, cw-8, mix(pal.Floor, pal.FloorAlt, 0.45))
+		for i := 0; i+1 < len(pts); i++ {
+			a, b := pts[i], pts[i+1]
+			dx, dy := b.X-a.X, b.Y-a.Y
+			length := math.Hypot(dx, dy)
+			if length < 8 {
+				continue
+			}
+			nx, ny := -dy/length, dx/length
+			steps := int(length / 26)
+			for s := 1; s < steps; s++ {
+				t := float64(s) / float64(steps)
+				cx, cy := a.X+dx*t, a.Y+dy*t
+				fillRect(img, cx-nx*cw*0.45, cy-ny*cw*0.45, 1.2, cw*0.9, withAlpha(pal.Wall, 0.3))
+				if rng.Intn(4) == 0 {
+					fillCircle(img, cx+nx*float64(rng.Intn(10)-5), cy+ny*float64(rng.Intn(10)-5), 1.5, withAlpha(pal.WallLight, 0.3))
+				}
+			}
 		}
-		// Doors at connections
-		drawDoorGlyph(img, x1, y1, pal, rng)
-		drawDoorGlyph(img, x2, y2, pal, rng)
 	}
+}
+
+func offsetPoints(pts []pt, dx, dy float64) []pt {
+	out := make([]pt, len(pts))
+	for i, p := range pts {
+		out[i] = pt{X: p.X + dx, Y: p.Y + dy}
+	}
+	return out
 }
 
 func drawGlowLamp(img *image.RGBA, x, y float64, pal mapPalette) {
@@ -661,12 +779,6 @@ func drawGlowLamp(img *image.RGBA, x, y float64, pal mapPalette) {
 	fillCircle(img, x, y, 12, withAlpha(pal.Accent, 0.18))
 	fillCircle(img, x, y, 6, withAlpha(pal.Accent, 0.45))
 	fillCircle(img, x, y, 3, pal.Gold)
-}
-
-func drawDoorGlyph(img *image.RGBA, x, y float64, pal mapPalette, rng *rand.Rand) {
-	fillRoundedRect(img, x-10, y-10, 20, 20, 4, pal.Wall)
-	strokeRoundedRect(img, x-9, y-9, 18, 18, 3, 2, pal.Gold)
-	fillCircle(img, x+float64(rng.Intn(5)-2), y+float64(rng.Intn(5)-2), 2, pal.Accent)
 }
 
 func drawRoom(img *image.RGBA, room svg.Room, cfg svg.BattleMapConfig, gs int, pal mapPalette, rng *rand.Rand, scale int) {
@@ -686,214 +798,178 @@ func drawRoom(img *image.RGBA, room svg.Room, cfg svg.BattleMapConfig, gs int, p
 }
 
 func drawDungeonRoom(img *image.RGBA, x, y, w, h float64, pal mapPalette, rng *rand.Rand, scale, gs int) {
+	cx, cy := x+w/2, y+h/2
 	wall := float64(6 * scale)
-	fillRoundedRect(img, x-wall, y-wall, w+wall*2, h+wall*2, 12, pal.Wall)
-	fillRoundedRect(img, x-wall+2, y-wall+2, w+wall*2-4, h+wall*2-4, 9, mix(pal.WallLight, pal.Wall, 0.25))
-	// Stone seams around the wall thickness.
-	seam := float64(14 * scale)
-	for sx := x - wall + seam; sx < x+w+wall-seam; sx += seam {
-		fillRect(img, sx, y-wall+2, 1.5, wall*2-4, withAlpha(pal.Wall, 0.45))
-		fillRect(img, sx-2, y-wall+2, 1, wall*2-4, withAlpha(pal.Cream, 0.08))
-	}
-	for sy := y - wall + seam; sy < y+h+wall-seam; sy += seam {
-		fillRect(img, x-wall+2, sy, wall*2-4, 1.5, withAlpha(pal.Wall, 0.45))
-		fillRect(img, x-wall+2, sy-2, wall*2-4, 1, withAlpha(pal.Cream, 0.08))
-	}
-	fillRoundedRect(img, x, y, w, h, 7, pal.Floor)
-	// Layered inner shadow from the walls.
-	for i := 0; i < 8; i++ {
-		fillRoundedRect(img, x+float64(i), y+float64(i), w-float64(i)*2, h-float64(i)*2, 6, withAlpha(pal.Shadow, 0.045))
-	}
-	// Flagstone tiles with per-tile tonal variation.
-	tile := float64(gs) / 2
-	for ty := y; ty < y+h; ty += tile {
-		for tx := x; tx < x+w; tx += tile {
-			tw := math.Min(tile, x+w-tx)
-			th := math.Min(tile, y+h-ty)
-			if tw < 4 || th < 4 {
-				continue
-			}
-			shade := mix(pal.Floor, pal.FloorAlt, float64(rng.Intn(100))/130)
-			fillRect(img, tx+1, ty+1, tw-2, th-2, shade)
-			fillRect(img, tx+1, ty+1, tw-2, 1, withAlpha(pal.Cream, 0.075))
-			fillRect(img, tx+1, ty+1, 1, th-2, withAlpha(pal.Cream, 0.055))
-			fillRect(img, tx+1, ty+th-2, tw-2, 1.2, withAlpha(pal.Wall, 0.32))
-			fillRect(img, tx+tw-2, ty+1, 1.2, th-2, withAlpha(pal.Wall, 0.32))
+	seed := rng.Float64() * 40
+	wallPoly := organicBlobPoints(cx, cy, w/2+wall*1.7, h/2+wall*1.7, seed, 0.10)
+	floorPoly := organicBlobPoints(cx, cy, w/2, h/2, seed+3.1, 0.13)
+	fillPolygon(img, offsetPoly(wallPoly, 4, 5), withAlpha(pal.Shadow, 0.6))
+	fillPolygon(img, wallPoly, pal.Wall)
+	strokePolygon(img, wallPoly, 2.6, mix(pal.WallLight, pal.Wall, 0.55))
+	fillPolygon(img, floorPoly, pal.Floor)
+	strokePolygon(img, floorPoly, 8, withAlpha(pal.Shadow, 0.2))
+	// Irregular flagstone patches scattered inside the cave chamber.
+	for i := 0; i < 9+int(w*h/22000); i++ {
+		px, py, ok := randomPointInPoly(floorPoly, x, y, w, h, rng)
+		if !ok {
+			continue
 		}
+		size := float64(rng.Intn(24) + 14)
+		shade := mix(pal.Floor, pal.FloorAlt, 0.25+rng.Float64()*0.55)
+		fillRoundedRect(img, px-size/2, py-size*0.35, size, size*0.65, 2.5, shade)
+		strokeRoundedRect(img, px-size/2, py-size*0.35, size, size*0.65, 2.5, 1.1, withAlpha(pal.Wall, 0.32))
 	}
-	// Cracks, damp patches and moss
-	for i := 0; i < 5+int(w*h/14000); i++ {
-		sx := x + 12 + float64(rng.Intn(maxInt(1, int(w-24))))
-		sy := y + 12 + float64(rng.Intn(maxInt(1, int(h-24))))
+	// Cracks, damp patches and moss stay inside the chamber outline.
+	for i := 0; i < 10+int(w*h/16000); i++ {
+		sx, sy, ok := randomPointInPoly(floorPoly, x, y, w, h, rng)
+		if !ok {
+			continue
+		}
 		ex := sx + float64(rng.Intn(28)-14)
 		ey := sy + float64(rng.Intn(28)-14)
-		drawThickLine(img, sx, sy, ex, ey, 1.2, withAlpha(pal.Wall, 0.55))
-		if rng.Intn(2) == 0 {
-			drawThickLine(img, sx, sy, sx+float64(rng.Intn(10)-5), sy+float64(rng.Intn(12)+4), 0.8, withAlpha(pal.Wall, 0.38))
+		drawThickLine(img, sx, sy, ex, ey, 1.2, withAlpha(pal.Wall, 0.5))
+		if rng.Intn(3) == 0 {
+			mx, my, mok := randomPointInPoly(floorPoly, x, y, w, h, rng)
+			if mok {
+				fillCircle(img, mx, my, float64(rng.Intn(15)+8), withAlpha(c(0x3f, 0x66, 0x35, 255), 0.15))
+			}
 		}
 	}
-	for i := 0; i < 2+int(w*h/26000); i++ {
-		px := x + 16 + float64(rng.Intn(maxInt(1, int(w-32))))
-		py := y + 16 + float64(rng.Intn(maxInt(1, int(h-32))))
-		fillCircle(img, px, py, float64(rng.Intn(14)+7), withAlpha(c(0x3f, 0x66, 0x35, 255), 0.16))
-		fillCircle(img, px+3, py-2, float64(rng.Intn(7)+4), withAlpha(c(0x2f, 0x51, 0x29, 255), 0.18))
-	}
-	// Pillars in corners
-	for _, c := range []pt{{x + 18, y + 18}, {x + w - 18, y + 18}, {x + 18, y + h - 18}, {x + w - 18, y + h - 18}} {
-		if w > 80 && h > 80 {
-			fillCircle(img, c.X+3, c.Y+4, 11, withAlpha(pal.Shadow, 0.5))
-			fillCircle(img, c.X, c.Y, 9, pal.Wall)
-			fillCircle(img, c.X-2, c.Y-2, 6, pal.WallLight)
-			fillCircle(img, c.X-1, c.Y-1, 3, pal.FloorAlt)
-			strokeCircle(img, c.X, c.Y, 9, 1, withAlpha(pal.Gold, 0.35))
+	// Central rug / dais as a natural focal area.
+	if w > 140 && h > 110 && rng.Intn(2) == 0 {
+		rx, ry, ok := randomPointInPoly(floorPoly, x+w*0.15, y+h*0.15, w*0.7, h*0.7, rng)
+		if ok {
+			rw, rh := math.Min(w*0.34, 130), math.Min(h*0.24, 82)
+			fillRoundedRect(img, rx-rw/2+2, ry-rh/2+3, rw, rh, 4, withAlpha(pal.Shadow, 0.45))
+			fillRoundedRect(img, rx-rw/2, ry-rh/2, rw, rh, 4, withAlpha(c(0x6d, 0x24, 0x22, 255), 0.72))
+			strokeRoundedRect(img, rx-rw/2, ry-rh/2, rw, rh, 4, 2.2, withAlpha(pal.Gold, 0.45))
 		}
 	}
-	// Props (rug / table / chest / barrels / crates / torches)
 	props := 2 + rng.Intn(3)
-	if w > 150 && h > 120 && rng.Intn(2) == 0 {
-		rw := math.Min(w*0.38, 130)
-		rh := math.Min(h*0.26, 84)
-		rx := x + (w-rw)/2 + float64(rng.Intn(20)-10)
-		ry := y + (h-rh)/2 + float64(rng.Intn(20)-10)
-		fillRect(img, rx, ry, rw, rh, withAlpha(c(0x6d, 0x24, 0x22, 255), 0.72))
-		strokeRoundedRect(img, rx, ry, rw, rh, 2, 2.5, withAlpha(pal.Gold, 0.45))
-		fillRect(img, rx+6, ry+6, rw-12, rh-12, withAlpha(pal.Cream, 0.06))
-	}
 	for i := 0; i < props; i++ {
-		px := x + 28 + float64(rng.Intn(maxInt(1, int(w-56))))
-		py := y + 28 + float64(rng.Intn(maxInt(1, int(h-56))))
+		px, py, ok := randomPointInPoly(floorPoly, x+18, y+18, math.Max(1, w-36), math.Max(1, h-36), rng)
+		if !ok {
+			continue
+		}
 		switch rng.Intn(6) {
 		case 0: // crate
-			fillRoundedRect(img, px-8+2, py-8+3, 18, 18, 2, withAlpha(pal.Shadow, 0.45))
+			fillRoundedRect(img, px-7, py-7, 18, 18, 2, withAlpha(pal.Shadow, 0.4))
 			fillRoundedRect(img, px-9, py-9, 18, 18, 2, c(0x6b, 0x4a, 0x2e, 255))
-			strokeRoundedRect(img, px-9, py-9, 18, 18, 2, 1.5, pal.Wall)
-			drawThickLine(img, px-7, py-7, px+7, py+7, 1, withAlpha(pal.Gold, 0.5))
-			drawThickLine(img, px+7, py-7, px-7, py+7, 1, withAlpha(pal.Gold, 0.35))
+			strokeRoundedRect(img, px-9, py-9, 18, 18, 2, 1.4, pal.Wall)
+			drawThickLine(img, px-7, py-7, px+7, py+7, 1, withAlpha(pal.Gold, 0.45))
 		case 1: // barrel
-			fillCircle(img, px+2, py+3, 10, withAlpha(pal.Shadow, 0.45))
+			fillCircle(img, px+2, py+3, 10, withAlpha(pal.Shadow, 0.4))
 			fillCircle(img, px, py, 9, c(0x5a, 0x3d, 0x28, 255))
-			strokeCircle(img, px, py, 9, 1.5, withAlpha(pal.Gold, 0.65))
-			drawThickLine(img, px-8, py, px+8, py, 1.5, withAlpha(pal.Wall, 0.8))
-			fillCircle(img, px-3, py-3, 2, withAlpha(pal.Cream, 0.14))
+			strokeCircle(img, px, py, 9, 1.4, withAlpha(pal.Gold, 0.65))
+			drawThickLine(img, px-8, py, px+8, py, 1.4, withAlpha(pal.Wall, 0.8))
 		case 2: // chest
-			fillRoundedRect(img, px-10, py-6+3, 22, 14, 3, withAlpha(pal.Shadow, 0.45))
-			fillRoundedRect(img, px-11, py-7, 22, 14, 3, c(0x7a, 0x53, 0x2c, 255))
-			strokeRoundedRect(img, px-11, py-7, 22, 14, 3, 1.5, pal.Gold)
+			fillRoundedRect(img, px-11, py-6, 22, 14, 3, c(0x7a, 0x53, 0x2c, 255))
+			strokeRoundedRect(img, px-11, py-7, 22, 14, 3, 1.4, pal.Gold)
 			fillCircle(img, px, py, 2, pal.Gold)
-		case 3: // table
-			fillRoundedRect(img, px-18+1, py-8+3, 38, 20, 3, withAlpha(pal.Shadow, 0.45))
-			fillRoundedRect(img, px-19, py-9, 38, 18, 3, c(0x6d, 0x4b, 0x2c, 255))
-			strokeRoundedRect(img, px-19, py-9, 38, 18, 3, 1.2, withAlpha(pal.Gold, 0.45))
-			fillCircle(img, px-12, py, 3, withAlpha(pal.Cream, 0.25))
-			fillRect(img, px+5, py-4, 8, 8, withAlpha(pal.Cream, 0.18))
-		case 4: // bookshelf / supplies
-			fillRoundedRect(img, px-14, py-7, 28, 14, 2, c(0x3d, 0x28, 0x18, 255))
-			strokeRoundedRect(img, px-14, py-7, 28, 14, 2, 1.3, pal.Wall)
-			for k := -10; k <= 10; k += 5 {
-				fillRect(img, float64(px)+float64(k), py-5, 2.5, 10, withAlpha(pal.Accent, 0.55))
-			}
-		default: // torch glow
-			fillCircle(img, px, py, 4, pal.Wall)
-			fillCircle(img, px, py, 2.5, pal.Accent)
+		case 3: // boulder / cover
+			fillCircle(img, px+2, py+4, 15, withAlpha(pal.Shadow, 0.45))
+			fillPolygon(img, []pt{{px - 14, py + 8}, {px - 9, py - 8}, {px + 4, py - 13}, {px + 15, py - 2}, {px + 10, py + 11}, {px - 4, py + 13}}, c(0x6f, 0x6a, 0x61, 255))
+			fillPolygon(img, []pt{{px - 9, py - 8}, {px + 4, py - 13}, {px + 8, py - 3}, {px - 3, py + 1}}, c(0x95, 0x8f, 0x82, 255))
+		case 4: // shallow pool / difficult terrain
+			fillCircle(img, px, py, 17, withAlpha(pal.Water, 0.65))
+			fillCircle(img, px-4, py-3, 8, withAlpha(c(0x5c, 0x9f, 0xad, 255), 0.35))
+			strokeCircle(img, px, py, 17, 1.4, withAlpha(pal.Wall, 0.5))
+		default: // torch / light source
+			fillCircle(img, px, py, 5, pal.Wall)
+			fillCircle(img, px, py, 3, pal.Accent)
 			drawGlowLamp(img, px, py, pal)
 		}
 	}
 }
 
 func drawLandscapeRoom(img *image.RGBA, x, y, w, h float64, pal mapPalette, rng *rand.Rand, scale, gs int) {
+	cx, cy := x+w/2, y+h/2
 	wall := float64(5 * scale)
-	fillRoundedRect(img, x-wall, y-wall, w+wall*2, h+wall*2, 24, pal.Wall)
-	fillRoundedRect(img, x-wall+2, y-wall+2, w+wall*2-4, h+wall*2-4, 21, mix(pal.WallLight, pal.Wall, 0.35))
-	fillRoundedRect(img, x, y, w, h, 19, pal.Floor)
-	// Broad sunlit/shaded patches and soil variation.
-	for i := 0; i < 7; i++ {
-		px := x + 18 + float64(rng.Intn(maxInt(1, int(w-36))))
-		py := y + 18 + float64(rng.Intn(maxInt(1, int(h-36))))
-		radius := float64(rng.Intn(34) + 18)
+	seed := rng.Float64() * 50
+	rimPoly := organicBlobPoints(cx, cy, w/2+wall*1.5, h/2+wall*1.5, seed, 0.16)
+	floorPoly := organicBlobPoints(cx, cy, w/2, h/2, seed+2.7, 0.19)
+	fillPolygon(img, offsetPoly(rimPoly, 4, 5), withAlpha(pal.Shadow, 0.5))
+	fillPolygon(img, rimPoly, mix(pal.WallLight, pal.Wall, 0.45))
+	strokePolygon(img, rimPoly, 3, withAlpha(pal.Foliage, 0.55))
+	fillPolygon(img, floorPoly, pal.Floor)
+	// Sunlit/shaded patches.
+	for i := 0; i < 8; i++ {
+		px, py, ok := randomPointInPoly(floorPoly, x, y, w, h, rng)
+		if !ok {
+			continue
+		}
 		col := pal.FloorAlt
 		if rng.Intn(2) == 0 {
 			col = pal.Foliage
 		}
-		fillCircle(img, px, py, radius, withAlpha(col, 0.14))
+		fillCircle(img, px, py, float64(rng.Intn(34)+16), withAlpha(col, 0.14))
 	}
-	// Grass texture
-	for i := 0; i < int(w*h/760); i++ {
-		gx := x + 8 + float64(rng.Intn(maxInt(1, int(w-16))))
-		gy := y + 8 + float64(rng.Intn(maxInt(1, int(h-16))))
-		c := pal.FloorAlt
+	// Grass texture inside the clearing.
+	for i := 0; i < int(w*h/700); i++ {
+		gx, gy, ok := randomPointInPoly(floorPoly, x, y, w, h, rng)
+		if !ok {
+			continue
+		}
+		col := pal.FloorAlt
 		if rng.Intn(2) == 0 {
-			c = pal.Foliage
+			col = pal.Foliage
 		}
-		drawThickLine(img, gx, gy, gx+float64(rng.Intn(5)-2), gy-float64(rng.Intn(7)+2), 1.2, withAlpha(c, 0.55))
+		drawThickLine(img, gx, gy, gx+float64(rng.Intn(5)-2), gy-float64(rng.Intn(7)+2), 1.2, withAlpha(col, 0.55))
 	}
-	// Broken edges: foliage and earth clumps soften the geometric boundary.
-	perimeter := int((w + h) * 0.12)
-	for i := 0; i < perimeter; i++ {
-		t := float64(i) / float64(maxInt(1, perimeter))
-		var bx, by float64
-		switch i % 4 {
-		case 0:
-			bx, by = x+t*w, y
-		case 1:
-			bx, by = x+w, y+t*h
-		case 2:
-			bx, by = x+(1-t)*w, y+h
-		default:
-			bx, by = x, y+(1-t)*h
-		}
-		bx += float64(rng.Intn(16) - 8)
-		by += float64(rng.Intn(16) - 8)
-		col := pal.Foliage
-		if rng.Intn(3) == 0 {
-			col = pal.Wall
-		}
-		fillCircle(img, bx, by, float64(rng.Intn(8)+4), withAlpha(col, 0.55))
+	// Soft organic boundary foliage.
+	for i := 0; i < len(rimPoly); i += 2 {
+		p := rimPoly[i]
+		fillCircle(img, p.X+float64(rng.Intn(12)-6), p.Y+float64(rng.Intn(12)-6), float64(rng.Intn(7)+4), withAlpha(pal.Foliage, 0.5))
 	}
-	// Dirt patches
+	// Dirt patches inside the clearing.
 	for i := 0; i < 2+rng.Intn(3); i++ {
-		px := x + 20 + float64(rng.Intn(maxInt(1, int(w-40))))
-		py := y + 20 + float64(rng.Intn(maxInt(1, int(h-40))))
-		fillCircle(img, px+3, py+4, float64(rng.Intn(15)+11), withAlpha(pal.PathEdge, 0.18))
-		fillCircle(img, px, py, float64(rng.Intn(12)+8), withAlpha(pal.Path, 0.35))
+		px, py, ok := randomPointInPoly(floorPoly, x, y, w, h, rng)
+		if !ok {
+			continue
+		}
+		fillCircle(img, px+2, py+3, float64(rng.Intn(14)+10), withAlpha(pal.PathEdge, 0.18))
+		fillCircle(img, px, py, float64(rng.Intn(11)+8), withAlpha(pal.Path, 0.34))
 	}
-	// Pond sometimes
+	// Pond hazard.
 	if rng.Intn(4) == 0 && w > 100 && h > 90 {
-		px := x + w*0.65
-		py := y + h*0.65
-		fillCircle(img, px, py, 27, withAlpha(pal.PathEdge, 0.75))
-		fillCircle(img, px, py, 23, pal.Water)
-		fillCircle(img, px-4, py-4, 12, withAlpha(c(0x5c, 0x9f, 0xad, 255), 0.45))
-		strokeCircle(img, px-4, py-4, 10, 2, withAlpha(pal.Cream, 0.35))
-		fillCircle(img, px+7, py+6, 3, withAlpha(pal.Cream, 0.4))
+		px, py, ok := randomPointInPoly(floorPoly, x, y, w, h, rng)
+		if ok {
+			fillCircle(img, px, py, 26, withAlpha(pal.PathEdge, 0.7))
+			fillCircle(img, px, py, 22, pal.Water)
+			fillCircle(img, px-4, py-4, 11, withAlpha(c(0x5c, 0x9f, 0xad, 255), 0.45))
+			strokeCircle(img, px-4, py-4, 9, 2, withAlpha(pal.Cream, 0.35))
+		}
 	}
-	// Trees
-	trees := 2 + rng.Intn(4)
-	for i := 0; i < trees; i++ {
-		tx := x + 24 + float64(rng.Intn(maxInt(1, int(w-48))))
-		ty := y + 24 + float64(rng.Intn(maxInt(1, int(h-48))))
-		size := float64(rng.Intn(10) + 11)
-		drawTree(img, tx, ty, size, pal)
+	// Trees, bushes, rocks and cover.
+	for i := 0; i < 2+rng.Intn(4); i++ {
+		px, py, ok := randomPointInPoly(floorPoly, x, y, w, h, rng)
+		if !ok {
+			continue
+		}
+		drawTree(img, px, py, float64(rng.Intn(10)+11), pal)
 	}
-	// Bushes
 	for i := 0; i < 3+rng.Intn(3); i++ {
-		bx := x + 22 + float64(rng.Intn(maxInt(1, int(w-44))))
-		by := y + 22 + float64(rng.Intn(maxInt(1, int(h-44))))
-		fillCircle(img, bx+2, by+3, 9, withAlpha(pal.Shadow, 0.35))
-		fillCircle(img, bx, by, 8, withAlpha(pal.Foliage, 0.92))
-		fillCircle(img, bx-4, by-3, 5, withAlpha(c(0x5a, 0x8a, 0x4d, 255), 0.7))
+		px, py, ok := randomPointInPoly(floorPoly, x, y, w, h, rng)
+		if !ok {
+			continue
+		}
+		fillCircle(img, px+2, py+3, 8, withAlpha(pal.Shadow, 0.35))
+		fillCircle(img, px, py, 7, withAlpha(pal.Foliage, 0.9))
+		fillCircle(img, px-4, py-3, 4, withAlpha(c(0x5a, 0x8a, 0x4d, 255), 0.7))
 	}
-	// Rocks
 	for i := 0; i < 1+rng.Intn(3); i++ {
-		rx := x + 18 + float64(rng.Intn(maxInt(1, int(w-36))))
-		ry := y + 18 + float64(rng.Intn(maxInt(1, int(h-36))))
+		rx, ry, ok := randomPointInPoly(floorPoly, x, y, w, h, rng)
+		if !ok {
+			continue
+		}
 		fillPolygon(img, []pt{{rx - 9, ry + 5}, {rx - 4, ry - 6}, {rx + 5, ry - 5}, {rx + 10, ry + 4}, {rx + 2, ry + 8}}, c(0x77, 0x75, 0x70, 255))
 		fillPolygon(img, []pt{{rx - 4, ry - 6}, {rx + 5, ry - 5}, {rx + 1, ry + 1}}, c(0x9a, 0x96, 0x8c, 255))
 	}
-	// Flowers
 	for i := 0; i < 9; i++ {
-		fx := x + 10 + float64(rng.Intn(maxInt(1, int(w-20))))
-		fy := y + 10 + float64(rng.Intn(maxInt(1, int(h-20))))
-		fillCircle(img, fx, fy, 2, c(0xe7, 0xcf, 0x7a, 255))
+		fx, fy, ok := randomPointInPoly(floorPoly, x, y, w, h, rng)
+		if ok {
+			fillCircle(img, fx, fy, 2, c(0xe7, 0xcf, 0x7a, 255))
+		}
 	}
 }
 
@@ -919,152 +995,80 @@ func drawCityRoom(img *image.RGBA, x, y, w, h float64, pal mapPalette, rng *rand
 	}
 	roofLight := mix(roof, pal.Cream, 0.16)
 	roofDark := mix(roof, c(0x1a, 0x10, 0x0c, 255), 0.32)
-	// Ground shadow and half-timbered base.
-	fillRoundedRect(img, x-wall-3, y-wall-2, w+wall*2+6, h+wall*2+8, 7, withAlpha(pal.Shadow, 0.55))
-	fillRoundedRect(img, x-wall, y-wall, w+wall*2, h+wall*2, 5, pal.Wall)
-	fillRoundedRect(img, x-wall+2, y-wall+2, w+wall*2-4, h+wall*2-4, 4, mix(pal.PathEdge, pal.Wall, 0.4))
-	// Pitched roof footprint: dark eaves, textured tiles, lighter ridge.
-	fillRoundedRect(img, x, y, w, h, 3, roofDark)
-	fillRoundedRect(img, x+2, y+2, w-4, h-4, 3, roof)
-	// Shingle rows with staggered joints.
-	rowStep := math.Max(7*float64(scale), 10)
-	colStep := math.Max(9*float64(scale), 13)
-	for ry := y + 4; ry < y+h-3; ry += rowStep {
-		fillRect(img, x+3, ry, w-6, 1.2, withAlpha(roofDark, 0.7))
-		fillRect(img, x+3, ry+1.4, w-6, 1, withAlpha(roofLight, 0.22))
-		offset := colStep / 2
-		if int((ry-y)/rowStep)%2 == 0 {
-			offset = 0
-		}
-		for rx := x + 4 + offset; rx < x+w-3; rx += colStep {
-			fillRect(img, rx, ry, 1, rowStep-1.5, withAlpha(roofDark, 0.35))
-			if rng.Intn(4) == 0 {
-				fillRect(img, rx, ry, colStep-1, rowStep-1.5, withAlpha(mix(roof, pal.RoofB, 0.35), 0.15))
-			}
-		}
+	// Irregular building footprint (not a modular rectangle).
+	jit := math.Min(w, h) * 0.09
+	j := func(v float64) float64 { return v + (rng.Float64()-0.5)*jit }
+	pts := []pt{
+		{j(x), j(y)},
+		{x + w*0.48 + (rng.Float64()-0.5)*jit, j(y)},
+		{j(x + w), j(y)},
+		{j(x + w), y + h*0.52 + (rng.Float64()-0.5)*jit},
+		{j(x + w), j(y + h)},
+		{x + w*0.52 + (rng.Float64()-0.5)*jit, j(y + h)},
+		{j(x), j(y + h)},
+		{j(x), y + h*0.48 + (rng.Float64()-0.5)*jit},
 	}
-	// Ridge along the longer dimension.
+	// Ground shadow and wall/eaves rim.
+	fillPolygon(img, offsetPoly(pts, wall*0.8+4, wall*0.8+6), withAlpha(pal.Shadow, 0.55))
+	outer := pts
+	fillPolygon(img, outer, pal.Wall)
+	inner := []pt{}
+	cx, cy := x+w/2, y+h/2
+	for _, p := range pts {
+		inner = append(inner, pt{X: p.X + (cx-p.X)*0.055, Y: p.Y + (cy-p.Y)*0.055})
+	}
+	fillPolygon(img, inner, roof)
+	strokePolygon(img, pts, 2.2, withAlpha(roofDark, 0.85))
+	// Ridge and roof-tile highlights.
 	if w >= h {
 		midY := y + h/2
-		fillRect(img, x+2, midY-2, w-4, 4, withAlpha(roofLight, 0.5))
-		fillRect(img, x+2, midY+2, w-4, 1.5, withAlpha(roofDark, 0.7))
+		drawThickLine(img, x+3, midY, x+w-3, midY, 4, withAlpha(roofLight, 0.45))
+		drawThickLine(img, x+3, midY+3, x+w-3, midY+3, 1.4, withAlpha(roofDark, 0.65))
 	} else {
 		midX := x + w/2
-		fillRect(img, midX-2, y+2, 4, h-4, withAlpha(roofLight, 0.5))
-		fillRect(img, midX+2, y+2, 1.5, h-4, withAlpha(roofDark, 0.7))
+		drawThickLine(img, midX, y+3, midX, y+h-3, 4, withAlpha(roofLight, 0.45))
+		drawThickLine(img, midX+3, y+3, midX+3, y+h-3, 1.4, withAlpha(roofDark, 0.65))
 	}
-	// Edge highlights and weather stains.
-	fillRect(img, x+2, y+2, w-4, 1.5, withAlpha(pal.Cream, 0.16))
-	fillRect(img, x+2, y+2, 1.5, h-4, withAlpha(pal.Cream, 0.12))
+	// Sparse roof tiles clipped to the footprint.
+	rowStep := math.Max(8*float64(scale), 12)
+	colStep := math.Max(10*float64(scale), 16)
+	for ty := y + 5; ty < y+h-4; ty += rowStep {
+		for tx := x + 5; tx < x+w-4; tx += colStep {
+			if !pointInPolygon(tx, ty, inner) || rng.Intn(3) != 0 {
+				continue
+			}
+			fillRect(img, tx, ty, colStep*0.42, 1.4, withAlpha(roofDark, 0.42))
+			fillRect(img, tx, ty+2, colStep*0.32, 1, withAlpha(roofLight, 0.3))
+		}
+	}
+	// Weathering, moss and roof structures.
 	for i := 0; i < 3+rng.Intn(3); i++ {
-		mx := x + 12 + float64(rng.Intn(maxInt(1, int(w-24))))
-		my := y + 12 + float64(rng.Intn(maxInt(1, int(h-24))))
-		fillCircle(img, mx, my, float64(rng.Intn(13)+6), withAlpha(c(0x4d, 0x6b, 0x3d, 255), 0.16))
+		mx, my, ok := randomPointInPoly(inner, x, y, w, h, rng)
+		if ok {
+			fillCircle(img, mx, my, float64(rng.Intn(12)+6), withAlpha(c(0x4d, 0x6b, 0x3d, 255), 0.16))
+		}
 	}
-	// Chimneys / skylights / dormers.
 	chimneys := 1 + rng.Intn(2)
 	for i := 0; i < chimneys; i++ {
-		chx := x + 14 + float64(rng.Intn(maxInt(1, int(w-44))))
-		chy := y + 14 + float64(rng.Intn(maxInt(1, int(h-44))))
-		fillRect(img, chx+2, chy+3, 18, 18, withAlpha(pal.Shadow, 0.5))
-		fillRect(img, chx, chy, 18, 18, c(0x5c, 0x52, 0x48, 255))
-		strokeRoundedRect(img, chx, chy, 18, 18, 2, 1.5, withAlpha(pal.Wall, 0.85))
-		fillRect(img, chx+4, chy+4, 10, 10, c(0x2b, 0x23, 0x1d, 255))
-		fillCircle(img, chx+9, chy+9, 3, withAlpha(pal.Accent, 0.45))
-	}
-	if w > 110 && h > 80 && rng.Intn(2) == 0 {
-		dx := x + w/2
-		dy := y + h/2
-		fillRoundedRect(img, dx-14, dy-12, 28, 24, 3, withAlpha(pal.Wall, 0.55))
-		fillRoundedRect(img, dx-11, dy-9, 22, 18, 2, withAlpha(pal.Accent, 0.72))
-		strokeRoundedRect(img, dx-14, dy-12, 28, 24, 3, 1.5, pal.Gold)
-		drawThickLine(img, dx, dy-12, dx, dy+12, 1.2, withAlpha(pal.Wall, 0.8))
-		drawThickLine(img, dx-14, dy, dx+14, dy, 1.2, withAlpha(pal.Wall, 0.8))
-	}
-	// Small tree or cart beside the building.
-	if w > 120 {
-		if rng.Intn(2) == 0 {
-			drawTree(img, x+w-14, y+h-14, 13, pal)
-		} else {
-			cx, cy := x+w-18, y+h-16
-			fillRoundedRect(img, cx-14, cy-7, 28, 14, 3, withAlpha(pal.Shadow, 0.4))
-			fillRoundedRect(img, cx-13, cy-8, 26, 12, 2, c(0x6b, 0x4a, 0x2e, 255))
-			strokeRoundedRect(img, cx-13, cy-8, 26, 12, 2, 1.2, withAlpha(pal.Gold, 0.5))
-			fillCircle(img, cx-8, cy+7, 4, c(0x2f, 0x23, 0x1a, 255))
-			fillCircle(img, cx+8, cy+7, 4, c(0x2f, 0x23, 0x1a, 255))
+		chx, chy, ok := randomPointInPoly(inner, x+8, y+8, math.Max(1, w-34), math.Max(1, h-34), rng)
+		if !ok {
+			continue
 		}
+		fillRect(img, chx+2, chy+3, 16, 16, withAlpha(pal.Shadow, 0.45))
+		fillRect(img, chx, chy, 16, 16, c(0x5c, 0x52, 0x48, 255))
+		strokeRoundedRect(img, chx, chy, 16, 16, 2, 1.3, withAlpha(pal.Wall, 0.85))
+		fillRect(img, chx+4, chy+4, 8, 8, c(0x2b, 0x23, 0x1d, 255))
 	}
-}
-
-func drawRoomLabel(img *image.RGBA, room svg.Room, gs int, pal mapPalette, scale int) {
-	if room.Label == "" {
-		return
+	// Outside details: a tree or market cart in the narrow street space.
+	if w > 100 && h > 80 && rng.Intn(2) == 0 {
+		drawTree(img, x+w-10, y+h-10, 12, pal)
+	} else if w > 100 && h > 80 {
+		cx, cy := x+w-16, y+h-14
+		fillRoundedRect(img, cx-12, cy-6, 24, 12, 2, withAlpha(pal.Shadow, 0.4))
+		fillRoundedRect(img, cx-11, cy-7, 22, 10, 2, c(0x6b, 0x4a, 0x2e, 255))
+		fillCircle(img, cx-7, cy+5, 3, c(0x2f, 0x23, 0x1a, 255))
+		fillCircle(img, cx+7, cy+5, 3, c(0x2f, 0x23, 0x1a, 255))
 	}
-	x, y, w, h := roomRect(room, gs)
-	cx, cy := x+w/2, y+h/2
-	size := 7.5 * float64(scale)
-	face := getFace(size, true)
-	tw := 56.0
-	if face != nil {
-		tw = float64(font.MeasureString(face, room.Label).Ceil())
-	}
-	panelW := math.Min(tw+18, w-10)
-	panelH := size + 9
-	// Subtle inked map label: small translucent plaque instead of a large
-	// diagram-style black box.
-	fillRoundedRect(img, cx-panelW/2+1.5, cy-panelH/2+2, panelW, panelH, 4, withAlpha(pal.Shadow, 0.4))
-	fillRoundedRect(img, cx-panelW/2, cy-panelH/2, panelW, panelH, 4, rgba(18, 14, 10, 0.62))
-	strokeRoundedRect(img, cx-panelW/2, cy-panelH/2, panelW, panelH, 4, 1, withAlpha(pal.Gold, 0.65))
-	drawText(img, room.Label, cx, cy, size, true, pal.Cream, "center", true)
-	// Room number badge top-left.
-	if room.W >= 2 || room.H >= 2 {
-		badge := fmtInt(room.ID + 1)
-		fillCircle(img, x+14, y+14, 9, withAlpha(pal.Wall, 0.85))
-		strokeCircle(img, x+14, y+14, 9, 1.2, withAlpha(pal.Gold, 0.8))
-		drawText(img, badge, x+14, y+14, float64(7*scale), true, pal.Gold, "center", false)
-	}
-}
-
-func drawMapDecorations(img *image.RGBA, W, H int, cfg svg.BattleMapConfig, gs int, pal mapPalette, roomCount int, seed int64) {
-	// Title banner
-	if cfg.Title != "" {
-		size := float64(15 * mapScale)
-		face := getFace(size, true)
-		tw := 240.0
-		if face != nil {
-			tw = float64(font.MeasureString(face, cfg.Title).Ceil())
-		}
-		bw := tw + 56
-		bx := float64(W)/2 - bw/2
-		fillRoundedRect(img, bx+3, 16, bw, 40, 8, withAlpha(pal.Shadow, 0.5))
-		fillRoundedRect(img, bx, 12, bw, 40, 7, rgba(17, 13, 10, 0.78))
-		strokeRoundedRect(img, bx, 12, bw, 40, 7, 1.8, withAlpha(pal.Gold, 0.9))
-		drawDiamond(img, bx+20, 32, 6, pal.Gold)
-		drawDiamond(img, bx+bw-20, 32, 6, pal.Gold)
-		drawText(img, cfg.Title, float64(W)/2, 32, size, true, pal.Cream, "center", true)
-	}
-	// Compass rose (top right)
-	cx, cy := float64(W)-70, 74.0
-	fillCircle(img, cx, cy, 34, rgba(17, 13, 10, 0.7))
-	strokeCircle(img, cx, cy, 34, 2, pal.Gold)
-	strokeCircle(img, cx, cy, 26, 1, withAlpha(pal.Gold, 0.5))
-	// cardinal points
-	fillPolygon(img, []pt{{cx, cy - 30}, {cx + 6, cy - 4}, {cx - 6, cy - 4}}, pal.Gold)
-	fillPolygon(img, []pt{{cx, cy + 30}, {cx + 5, cy + 4}, {cx - 5, cy + 4}}, withAlpha(pal.Gold, 0.6))
-	fillPolygon(img, []pt{{cx - 30, cy}, {cx - 4, cy - 5}, {cx - 4, cy + 5}}, withAlpha(pal.Gold, 0.6))
-	fillPolygon(img, []pt{{cx + 30, cy}, {cx + 4, cy - 5}, {cx + 4, cy + 5}}, withAlpha(pal.Gold, 0.6))
-	fillCircle(img, cx, cy, 5, pal.Wall)
-	strokeCircle(img, cx, cy, 5, 1.5, pal.Gold)
-	drawText(img, "N", cx, cy-43, 12, true, pal.Gold, "center", true)
-
-	// Bottom info strip
-	info := "1 casilla = 5 pies"
-	if cfg.Title != "" {
-		info = "1 casilla = 5 pies  |  " + fmtInt(roomCount) + " zonas"
-	}
-	fillRoundedRect(img, 20, float64(H)-52, 250, 30, 6, rgba(17, 13, 10, 0.75))
-	strokeRoundedRect(img, 20, float64(H)-52, 250, 30, 6, 1, withAlpha(pal.Gold, 0.7))
-	drawText(img, info, 34, float64(H)-38, 12, false, pal.Cream, "left", false)
 }
 
 // --- dividers ---
