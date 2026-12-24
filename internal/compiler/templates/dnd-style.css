@@ -451,6 +451,19 @@ tbody tr:nth-child(odd) {
   display: block;
   padding: 2px 0;
   border-bottom: 1px dotted #c9ad6a;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Keep monster illustrations from consuming a full page before the stat
+ * block content; they still render large enough to read. */
+.stat-block img[class~="campaign-image"] {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 68mm;
+  height: auto;
+  margin: 6px auto 10px auto;
 }
 
 .stat-block .stat-label {

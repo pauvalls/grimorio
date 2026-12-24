@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -99,6 +100,19 @@ Prose after the small table sentinel AFTERMARK.
 | --- | --- |
 | ![Map](assets/map.png) | explicit table image |
 | ` + "`assets/other.png`" + ` | literal code reference |
+
+## Read-Aloud Area
+
+>> **Texto para Leer:** *La puerta de la taberna se abre y sale un golpe de calor, vino agrio y cuerda mojada. Sobre la barra preside una sirena tallada a la que le falta la boca; al fondo, un hombre de delantal grasiento seca una jarra y espera.*
+
+## Fixture Monster
+*Medium undead, neutral evil*
+
+> **Read-Aloud:** *En medio del vado se yergue una mujer muy alta, cubierta de limo y carrizos, que abre las manos.*
+
+**Armor Class** 14
+**Hit Points** 120 (16d8 + 48)
+**Speed** 20 ft., swim 40 ft.
 `
 	if err := os.WriteFile(filepath.Join(tmpDir, "introduction.md"), []byte(introduction), 0644); err != nil {
 		t.Fatalf("write introduction.md: %v", err)
@@ -187,6 +201,20 @@ Prose after the small table sentinel AFTERMARK.
 	}
 	if got := strings.Count(htmlText, "<img "); got != 4 {
 		t.Errorf("expected exactly 4 embedded <img> elements (code ref must not embed), got %d", got)
+	}
+
+	// 4. Read-aloud blockquotes must be single callouts with inline labels
+	// stripped, including double-`>>` chapter boxes and stat-block notes.
+	if got := strings.Count(htmlText, `class="read-aloud"`); got != 2 {
+		t.Errorf("expected exactly 2 read-aloud callouts, got %d", got)
+	}
+	for _, leaked := range []string{"Texto para Leer:", "Read-Aloud:"} {
+		if strings.Contains(htmlText, leaked) {
+			t.Errorf("inline read-aloud label leaked into HTML: %q", leaked)
+		}
+	}
+	if regexp.MustCompile(`class="read-aloud"[^>]*>\s*<div class="read-aloud"`).MatchString(htmlText) {
+		t.Error("nested read-aloud callout rendered duplicate labels")
 	}
 
 	pdftotext, textErr := exec.LookPath("pdftotext")

@@ -379,6 +379,44 @@ El Rayo ataca desde la distancia.
 	}
 }
 
+func TestMarkdownToHTML_DoubleBlockquoteReadAloudStripsLabel(t *testing.T) {
+	input := "## Área 1\n\n>> **Texto para Leer:** *La puerta de la taberna se abre y sale un golpe de calor.*\n"
+	result := markdownToHTML(input, "/tmp")
+
+	if got := strings.Count(result, `class="read-aloud"`); got != 1 {
+		t.Fatalf("expected exactly 1 read-aloud container, got %d:\n%s", got, result)
+	}
+	if strings.Contains(result, "Texto para Leer:") {
+		t.Errorf("inline read-aloud label was not stripped: %s", result)
+	}
+	if !strings.Contains(result, "La puerta de la taberna") {
+		t.Errorf("read-aloud text was lost: %s", result)
+	}
+}
+
+func TestStatBlockParser_ReadAloudCallout(t *testing.T) {
+	input := `## La Ahogada Mayor
+*Medium undead, neutral evil*
+
+> **Read-Aloud:** *En medio del vado se yergue una mujer muy alta.*
+
+**Armor Class** 14
+**Hit Points** 120 (16d8 + 48)
+**Speed** 20 ft., swim 40 ft.
+`
+	result := markdownToHTML(input, "/tmp")
+
+	if !strings.Contains(result, `<div class="read-aloud"><p><em>En medio del vado`) {
+		t.Errorf("expected stat-block read-aloud blockquote rendered as .read-aloud callout, got:\n%s", result)
+	}
+	if strings.Contains(result, "Read-Aloud:") {
+		t.Errorf("stat-block read-aloud label was not stripped, got:\n%s", result)
+	}
+	if strings.Contains(result, "property-line\"><strong>Read-Aloud") {
+		t.Errorf("Read-Aloud was wrongly emitted as property-line, got:\n%s", result)
+	}
+}
+
 func TestStatBlockParser_TraitWithInnerBold(t *testing.T) {
 	// REQ (fix-statblock-layout-and-cover-overflow): a WotC trait line
 	// with inner **bold** spans (e.g. Serpiente Ciega de Calor's

@@ -57,6 +57,37 @@ func TestGenerateBattleMapPNGStylesAndSeed(t *testing.T) {
 	}
 }
 
+func TestGenerateBattleMapPNG_HasPainterlyTexture(t *testing.T) {
+	cfg := svg.DefaultBattleMapConfig()
+	cfg.Style = svg.MapStyleCity
+	cfg.Seed = 99
+	cfg.Title = "Textured District"
+	cfg.Labels = []string{"Market", "Docks"}
+	data, err := GenerateBattleMapPNG(cfg)
+	if err != nil {
+		t.Fatalf("GenerateBattleMapPNG() error: %v", err)
+	}
+	w, h, at := decodePNG(t, data)
+	colors := map[[4]uint8]bool{}
+	neighborDiffs := 0
+	for y := 0; y < h-3; y += 3 {
+		for x := 0; x < w-3; x += 3 {
+			a := at(x, y)
+			b := at(x+3, y+3)
+			colors[a] = true
+			if a != b {
+				neighborDiffs++
+			}
+		}
+	}
+	if len(colors) < 120 {
+		t.Errorf("expected painted texture with many tonal variations, got %d sampled colors", len(colors))
+	}
+	if neighborDiffs < 500 {
+		t.Errorf("expected visible grain/texture across the map, got only %d changed neighboring samples", neighborDiffs)
+	}
+}
+
 func TestGenerateDividerPNG(t *testing.T) {
 	for _, style := range []string{"ornate", "simple", "double", "unknown"} {
 		data, err := GenerateDividerPNG(600, style)

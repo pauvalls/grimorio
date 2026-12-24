@@ -69,6 +69,9 @@ The session's validation and PDF output reported several misleading failures:
 - [x] T8 — Verify unit tests, lint, campaign validation/health score and PDF
   regeneration; remove residual campaign images; commit, PR, merge, tag and
   release.
+- [x] T9 — Fix read-aloud callouts/stat-block layout and upgrade procedural
+  raster maps with painterly ground textures, roof detail, lighting, smaller
+  map labels and deterministic grain; regenerate campaign map assets.
 
 ## Acceptance criteria
 
@@ -99,3 +102,5 @@ campaign regeneration.
 - `grimorio validate misterios-del-mar --scope=all --json` — 0 errors, 0 criticals, 16 warnings (13 NPC word-count advisories, entity-isolation rollup, 2 prologue WotC advisory warnings).
 - `campaign_health_dashboard` equivalent: OverallHealth 72, CanonCompleteness 68, NarrativeCoherence 100, FactionBalance 100, WotCCompliance 25, HookCoverage 100, status good.
 - Campaign maps index rewritten to explicit full-size image blocks; residual diagnostic PDF page images removed from /tmp/opencode.
+
+- Map regeneration (56 files) verified at 1600x1200 PNG, 0 blank pages, PDF 289 pages / ~30 MB; raster painterly texture test added.
