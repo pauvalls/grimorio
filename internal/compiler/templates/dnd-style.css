@@ -11,17 +11,32 @@
   @top-left { content: none }
   @top-right { content: none }
   @bottom-left { content: none }
-  @bottom-center { content: none }
+  @bottom-center {
+    content: counter(page);
+    font-family: 'Cinzel', serif;
+    font-size: 8pt;
+    color: #5a3d2b;
+  }
   @bottom-right { content: none }
 }
 
 /* First page: no margins, so the cover can fill the full A4 sheet without
- * interacting with body padding or column-span rounding. Subsequent pages
- * use the body padding (see @page below — Chromium's print CSS picks up
- * the @page rule for non-:first pages). */
+ * interacting with body padding or column-span rounding. The cover is the
+ * first in-flow child, so it occupies page 1 and `break-after: page` sends
+ * the campaign body to page 2. */
 @page :first {
   margin: 0;
   padding: 0;
+  @bottom-center { content: none }
+}
+
+/* Print colour fidelity: backgrounds, borders and callouts must render in
+ * PDF instead of being dropped by conservative printer defaults. */
+*,
+*::before,
+*::after {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
 body {
@@ -51,42 +66,27 @@ body {
   column-rule: 1px solid #c9ad6a;
 }
 
-/* Cover — full page (A4). FIX: v5.4.2 used min-height + flex column +
- * absolute footer, which Chromium's column-count layout rounded past one
- * A4 page, triggering page-break-inside: avoid and spilling the cover to
- * 2 pages (Bug B from PR #17). The new rule is an EXACT 297mm box with
- * absolutely-positioned children — deterministic, no flex, no rounding.
- * See internal/compiler/compiler.go cover generation for the A4
- * assumption. */
+/* Cover — full page (A4). The wrapper stays in normal flow as an exact
+ * 210x297mm block so page 1 is reserved for the cover; its children are
+ * positioned relative to this box. Using position: absolute on the wrapper
+ * pulled it out of flow and let .campaign-body start behind the cover,
+ * hiding the first page of Session Zero. */
 .cover-wrapper {
   box-sizing: border-box;
-  /* No column-span: all — the cover is a sibling of .campaign-body (the
-   * column-count container), so it is naturally outside the multi-column
-   * flow. This was the root cause of the page-break split: column-span: all
-   * + column-count: 2 made Chromium round the cover past one A4 page. */
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
   page-break-after: always; /* legacy */
   break-after: page; /* modern, Chromium 80+ */
   page-break-inside: avoid;
   break-inside: avoid;
-  page-break-before: avoid; /* cover is the first child, no break needed */
+  page-break-before: avoid;
   margin: 0;
   background: #1a0f0a;
   color: #f5f0e6;
   text-align: center;
   padding: 0;
-  overflow: hidden;
-  /* position: absolute anchors the cover to the page (not the body) on the
-   * first page where @page :first removed the margin. This makes the
-   * page-break calculation treat the cover as anchored to the page,
-   * not as a flowing block that needs to be split. */
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  /* Fallback for browsers that don't honor 100% on absolute elements in
-   * print: exact A4. */
-  min-height: 297mm;
 }
 
 .cover-wrapper h1 {
@@ -140,7 +140,11 @@ body {
 /* TOC */
 .toc {
   column-span: all;
+  break-before: page;
+  page-break-before: always;
+  break-after: page;
   page-break-after: always;
+  break-inside: avoid;
   page-break-inside: avoid;
   padding: 20px;
   background: #fff;
@@ -173,10 +177,6 @@ body {
 .toc li a {
   text-decoration: none;
   color: #5a3d2b;
-}
-
-.toc li .page-ref::after {
-  content: target-counter(attr(href), page);
 }
 
 /* Adventure Roster — Apéndice F: column-spanning wrapper.
@@ -231,6 +231,8 @@ h2 {
   margin-top: 16px;
   margin-bottom: 8px;
   page-break-after: avoid;
+  break-after: avoid;
+  column-break-after: avoid;
 }
 
 h3 {
@@ -241,6 +243,8 @@ h3 {
   margin-top: 12px;
   margin-bottom: 4px;
   page-break-after: avoid;
+  break-after: avoid;
+  column-break-after: avoid;
 }
 
 h4 {
@@ -251,6 +255,8 @@ h4 {
   margin-top: 10px;
   margin-bottom: 4px;
   page-break-after: avoid;
+  break-after: avoid;
+  column-break-after: avoid;
 }
 
 h5 {
@@ -261,6 +267,8 @@ h5 {
   margin-top: 8px;
   margin-bottom: 4px;
   page-break-after: avoid;
+  break-after: avoid;
+  column-break-after: avoid;
 }
 
 p {
@@ -291,9 +299,11 @@ strong em {
 ul, ol {
   margin: 4px 0;
   padding-left: 18px;
-  break-inside: avoid;
-  page-break-inside: avoid;
-  column-break-inside: avoid;
+  /* Lists may fragment between items across columns/pages; individual list
+   * items remain intact so a bullet never splits mid-sentence. */
+  break-inside: auto;
+  page-break-inside: auto;
+  column-break-inside: auto;
   break-before: auto;
   page-break-before: auto;
 }
@@ -302,6 +312,8 @@ li {
   margin-bottom: 2px;
   line-height: 1.4;
   break-inside: avoid;
+  page-break-inside: avoid;
+  column-break-inside: avoid;
 }
 
 /* Tables */
@@ -551,7 +563,7 @@ tbody tr:nth-child(odd) {
 }
 
 .read-aloud::before {
-  content: "📖 Para Leer en Voz Alta"; /* Spanish label */
+  content: "Para Leer en Voz Alta";
   display: block;
   font-weight: bold;
   font-family: 'Cinzel', serif;
@@ -563,8 +575,7 @@ tbody tr:nth-child(odd) {
 }
 
 /* Sidebar - DM tips, optional rules, setting details */
-blockquote.sidebar,
-.read-aloud:has(strong) {
+blockquote.sidebar {
   background: #f0e6d3;
   border-left: 4px solid #8b0000;
   border-top: 1px dashed #c9ad6a;

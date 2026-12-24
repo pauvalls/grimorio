@@ -225,11 +225,29 @@ Prose after the small table sentinel AFTERMARK.
 		if len(pages) < 2 {
 			t.Fatalf("expected multi-page PDF, got %d page(s)", len(pages))
 		}
+		// Cover page separation: page 1 must render the cover only (no body
+		// content hidden behind it), followed by the TOC on its own page.
+		if !strings.Contains(pages[0], "PDF Layout Fixture") {
+			t.Errorf("cover page should contain the campaign title, got: %q", pages[0])
+		}
+		if strings.Contains(pages[0], "BEFORETBL") {
+			t.Errorf("body content must not render behind the cover on page 1")
+		}
+		tocPage := pageContaining(pages, "Table of Contents")
+		if tocPage < 0 {
+			t.Errorf("could not locate Table of Contents page in PDF text")
+		} else if tocPage == 0 {
+			t.Errorf("TOC must not share the cover page")
+		}
+
 		// Document order around the small table, anchored on the unique prose
 		// marker (the heading also appears in the generated table of contents).
 		contentPage := pageContaining(pages, "BEFORETBL")
 		if contentPage < 0 {
 			t.Fatalf("could not locate small-table content page in PDF text")
+		}
+		if contentPage <= tocPage {
+			t.Errorf("content page (%d) should come after the TOC page (%d)", contentPage, tocPage)
 		}
 		if !strings.Contains(pages[contentPage], "SMALLHEADINGMARK") {
 			t.Errorf("small-table heading is not on the same page as its preceding prose (orphan heading)")

@@ -120,14 +120,11 @@ func TestVerifyElExiliado_CoverAndBestiary(t *testing.T) {
 	if !strings.Contains(css, "@page :first") {
 		t.Error("CSS missing '@page :first' rule (first-page margin reset)")
 	}
-	if !strings.Contains(css, "position: absolute") {
-		t.Error("CSS missing 'position: absolute' on .cover-wrapper (REQ-3.2 contract)")
-	}
-	if !strings.Contains(css, "min-height: 297mm") {
-		t.Error("CSS missing 'min-height: 297mm' (REQ-3.2 A4 fallback)")
+	if !strings.Contains(css, "position: relative") || !strings.Contains(css, "height: 297mm") {
+		t.Error("CSS missing in-flow exact A4 cover contract (position: relative + height: 297mm)")
 	}
 	if !strings.Contains(css, "position: absolute") {
-		t.Error("CSS missing 'position: absolute' (REQ-3.3 — cover and footer are page-anchored)")
+		t.Error("CSS missing 'position: absolute' for the cover children/footer")
 	}
 
 	// REQ-5.3: NPC/PC portraits must be embedded (not as data:image/png for

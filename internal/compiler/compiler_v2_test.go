@@ -3,6 +3,7 @@ package compiler
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -248,6 +249,79 @@ Content here.
 	}
 	if prologueIdx >= chapter1Idx {
 		t.Error("prologue should render before chapter 1")
+	}
+}
+
+func TestCompilerV2_TOCUsesRenderedH1AnchorsAndLabels(t *testing.T) {
+	tmpDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(tmpDir, "introduction.md"), []byte("# Introducción: Prueba\n\nTexto.\n"), 0644); err != nil {
+		t.Fatalf("write introduction: %v", err)
+	}
+	chaptersDir := filepath.Join(tmpDir, "chapters")
+	if err := os.MkdirAll(chaptersDir, 0755); err != nil {
+		t.Fatalf("mkdir chapters: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(chaptersDir, "chapter_01.md"), []byte("# Capítulo 1: La Corona\n\nTexto.\n"), 0644); err != nil {
+		t.Fatalf("write chapter: %v", err)
+	}
+
+	c := NewWithVersion(tmpDir, "", 2)
+	htmlParts, err := c.generateHTML("Test Campaign")
+	if err != nil {
+		t.Fatalf("generateHTML: %v", err)
+	}
+	htmlDoc := strings.Join(htmlParts, "\n")
+
+	tocStart := strings.Index(htmlDoc, `class="toc"`)
+	if tocStart < 0 {
+		t.Fatal("TOC not found")
+	}
+	tocEnd := strings.Index(htmlDoc[tocStart:], "</div>")
+	toc := htmlDoc[tocStart : tocStart+tocEnd]
+
+	if strings.Contains(toc, "page-ref") {
+		t.Error("TOC must not emit empty page-ref spans")
+	}
+	hrefs := regexp.MustCompile(`href="#([^"]+)"`).FindAllStringSubmatch(toc, -1)
+	if len(hrefs) < 2 {
+		t.Fatalf("expected at least 2 TOC entries, got %d: %s", len(hrefs), toc)
+	}
+	for _, m := range hrefs {
+		if !strings.Contains(htmlDoc, `id="`+m[1]+`"`) {
+			t.Errorf("TOC href #%s does not resolve to any rendered id", m[1])
+		}
+	}
+	for _, label := range []string{"Introducción: Prueba", "Capítulo 1: La Corona"} {
+		if !strings.Contains(toc, ">"+label+"<") {
+			t.Errorf("TOC missing rendered heading label %q: %s", label, toc)
+		}
+	}
+	// TOC sits at the front of the campaign body (before the rendered
+	// introduction H1, which is the first content section).
+	tocPos := strings.Index(htmlDoc, `class="toc"`)
+	firstContentPos := strings.Index(htmlDoc, `id="sec-introduction`)
+	if firstContentPos >= 0 && tocPos > firstContentPos {
+		t.Error("TOC should render before content H1 headings")
+	}
+}
+
+func TestCompilerV2_DMNoteBlockquotesRenderAsDMSidebar(t *testing.T) {
+	tmpDir := t.TempDir()
+	md := "# Session Zero\n\n> **Nota para el DM**: comparte esto antes de jugar.\n\n> **Texto para Leer:** La niebla cubre el valle.\n"
+	if err := os.WriteFile(filepath.Join(tmpDir, "introduction.md"), []byte(md), 0644); err != nil {
+		t.Fatalf("write introduction: %v", err)
+	}
+	c := NewWithVersion(tmpDir, "", 2)
+	htmlParts, err := c.generateHTML("Test Campaign")
+	if err != nil {
+		t.Fatalf("generateHTML: %v", err)
+	}
+	htmlDoc := strings.Join(htmlParts, "\n")
+	if !strings.Contains(htmlDoc, `<div class="dm-sidebar">`) {
+		t.Errorf("expected DM note to render as .dm-sidebar: %s", htmlDoc)
+	}
+	if !strings.Contains(htmlDoc, `<div class="read-aloud">`) {
+		t.Errorf("expected player read-aloud to render as .read-aloud: %s", htmlDoc)
 	}
 }
 
