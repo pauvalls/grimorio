@@ -88,6 +88,64 @@ func TestConsistencyGateService_ProcessBatch_Approve(t *testing.T) {
 	}
 }
 
+func TestConsistencyGateService_AutoSaveDoesNotClobberExternalCanonUpdate(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	canonRepo := repository.NewFilesystemCanonRepository(dir)
+	stateRepo := repository.NewFilesystemNarrativeStateRepository(dir)
+	canonSvc := NewCanonService(canonRepo, stateRepo, nil)
+	stateSvc := NewNarrativeStateService(stateRepo, canonRepo)
+	validator := NewValidationEngine(canonSvc, stateSvc, nil, dir)
+	gateSvc := NewConsistencyGateService(canonSvc, stateSvc, validator, nil, nil)
+	setupCampaign(t, canonSvc, "gate-fs")
+
+	// Warm the in-memory canon cache.
+	if _, err := canonSvc.LoadCanon(ctx, "gate-fs"); err != nil {
+		t.Fatalf("failed to warm canon cache: %v", err)
+	}
+
+	// Another process adds an entity directly to canon.json.
+	doc, err := canonRepo.Load("gate-fs")
+	if err != nil {
+		t.Fatalf("failed to load canon: %v", err)
+	}
+	doc.Entities = append(doc.Entities, domain.CanonEntity{
+		ID: "npc-external", Name: "External NPC", Type: domain.EntityTypeNPC,
+		CanonState: domain.EntityStateAlive,
+	})
+	if err := canonRepo.Save("gate-fs", doc); err != nil {
+		t.Fatalf("failed to save external canon: %v", err)
+	}
+
+	proposal := domain.BatchProposal{
+		BatchID:    "batch-external",
+		CampaignID: "gate-fs",
+		Artifacts:  []domain.ContentProposal{{ID: "artifact-1", Type: "npc", Content: "Safe narration."}},
+		Attempt:    1,
+	}
+	result, err := gateSvc.ProcessBatch(ctx, proposal, false)
+	if err != nil {
+		t.Fatalf("ProcessBatch failed: %v", err)
+	}
+	if result.Status != domain.GateStatusApproved {
+		t.Fatalf("expected approved, got %s", result.Status)
+	}
+
+	after, err := canonRepo.Load("gate-fs")
+	if err != nil {
+		t.Fatalf("failed to reload canon: %v", err)
+	}
+	found := false
+	for _, entity := range after.Entities {
+		if entity.ID == "npc-external" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("autoSave overwrote canon.json with stale cached data")
+	}
+}
+
 func TestConsistencyGateService_ProcessBatch_Reject(t *testing.T) {
 	ctx := context.Background()
 	gateSvc, canonRepo, stateRepo := setupGateService(t)
