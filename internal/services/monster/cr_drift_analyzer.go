@@ -114,9 +114,11 @@ func (a *MonsterCRDriftAnalyzer) Analyze(ctx context.Context, files []consolidat
 	result.Issues = allIssues
 	result.Locations = uniqueStrings(allLocations)
 	if len(allIssues) > 0 {
-		result.Passed = false
-		// Overall severity is the worst of the issues.
+		// Overall severity is the worst of the issues. Informational OK
+		// findings keep the analyzer passing; only warning/critical drift
+		// marks it as failed.
 		result.Severity = worstSeverity(allIssues)
+		result.Passed = result.Severity == "info"
 	}
 	result.Message = fmt.Sprintf("analyzed %d bestiary file(s), %d finding(s)", len(result.Locations), len(result.Issues))
 	return result, nil

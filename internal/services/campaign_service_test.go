@@ -5,7 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/pauvalls/grimorio/internal/domain"
 	"github.com/pauvalls/grimorio/internal/repository"
 )
 
@@ -367,4 +369,68 @@ func TestCampaignService_ListCampaigns(t *testing.T) {
 	if len(campaigns) != 2 {
 		t.Errorf("ListCampaigns() got %d campaigns, want 2", len(campaigns))
 	}
+}
+
+func TestCampaignService_SyncCanonEntitiesInvalidatesCanonCache(t *testing.T) {
+	ctx := context.Background()
+	campaignID := "cache-test"
+
+	canonRepo := repository.NewMemoryCanonRepository()
+	stateRepo := repository.NewMemoryNarrativeStateRepository()
+	canonService := NewCanonService(canonRepo, stateRepo, nil)
+
+	initial := &domain.CanonDocument{
+		SchemaVersion: domain.SchemaVersionV2,
+		CampaignID:    campaignID,
+		CreatedAt:     time.Now(),
+		UpdatedAt:     time.Now(),
+		Entities:      []domain.CanonEntity{},
+	}
+	if err := canonRepo.Save(campaignID, initial); err != nil {
+		t.Fatalf("seed canon: %v", err)
+	}
+
+	// Populate the CanonService cache with the initial document.
+	loaded, err := canonService.LoadCanon(ctx, campaignID)
+	if err != nil {
+		t.Fatalf("LoadCanon initial: %v", err)
+	}
+	if len(loaded.Entities) != 0 {
+		t.Fatalf("expected empty initial canon, got %d entities", len(loaded.Entities))
+	}
+
+	service := NewCampaignService(
+		repository.NewMemoryCampaignRepository(),
+		repository.NewMemoryActRepository(),
+		repository.NewMemoryCharacterRepository(),
+		repository.NewMemoryNPCRepository(),
+		repository.NewMemoryQuestRepository(),
+		canonRepo,
+		repository.NewMemoryMonsterRepository(),
+		t.TempDir(),
+		"",
+	)
+	service.SetCanonCacheInvalidator(canonService.InvalidateCache)
+
+	npc := domain.NPC{
+		ID:          "npc-cache-new",
+		CampaignID:  campaignID,
+		Name:        "Nueva Aliada",
+		Role:        "ally",
+		Description: "Recién añadida al canon",
+	}
+	if err := service.syncCanonEntities(campaignID, []domain.NPC{npc}, nil, nil); err != nil {
+		t.Fatalf("syncCanonEntities: %v", err)
+	}
+
+	updated, err := canonService.LoadCanon(ctx, campaignID)
+	if err != nil {
+		t.Fatalf("LoadCanon updated: %v", err)
+	}
+	for _, entity := range updated.Entities {
+		if entity.ID == npc.ID {
+			return
+		}
+	}
+	t.Fatalf("LoadCanon returned stale cached canon without %q: %+v", npc.ID, updated.Entities)
 }

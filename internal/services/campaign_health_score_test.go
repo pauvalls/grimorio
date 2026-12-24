@@ -36,6 +36,37 @@ func TestCalculateScores_Healthy(t *testing.T) {
 	}
 }
 
+func TestCalculateScores_FailureOnlyConsistencyUsesCompletenessFallback(t *testing.T) {
+	health := &HealthReport{
+		Summary: HealthSummary{
+			CriticalCount: 0,
+			WarningCount:  3,
+			InfoCount:     0,
+		},
+	}
+	consistency := &domain.ConsistencyReport{
+		Issues: []domain.CheckResult{
+			{Passed: false, Severity: "warning"},
+			{Passed: false, Severity: "warning"},
+			{Passed: false, Severity: "warning"},
+		},
+		TotalChecks: 10,
+		Passed:      0,
+		Warnings:    3,
+		Errors:      0,
+		Criticals:   0,
+	}
+
+	scores := calculateScores(health, consistency)
+
+	if scores.CanonCompleteness <= 0 {
+		t.Errorf("expected nonzero CanonCompleteness fallback for failure-only report, got %d", scores.CanonCompleteness)
+	}
+	if scores.OverallHealth < 70 {
+		t.Errorf("expected OverallHealth >= 70 for mostly-warning campaign, got %d", scores.OverallHealth)
+	}
+}
+
 func TestCalculateScores_EmptyCampaign(t *testing.T) {
 	health := &HealthReport{
 		Summary: HealthSummary{

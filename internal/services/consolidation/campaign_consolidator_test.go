@@ -94,3 +94,47 @@ func TestCampaignConsolidator_VerifyFreshness(t *testing.T) {
 	assert.True(t, fresh.CampaignMDStale)
 	assert.Contains(t, fresh.Message, "stale")
 }
+
+func TestFilesystemReader_SkipsGeneratedDirectories(t *testing.T) {
+	tmp := t.TempDir()
+	campaignDir := filepath.Join(tmp, "test")
+	files := map[string]string{
+		"chapters/ch1.md":          "# Chapter 1",
+		"state/state.md":           "# State",
+		"state/cache/cache.md":     "# Cached State",
+		".draft/draft.md":          "# Draft",
+		"assets/notes.md":          "# Asset Notes",
+		".consolidation/report.md": "# Report",
+		".git/info.md":             "# Git",
+	}
+	for rel, content := range files {
+		path := filepath.Join(campaignDir, rel)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0755))
+		require.NoError(t, os.WriteFile(path, []byte(content), 0644))
+	}
+
+	reader := &filesystemReader{baseDir: tmp}
+	got, err := reader.ReadCampaign(context.Background(), "test")
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, "chapters/ch1.md", filepath.ToSlash(got[0].RelPath))
+}
+
+func TestCampaignConsolidator_VerifyFreshnessIgnoresStateCache(t *testing.T) {
+	tmp := t.TempDir()
+	campaignDir := filepath.Join(tmp, "test")
+	require.NoError(t, os.MkdirAll(filepath.Join(campaignDir, "state", "cache"), 0755))
+	require.NoError(t, os.MkdirAll(filepath.Join(campaignDir, "chapters"), 0755))
+
+	old := time.Now().Add(-2 * time.Hour)
+	require.NoError(t, os.WriteFile(filepath.Join(campaignDir, "chapters", "ch1.md"), []byte("# Chapter"), 0644))
+	require.NoError(t, os.Chtimes(filepath.Join(campaignDir, "chapters", "ch1.md"), old, old))
+	require.NoError(t, os.WriteFile(filepath.Join(campaignDir, "campaign.md"), []byte("generated"), 0644))
+	require.NoError(t, os.Chtimes(filepath.Join(campaignDir, "campaign.md"), old.Add(time.Hour), old.Add(time.Hour)))
+	require.NoError(t, os.WriteFile(filepath.Join(campaignDir, "state", "cache", "fresh.md"), []byte("# Fresh cache"), 0644))
+
+	c := NewCampaignConsolidator(tmp)
+	fresh, err := c.VerifyFreshness(context.Background(), "test")
+	require.NoError(t, err)
+	assert.False(t, fresh.CampaignMDStale)
+}

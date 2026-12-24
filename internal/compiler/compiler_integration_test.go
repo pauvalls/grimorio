@@ -86,13 +86,11 @@ func TestCompileArkanumTempCopySmoke(t *testing.T) {
 		t.Fatalf("generated PDF is missing or empty: %v", err)
 	}
 	htmlText := string(htmlData)
-	if pages := strings.Count(htmlText, `class="table-wrap table-page"`); pages == 0 {
-		t.Error("Arkanum HTML is missing a promoted top-level table page")
-	} else if boundaries := strings.Count(htmlText, `class="table-page-boundary"`); boundaries != pages {
-		t.Errorf("Arkanum table-page/boundary count mismatch: pages=%d boundaries=%d", pages, boundaries)
+	if wraps := strings.Count(htmlText, `class="table-wrap"`); wraps == 0 {
+		t.Error("Arkanum HTML is missing a table-wrap table wrapper")
 	}
-	if simple := strings.Count(htmlText, `class="table-wrap">`); simple == 0 {
-		t.Error("Arkanum HTML is missing a compact table wrapper")
+	if strings.Contains(htmlText, `class="table-wrap table-page"`) || strings.Contains(htmlText, `class="table-page-boundary"`) {
+		t.Error("Arkanum HTML retains forced table page isolation markers")
 	}
 	for _, marker := range []string{"```", "~~~"} {
 		if strings.Contains(htmlText, marker) {
@@ -217,8 +215,11 @@ func TestCompileAdaptiveTableOverflowTempCopy(t *testing.T) {
 		t.Fatalf("read fixture HTML: %v", err)
 	}
 	htmlText := string(htmlData)
-	if !strings.Contains(htmlText, `class="table-wrap table-page"`) || !strings.Contains(htmlText, `class="table-page-boundary"`) {
-		t.Fatalf("fixture HTML missing table-page boundary contract: %s", htmlText)
+	if !strings.Contains(htmlText, `class="table-wrap"`) {
+		t.Fatalf("fixture HTML missing table-wrap contract: %s", htmlText)
+	}
+	if strings.Contains(htmlText, `class="table-wrap table-page"`) || strings.Contains(htmlText, `class="table-page-boundary"`) {
+		t.Fatalf("fixture HTML should not emit forced table page markers: %s", htmlText)
 	}
 	for _, marker := range []string{"ROW-01", "ROW-OVERSIZED", "ROW-LAST", "After adaptive table prose sentinel."} {
 		if !strings.Contains(htmlText, marker) {
@@ -257,11 +258,11 @@ func TestCompileAdaptiveTableOverflowTempCopy(t *testing.T) {
 	if beforePage < 0 || firstRowPage < 0 || lastRowPage < 0 || afterPage < 0 {
 		t.Fatalf("could not locate pagination sentinels in extracted pages: before=%d first=%d last=%d after=%d", beforePage, firstRowPage, lastRowPage, afterPage)
 	}
-	if beforePage >= firstRowPage {
-		t.Errorf("table did not start after the before sentinel page: before=%d first-row=%d", beforePage, firstRowPage)
+	if beforePage > firstRowPage {
+		t.Errorf("table started before the before sentinel page: before=%d first-row=%d", beforePage, firstRowPage)
 	}
-	if afterPage <= lastRowPage {
-		t.Errorf("post-table prose resumed before the final table page boundary: last-row=%d after=%d", lastRowPage, afterPage)
+	if afterPage < lastRowPage {
+		t.Errorf("post-table prose appeared before the final table row: last-row=%d after=%d", lastRowPage, afterPage)
 	}
 	rowMarkers := []string{"ROW-01", "ROW-02", "ROW-03", "ROW-04", "ROW-05", "ROW-06", "ROW-07", "ROW-08", "ROW-09", "ROW-10", "ROW-11", "ROW-12", "ROW-13", "ROW-14", "ROW-15", "ROW-16", "ROW-17", "ROW-18", "ROW-OVERSIZED", "ROW-LAST"}
 	for i, marker := range rowMarkers {

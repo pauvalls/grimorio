@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -209,22 +210,33 @@ func (e *ValidationEngine) CheckConsistency(ctx context.Context, campaignID stri
 		}
 
 		// Check for entities without relationships (orphaned entities warning)
-		if len(doc.Relationships) > 0 {
-			connected := make(map[string]bool)
-			for _, rel := range doc.Relationships {
-				connected[rel.From] = true
-				connected[rel.To] = true
+		connected := make(map[string]bool)
+		for _, rel := range doc.Relationships {
+			connected[rel.From] = true
+			connected[rel.To] = true
+		}
+		for _, entity := range doc.Entities {
+			if len(entity.Connections) > 0 {
+				connected[entity.ID] = true
 			}
-			for _, entity := range doc.Entities {
-				if entity.Type == domain.EntityTypeNPC && !connected[entity.ID] {
-					report.Issues = append(report.Issues, domain.CheckResult{
-						Rule:     "entity_isolation",
-						Passed:   false,
-						Severity: "warning",
-						Message:  fmt.Sprintf("NPC %s has no relationships in canon", entity.Name),
-					})
-				}
+			for _, conn := range entity.Connections {
+				connected[conn] = true
 			}
+		}
+		var isolated []string
+		for _, entity := range doc.Entities {
+			if entity.Type == domain.EntityTypeNPC && !connected[entity.ID] {
+				isolated = append(isolated, entity.Name)
+			}
+		}
+		if len(isolated) > 0 {
+			sort.Strings(isolated)
+			report.Issues = append(report.Issues, domain.CheckResult{
+				Rule:     "entity_isolation",
+				Passed:   false,
+				Severity: "warning",
+				Message:  fmt.Sprintf("%d NPCs have no relationships in canon: %s", len(isolated), strings.Join(isolated, ", ")),
+			})
 		}
 
 		// WotC Format Validations — run on all act/chapter files
