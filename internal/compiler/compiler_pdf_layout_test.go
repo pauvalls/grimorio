@@ -32,9 +32,12 @@ func writeTinyPNG(t *testing.T, path string, c color.RGBA) {
 	if err != nil {
 		t.Fatalf("create %s: %v", path, err)
 	}
-	defer f.Close()
 	if err := png.Encode(f, img); err != nil {
+		_ = f.Close()
 		t.Fatalf("encode %s: %v", path, err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("close %s: %v", path, err)
 	}
 }
 
