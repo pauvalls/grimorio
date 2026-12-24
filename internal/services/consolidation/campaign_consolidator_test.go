@@ -101,8 +101,11 @@ func TestCampaignConsolidator_AutoFixHonorsAbsoluteBackupDir(t *testing.T) {
 
 	_, err = os.Stat(filepath.Join(externalBackup, "npcs.md"))
 	require.NoError(t, err)
-	_, err = os.Stat(filepath.Join(campaignDir, externalBackup))
-	assert.True(t, os.IsNotExist(err), "absolute backup dir must not be nested in campaign dir")
+	entries, err := os.ReadDir(campaignDir)
+	require.NoError(t, err)
+	for _, entry := range entries {
+		assert.False(t, entry.IsDir(), "absolute backup dir must not be nested in campaign dir (found %s)", entry.Name())
+	}
 }
 
 func TestReplaceWholeWordSkipsEmbeddedOccurrences(t *testing.T) {
