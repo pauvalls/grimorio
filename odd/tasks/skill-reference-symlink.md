@@ -37,8 +37,20 @@ Out of scope: skill prose, `docs/`, archive format, `install.ps1`.
 - [x] T1 — Replace the symlink with the real content of `docs/dnd-monster-design-rules.md`.
 - [x] T2 — Add tests: skill reference equals docs source; no symlinks under `agents/` and `skills/`.
 - [x] T3 — `install.sh`: copy skills with symlink dereferencing (`cp -RfL`) and cover it with a test.
-- [ ] T4 — Verify (`go test`, `sh -n install.sh`, `gofmt`), commit, merge to `main`.
+- [x] T4 — Verify (`go test`, `sh -n install.sh`, `gofmt`), commit, merge to `main`.
+      Work-unit commit `4fea0dd`.
 
 ## Delivery strategy
 
 Single work-unit commit on `fix/skill-reference-symlink`, merged to `main` as requested.
+
+## Verification evidence
+
+- `go test . ./scripts ./cmd/grimorio/commands/update/` → all pass
+  (new `TestMonsterDesignReferenceMatchesDocsSource`, `TestShippedAssetsHaveNoSymlinks`,
+  `TestInstallSh_DereferencesSkillSymlinks`).
+- `go test $(go list ./... | grep -v '/cmd/')` → all packages pass.
+- `gofmt -l` → new/modified Go files clean (pre-existing unformatted files untouched).
+- `sh -n install.sh` → POSIX syntax OK.
+- Release archive check (v5.9.0): entry was `lrwxrwxrwx ... -> ../../../docs/dnd-monster-design-rules.md`;
+  with the real file the archive now contains a regular file and extraction installs it.
