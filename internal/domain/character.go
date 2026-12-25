@@ -17,12 +17,14 @@ type Character struct {
 	Class               string               `json:"class"`
 	Level               int                  `json:"level"`
 	Background          string               `json:"background"`
+	BackgroundID        string               `json:"background_id,omitempty"`
 	Alignment           string               `json:"alignment"`
 	Stats               Stats                `json:"stats"`
 	HP                  HP                   `json:"hp"`
 	AC                  int                  `json:"ac"`
 	Proficiency         int                  `json:"proficiency_bonus"`
 	Skills              map[string]bool      `json:"skills"`
+	Languages           []string             `json:"languages,omitempty"`
 	Inventory           []Item               `json:"inventory"`
 	Features            []Feature            `json:"features"`
 	Spells              []Spell              `json:"spells,omitempty"`
@@ -117,6 +119,7 @@ type Item struct {
 	Quantity    int     `json:"quantity"`
 	Type        string  `json:"type,omitempty"` // weapon, armor, consumable, misc
 	Weight      float64 `json:"weight,omitempty"`
+	Container   string  `json:"container,omitempty"`
 	Equipped    bool    `json:"equipped,omitempty"`
 	Attuned     bool    `json:"attuned,omitempty"`
 	Magical     bool    `json:"magical,omitempty"`
@@ -180,7 +183,14 @@ func (c *Character) Validate() error {
 	if c.Level < 1 || c.Level > 20 {
 		return NewValidationError("level", "level must be between 1 and 20")
 	}
-	if c.Background != "" && !Contains(ValidBackgrounds, c.Background) {
+	// A character built from a campaign background carries a BackgroundID and a
+	// display name that is not necessarily in the standard list. Only validate
+	// against the standard list when no campaign background is referenced.
+	if c.BackgroundID != "" {
+		if c.Background == "" {
+			return NewValidationError("background", "background display name is required with background_id")
+		}
+	} else if c.Background != "" && !Contains(ValidBackgrounds, c.Background) {
 		return NewValidationError("background", "invalid background: "+c.Background)
 	}
 	if c.Alignment != "" && !Contains(ValidAlignments, c.Alignment) {

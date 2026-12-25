@@ -446,6 +446,27 @@ func TestClassifyBlockquote(t *testing.T) {
 			wantLines: []string{"Secrets", "A hidden door."},
 		},
 		{
+			name:      "dm note nota para el dm",
+			sectionID: "sec-session-zero",
+			lines:     []string{"**Nota para el DM**: usa la herramienta antes de la sesión."},
+			wantClass: bqDMSidebar,
+			wantLines: []string{"**Nota para el DM**: usa la herramienta antes de la sesión."},
+		},
+		{
+			name:      "dm note clave del dm",
+			sectionID: "sec-appendices",
+			lines:     []string{"**Clave del DM (no fotocopiar):** Cierto: 1 y 2."},
+			wantClass: bqDMSidebar,
+			wantLines: []string{"**Clave del DM (no fotocopiar):** Cierto: 1 y 2."},
+		},
+		{
+			name:      "dm only",
+			sectionID: "sec-any",
+			lines:     []string{"**DM Only:** hidden twist"},
+			wantClass: bqDMSidebar,
+			wantLines: []string{"**DM Only:** hidden twist"},
+		},
+		{
 			name:      "introduction sidebar",
 			sectionID: "sec-introduction",
 			lines:     []string{"##### Optional Rule: Bonds", "Bonds connect characters."},

@@ -63,6 +63,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Architect roadmap completion: metrics tools, canon brief cache, file-scanning structured `validate_canon`, incremental chapter manifest/patch API, chapter outline gate, per-campaign architect config (budgets + phase model profiles), `lint_chapter` tool/CLI, deterministic chapter auto-fix and Faction Tracker validation.
 - Update/installer hardening: `grimorio update --check/--force`, timeouts/retries, per-binary backups, post-install version verification with rollback, metadata refresh; install.sh/install.ps1 version verification and fallbacks.
 - Player map PNG export (`ExportMapPNG`/`ExportMapWithCampaign`).
+- Campaign backgrounds & playable prologue: `generate_backgrounds`, `save_backgrounds`, `list_backgrounds`, `get_background` (light canon-bound backgrounds with prologue kits), `create_character_lore` `background_id` support for player and DM character creation, and `prologue_start`/`prologue_get`/`prologue_respond`/`prologue_advance`/`prologue_finish` for a resumable 3-beat roleplay prologue (docs/backgrounds-prologue-roadmap.md).
+- Backgrounds & prologue phase 2–3: multi-character prologue runs (`characters=[...]`, per-character openings + shared beats, `character` actor on responds), `scene_chunks` TTS-friendly beat splitting, per-background `equipment_pack` (weight/container), `art_prompt` and player `handout` (`background_handout`), chapter-1 `handoff` + `beat_plan` via `session_beat_plan`, `state_health` checks (`background_orphan_ref`, `background_incomplete_prologue`, `character_background_missing`, `backgrounds_unused`, `stale_prologue_run`, `prologue_completed_session_unset`), `save_backgrounds(dry_run=true)` for authored passes, and `export_character_sheet` markdown/PDF with the selected background.
+
+### Fixed
+
+- Generated maps silently missing from the compiled PDF: `generate_map` now creates a missing `maps/maps.md` (and parent dirs) and appends a new `## section` when the requested heading does not exist, instead of failing or dropping the image reference; duplicate insertions are idempotent.
+- Regression tests for maps in the PDF (`internal/compiler/maps_pdf_test.go`, `asset_service_test.go`).
 
 ### Changed
 

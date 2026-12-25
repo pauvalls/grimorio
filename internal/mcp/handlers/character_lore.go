@@ -31,19 +31,20 @@ func (h *CharacterLoreHandlers) HandleCreateCharacterLore() server.ToolHandlerFu
 			return mcp.NewToolResultError("campaign and name are required"), nil
 		}
 		opts := services.CharacterCreationOptions{
-			Name:       name,
-			PlayerName: getStringArg(args, "player_name"),
-			Race:       getStringArg(args, "race"),
-			Class:      getStringArg(args, "class"),
-			Level:      getIntArg(args, "level"),
-			Background: getStringArg(args, "background"),
-			Alignment:  getStringArg(args, "alignment"),
-			Concept:    getStringArg(args, "concept"),
-			Backstory:  getStringArg(args, "backstory"),
-			Hook:       getStringArg(args, "hook"),
-			Secret:     getStringArg(args, "secret"),
-			Goal:       getStringArg(args, "goal"),
-			Subclass:   getStringArg(args, "subclass"),
+			Name:         name,
+			PlayerName:   getStringArg(args, "player_name"),
+			Race:         getStringArg(args, "race"),
+			Class:        getStringArg(args, "class"),
+			Level:        getIntArg(args, "level"),
+			Background:   getStringArg(args, "background"),
+			BackgroundID: getStringArg(args, "background_id"),
+			Alignment:    getStringArg(args, "alignment"),
+			Concept:      getStringArg(args, "concept"),
+			Backstory:    getStringArg(args, "backstory"),
+			Hook:         getStringArg(args, "hook"),
+			Secret:       getStringArg(args, "secret"),
+			Goal:         getStringArg(args, "goal"),
+			Subclass:     getStringArg(args, "subclass"),
 		}
 		if raw := getArrayArg(args, "relationships"); raw != nil {
 			for _, r := range raw {

@@ -35,11 +35,17 @@ func loadCSS(t *testing.T) string {
 	return css
 }
 
-// TestCoverWrapperColumnSpan asserts that the .cover-wrapper CSS block contains
-// the `column-span: all` declaration, so the cover breaks out of the two-column
-// body flow in PDF output.
+// TestCoverWrapperColumnSpan asserts that the .cover-wrapper is an in-flow
+// exact A4 block with break-after: page, so it occupies page 1 and the
+// campaign body starts on page 2. (The cover is a sibling of .campaign-body,
+// not part of the multi-column flow, so column-span is not needed.)
 func TestCoverWrapperColumnSpan(t *testing.T) {
-	assertCSSRuleContains(t, loadCSS(t), ".cover-wrapper", "column-span")
+	css := loadCSS(t)
+	assertCSSRuleContains(t, css, ".cover-wrapper", "position")
+	assertCSSRuleContains(t, css, ".cover-wrapper", "break-after")
+	if regexp.MustCompile(`(?ms)\.cover-wrapper\s*\{[^}]*position:\s*absolute`).MatchString(css) {
+		t.Error(".cover-wrapper must not use position: absolute: it hides page 1 content behind the cover")
+	}
 }
 
 // TestTableLayoutFixed asserts the `table` rule declares `table-layout: fixed`

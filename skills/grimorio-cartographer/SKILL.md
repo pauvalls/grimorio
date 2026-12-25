@@ -70,7 +70,8 @@ generate_map(
 | `city` | Cities, towns | Streets, buildings, plazas |
 
 **After generating each map:**
-- Edit the act file: add `![Map](assets/{filename}.png)` before the relevant scene
+- `generate_map` with `markdown_file="maps/maps.md"` auto-creates `maps/maps.md` and appends a new `## {section}` heading when either is missing, so the map is always referenced in the campaign PDF. Pass `section="{Location Name}"` to group maps by location; re-running the same file/section is idempotent.
+- Edit the act/chapter file: add `![Map](assets/{filename}.png)` before the relevant scene
 - Add a "Map Zones" section with descriptions for each labeled zone
 
 ### Step 3: Generate Dividers

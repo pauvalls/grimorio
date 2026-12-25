@@ -200,14 +200,10 @@ func TestCSSRegression_EncounterRecommendation(t *testing.T) {
 }
 
 // TestCSSRegression_CoverWrapper tests the cover page CSS hardening.
-// UPDATED for fix-statblock-layout-and-cover-overflow: the v5.4.2 contract
-// (min-height + flex column + absolute footer) was the cause of Bug B
-// (cover spilled to 2 pages). The new contract is an EXACT 297mm box
-// with absolute-positioned children — see TestCSSRegression_CoverFixedHeight
-// for the full new contract. This test keeps the legacy "must not regress"
-// checks (BOTH break-after + break-inside variants, position: relative,
-// absolute footer with bottom offset) and is now compatible with the
-// fixed-height rule.
+// The cover wrapper stays in normal flow as an exact A4 block so page 1 is
+// reserved for the cover; its children (title, image, footer) remain
+// absolutely positioned inside it. See TestCSSRegression_CoverFixedHeight
+// for the full contract.
 func TestCSSRegression_CoverWrapper(t *testing.T) {
 	css, err := compiler.GetTemplate("dnd-style")
 	if err != nil {
@@ -237,23 +233,16 @@ func TestCSSRegression_CoverWrapper(t *testing.T) {
 		t.Errorf("CSS regression: .cover-wrapper missing modern 'break-after: page'. Block: %s", block)
 	}
 
-	// REQ-3.2 (updated): position: absolute + min-height: 297mm + @page :first.
-	// The previous `height: 297mm` (flow-positioned) still split the cover
-	// under Chromium's page-break rounding. Anchoring the cover to the page
-	// with position: absolute makes the page-break calculation treat it as
-	// page-relative and never round the bottom off.
-	if !strings.Contains(block, "position: absolute") {
-		t.Errorf("CSS regression: .cover-wrapper missing 'position: absolute'. Block: %s", block)
+	// The wrapper is an in-flow exact A4 box; absolute positioning on the
+	// wrapper itself hid page-1 content behind the cover.
+	if !strings.Contains(block, "position: relative") {
+		t.Errorf("CSS regression: .cover-wrapper missing 'position: relative'. Block: %s", block)
 	}
-	if !strings.Contains(block, "min-height: 297mm") {
-		t.Errorf("CSS regression: .cover-wrapper missing 'min-height: 297mm'. Block: %s", block)
+	if strings.Contains(block, "position: absolute") {
+		t.Errorf("CSS regression: .cover-wrapper must stay in normal flow (no position: absolute). Block: %s", block)
 	}
-
-	// position: absolute anchors the cover to the page (not body), so the
-	// page-break calculation never rounds the bottom onto a second page.
-	// The cover-footer is still absolutely positioned relative to the cover.
-	if !strings.Contains(block, "position: absolute") {
-		t.Errorf("CSS regression: .cover-wrapper missing 'position: absolute'. Block: %s", block)
+	if !strings.Contains(block, "width: 210mm") || !strings.Contains(block, "height: 297mm") {
+		t.Errorf("CSS regression: .cover-wrapper must be an exact 210x297mm A4 box. Block: %s", block)
 	}
 
 	// REQ-3.3: cover-footer must be absolutely positioned
@@ -353,15 +342,20 @@ func TestCSSRegression_CoverFixedHeight(t *testing.T) {
 	}
 	block := css[classIdx : classIdx+closeIdx+1]
 
-	// The new contract: position: absolute + @page :first { margin: 0 } +
-	// min-height: 297mm. The cover anchors to the page itself (not the body)
-	// so the page-break calculation treats it as page-relative and never
-	// rounds the bottom off onto a second page.
-	if !strings.Contains(block, "position: absolute") {
-		t.Errorf("CSS regression: .cover-wrapper missing 'position: absolute'. Block: %s", block)
+	// The cover is the first in-flow block and reserves page 1; the children
+	// are positioned relative to this exact A4 box. position: absolute on the
+	// wrapper hid page-1 content behind the cover and must not return.
+	if !strings.Contains(block, "position: relative") {
+		t.Errorf("CSS regression: .cover-wrapper missing 'position: relative'. Block: %s", block)
 	}
-	if !strings.Contains(block, "min-height: 297mm") {
-		t.Errorf("CSS regression: .cover-wrapper missing 'min-height: 297mm' (A4 fallback). Block: %s", block)
+	if strings.Contains(block, "position: absolute") {
+		t.Errorf("CSS regression: .cover-wrapper must not use position: absolute. Block: %s", block)
+	}
+	if !strings.Contains(block, "width: 210mm") {
+		t.Errorf("CSS regression: .cover-wrapper missing 'width: 210mm'. Block: %s", block)
+	}
+	if !strings.Contains(block, "height: 297mm") {
+		t.Errorf("CSS regression: .cover-wrapper missing 'height: 297mm'. Block: %s", block)
 	}
 	if !strings.Contains(block, "overflow: hidden") {
 		t.Errorf("CSS regression: .cover-wrapper missing 'overflow: hidden' (needed for the fixed 297mm box). Block: %s", block)
@@ -741,9 +735,9 @@ func TestCSSRegression_DMSidebarColumnSpan(t *testing.T) {
 	}
 }
 
-// TestCSSRegression_PageRules asserts the @page A4 rule with all 5 margin
-// boxes set to content: none. REQ-1.2: defense-in-depth against Chromium
-// version drift on the --no-pdf-header-footer flag.
+// TestCSSRegression_PageRules asserts the @page A4 rule keeps default
+// Chromium margin boxes suppressed while exposing one controlled page-number
+// footer on content pages, suppressed again on the full-bleed cover page.
 func TestCSSRegression_PageRules(t *testing.T) {
 	css, err := compiler.GetTemplate("dnd-style")
 	if err != nil {
@@ -754,21 +748,33 @@ func TestCSSRegression_PageRules(t *testing.T) {
 	if !strings.Contains(normalized, "@page { size: A4; margin: 15mm;") {
 		t.Error("expected @page rule with size: A4; margin: 15mm;")
 	}
-	expectedBoxes := []string{
+	suppressedBoxes := []string{
 		"@top-left { content: none }",
 		"@top-right { content: none }",
 		"@bottom-left { content: none }",
-		"@bottom-center { content: none }",
 		"@bottom-right { content: none }",
 	}
-	for _, box := range expectedBoxes {
+	for _, box := range suppressedBoxes {
 		if !strings.Contains(css, box) {
 			t.Errorf("expected %q in CSS", box)
 		}
 	}
-	// @page :first must still exist (preserves cover full-bleed)
-	if !strings.Contains(css, "@page :first {") {
-		t.Error("expected @page :first rule to remain")
+	if !strings.Contains(normalized, "@bottom-center { content: counter(page);") {
+		t.Error("expected controlled @bottom-center page counter in @page")
+	}
+
+	firstIdx := strings.Index(css, "@page :first {")
+	if firstIdx == -1 {
+		t.Fatal("expected @page :first rule to remain")
+	}
+	// The outer @page :first block contains a nested @bottom-center block, so
+	// inspect the first :first section up to the next top-level @page/comment.
+	firstTail := css[firstIdx:]
+	if next := strings.Index(firstTail, "\n/* Print colour"); next > 0 {
+		firstTail = firstTail[:next]
+	}
+	if !strings.Contains(firstTail, "@bottom-center { content: none }") {
+		t.Errorf("expected @page :first to suppress the page-number footer. Got: %s", firstTail)
 	}
 }
 
@@ -827,6 +833,50 @@ func TestCSSRegression_PageBreakAvoid(t *testing.T) {
 		// Check for page-break-inside: avoid
 		if !strings.Contains(classBlock, "page-break-inside: avoid") {
 			t.Errorf("CSS regression: class '%s' missing 'page-break-inside: avoid'. Block: %s", class, classBlock)
+		}
+	}
+}
+
+// TestCSSRegression_CalloutsAndTOCPlacement covers the PDF polish contract:
+// clean read-aloud label, no :has(strong) restyling hack, TOC on its own page,
+// and modern break-after guards on h2-h5.
+func TestCSSRegression_CalloutsAndTOCPlacement(t *testing.T) {
+	css, err := compiler.GetTemplate("dnd-style")
+	if err != nil {
+		t.Fatalf("Failed to get CSS: %v", err)
+	}
+
+	normalized := strings.Join(strings.Fields(css), " ")
+	if !strings.Contains(normalized, `.read-aloud::before { content: "Para Leer en Voz Alta";`) {
+		t.Error("read-aloud label should be plain text without emoji")
+	}
+	if strings.Contains(css, ".read-aloud::before") && strings.Contains(css, "📖") {
+		t.Error("read-aloud label must not include the emoji glyph")
+	}
+	if strings.Contains(css, ".read-aloud:has(strong)") {
+		t.Error(".read-aloud:has(strong) must be removed; bold read-alouds should keep read-aloud styling")
+	}
+
+	tocBlock := parseCSSBlock(css, ".toc")
+	if tocBlock == "" {
+		t.Fatal(".toc block not found")
+	}
+	for _, prop := range []string{"break-before: page", "page-break-before: always", "break-after: page"} {
+		if !strings.Contains(tocBlock, prop) {
+			t.Errorf(".toc missing %q. Block: %s", prop, tocBlock)
+		}
+	}
+
+	for _, sel := range []string{"h2", "h3", "h4", "h5"} {
+		re := regexp.MustCompile(`(?ms)^` + sel + `\s*\{[^}]*\}`)
+		block := re.FindString(css)
+		if block == "" {
+			t.Fatalf("%s block not found", sel)
+		}
+		for _, prop := range []string{"break-after: avoid", "column-break-after: avoid"} {
+			if !strings.Contains(block, prop) {
+				t.Errorf("%s missing %q. Block: %s", sel, prop, block)
+			}
 		}
 	}
 }
@@ -1106,11 +1156,14 @@ func TestCSSRegression_ListBreakInside(t *testing.T) {
 	}
 	block := css[idx : idx+end+1]
 
-	if !strings.Contains(block, "break-inside: avoid") {
-		t.Errorf("ul, ol block missing 'break-inside: avoid'. Block: %s", block)
+	// Lists may fragment between list items across columns/pages; each li
+	// stays intact. Keeping the whole list together created large gaps in
+	// the two-column layout.
+	if !strings.Contains(block, "break-inside: auto") {
+		t.Errorf("ul, ol block missing 'break-inside: auto'. Block: %s", block)
 	}
-	if !strings.Contains(block, "column-break-inside: avoid") {
-		t.Errorf("ul, ol block missing 'column-break-inside: avoid'. Block: %s", block)
+	if !strings.Contains(block, "column-break-inside: auto") {
+		t.Errorf("ul, ol block missing 'column-break-inside: auto'. Block: %s", block)
 	}
 
 	// li block: must contain break-inside: avoid. The selector must be
@@ -1130,6 +1183,9 @@ func TestCSSRegression_ListBreakInside(t *testing.T) {
 	liBlock := css[liIdx : liIdx+liEnd+1]
 	if !strings.Contains(liBlock, "break-inside: avoid") {
 		t.Errorf("li block missing 'break-inside: avoid'. Block: %s", liBlock)
+	}
+	if !strings.Contains(liBlock, "column-break-inside: avoid") {
+		t.Errorf("li block missing 'column-break-inside: avoid'. Block: %s", liBlock)
 	}
 }
 
