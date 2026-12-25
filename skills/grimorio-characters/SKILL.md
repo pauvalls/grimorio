@@ -28,6 +28,32 @@ El template define el formato WotC obligatorio para fichas de personaje.
 
 **NO usar Write para contenido creativo** — El frontmatter del agente ya no incluye Write para forzar el uso de MCP save tools.
 
+## Campaign Backgrounds (Light)
+
+Before generating characters, ensure the campaign has campaign-specific light backgrounds:
+
+1. `generate_backgrounds(campaign="{campaign_name}", language="{en|es}", count=6)` — deterministic and canon-bound (NPC contact, location, threat).
+2. Or `save_backgrounds(campaign, backgrounds=[...])` to author custom ones; `list_backgrounds(campaign, brief=true)` returns the compact pick list.
+3. Each background is intentionally light:
+   - `id`, `name`, `pitch` (one line), `description` (2-3 sentences)
+   - `skills[]`, `tools[]`, `languages[]`, `equipment[]`
+   - `feature{name, description}`
+   - `trait`, `ideal`, `bond`, `flaw`
+   - `hook`, `secret`, `npc`, `location`
+   - `prologue{title, scene, situation, prompt, stakes, npc, location, check_skill, check_dc}`
+
+Use the same creation path for pre-gens and player characters, with one distinct
+`background_id` per character:
+
+```
+MCP: create_character_lore(campaign="{campaign_name}", name="...", class="...", race="...", background_id="...", ...)
+```
+
+`create_character_lore` applies the background skills, feature, equipment, languages,
+trait/ideal/bond/flaw, hook, secret and NPC relationship, then registers the PC in canon
+and journal. Present the pick list from `list_backgrounds(brief=true)` one line per
+background — keep it light.
+
 ## Workflow Obligatorio
 
 ```
@@ -246,6 +272,7 @@ ELSE:
 - [ ] **Cantidad:** 4-6 personajes pregenerados
 - [ ] **Variedad de Clases:** Guerrero, pícaro, clérigo, mago/hechicero, bardo/explorador
 - [ ] **Variedad de Backgrounds:** No repetir backgrounds
+- [ ] **Campaign Backgrounds:** `list_backgrounds` consulted; each character created with a distinct `background_id` via `create_character_lore`
 - [ ] **Balance:** Todos se sienten útiles, nadie es claramente mejor/peor
 - [ ] **Simplicidad Nivel 1:** Hechizos claros, habilidades simples
 - [ ] **Conexión Narrativa:** Cada backstory tiene gancho con historia principal

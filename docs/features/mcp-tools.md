@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-Grimorio exposes 170+ MCP tools over the `mcp` stdio server. Each tool is
+Grimorio exposes 175+ MCP tools over the `mcp` stdio server. Each tool is
 documented in its corresponding agent prompt under `agents/grimorio-*.md`
 and in its handler file under `internal/mcp/handlers/`.
 
@@ -71,9 +71,14 @@ damage application and state change is journaled.
 - `player_sheet_get`, `player_party_status`, `live_handout`
 
 **Character creation, spells & homebrew**
-- `create_character_lore`, `class_info`, `spell_lookup`, `spell_add`, `prepare_spells`, `subclass_select`, `cast_spell`
+- `create_character_lore` (accepts `background_id` for campaign backgrounds), `class_info`, `spell_lookup`, `spell_add`, `prepare_spells`, `subclass_select`, `cast_spell`
 - `generate_spell`, `generate_class`, `homebrew_list`, `homebrew_validate`
 - `feat_lookup`, `feat_select`, `multiclass_add`, `milestone_level_up`
+
+**Campaign backgrounds & playable prologue** (see [Backgrounds & Prologue Roadmap](../backgrounds-prologue-roadmap.md))
+- `generate_backgrounds` — deterministic light campaign backgrounds bound to canon (NPC, location, threat) + prologue kit
+- `save_backgrounds`, `list_backgrounds`, `get_background` — author, compact pick list and full detail
+- `prologue_start`, `prologue_get`, `prologue_respond`, `prologue_advance`, `prologue_finish` — roleplayable 3-beat prologue run, resumable and journaled
 
 **Combat runtime**
 - `combat_start` (resistances, vulnerabilities, immunities, surprised), `combat_turn_next`, `combat_status`, `combat_end`
@@ -145,6 +150,8 @@ internal/mcp/handlers/
   treasure.go      →  generate_treasure                    (v5.0)
   tts.go           →  tts_speak / tts_control / set_dm_mode
   play.go          →  dice/sheet/combat/condition/feat/multiclass/milestone/renown/encounter tools
+  background.go    →  generate_backgrounds / save_backgrounds / list_backgrounds / get_background
+  playable_prologue.go → prologue_start / prologue_get / prologue_respond / prologue_advance / prologue_finish
   chapter_parts.go →  save_chapter_part / patch_chapter_part / finalize_chapter
   canon.go         →  validate_canon / campaign_brief / check_consistency / validate_canon files mode
   metrics.go       →  metrics_record / metrics_summary

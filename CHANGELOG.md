@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Architect roadmap completion: metrics tools, canon brief cache, file-scanning structured `validate_canon`, incremental chapter manifest/patch API, chapter outline gate, per-campaign architect config (budgets + phase model profiles), `lint_chapter` tool/CLI, deterministic chapter auto-fix and Faction Tracker validation.
 - Update/installer hardening: `grimorio update --check/--force`, timeouts/retries, per-binary backups, post-install version verification with rollback, metadata refresh; install.sh/install.ps1 version verification and fallbacks.
 - Player map PNG export (`ExportMapPNG`/`ExportMapWithCampaign`).
+- Campaign backgrounds & playable prologue: `generate_backgrounds`, `save_backgrounds`, `list_backgrounds`, `get_background` (light canon-bound backgrounds with prologue kits), `create_character_lore` `background_id` support for player and DM character creation, and `prologue_start`/`prologue_get`/`prologue_respond`/`prologue_advance`/`prologue_finish` for a resumable 3-beat roleplay prologue (docs/backgrounds-prologue-roadmap.md).
 
 ### Changed
 

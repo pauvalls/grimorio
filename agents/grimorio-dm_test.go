@@ -98,6 +98,8 @@ func TestDMAgentDocumentsLivePlayAndDMGTools(t *testing.T) {
 		"npc_knowledge_export", "npc_knowledge_import",
 		"scene_brief", "scene_check", "narration_check",
 		"thread_create", "thread_list", "thread_update", "thread_tick",
+		"generate_backgrounds", "save_backgrounds", "list_backgrounds", "get_background",
+		"prologue_start", "prologue_get", "prologue_respond", "prologue_advance", "prologue_finish",
 	}
 	for _, tool := range tools {
 		assert.Contains(t, content, tool, "DM agent prompt must document tool %q", tool)

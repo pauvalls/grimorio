@@ -410,6 +410,25 @@ CRITICAL:
 MCP: save_encounters(campaign='{campaign-name}', content={read encounters.md})")
 ```
 
+### Step 3.3b: Campaign Backgrounds (before characters)
+
+After NPCs and chapters exist, generate the light campaign-specific backgrounds so
+characters, quests and the table prologue anchor to canon:
+
+```
+MCP: generate_backgrounds(campaign='{campaign-name}', language='{session_language}', count=6)
+```
+
+- Deterministic and canon-bound (NPC contact, location, threat). Replaces
+  `backgrounds.json`; pass `regenerate=false` semantics by not calling again if the user
+  already has authored ones. For bespoke backgrounds use
+  `save_backgrounds(campaign, backgrounds=[...])` and read the pick list with
+  `list_backgrounds(campaign, brief=true)`.
+- The characters subagent MUST create each pre-gen with
+  `create_character_lore(campaign, ..., background_id=...)` (one distinct background per
+  character). The DM agent reuses the same pick list at session zero and runs the playable
+  prologue (`prologue_start` → `prologue_respond` → `prologue_advance` → `prologue_finish`).
+
 ### Step 3.4: Quests (parallel with characters)
 
 ```
