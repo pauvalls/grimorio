@@ -49,7 +49,7 @@ func SanitizeFilename(s string) string {
 
 // Common DnD 5e races
 var ValidRaces = []string{
-	"humano", "elfo", "enano", "mediano", "semielfo", "semiorco",
+	"humano", "elfo", "drow", "enano", "mediano", "semielfo", "semiorco",
 	"gnomo", "tiefling", "draconido", "trasgo", "firbolg", "gith",
 }
 

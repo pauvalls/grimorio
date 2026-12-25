@@ -49,6 +49,7 @@ var classPrimaryStats = map[string][]string{
 var raceBonuses = map[string]map[string]int{
 	"humano":    {"str": 1, "dex": 1, "con": 1, "int": 1, "wis": 1, "cha": 1},
 	"elfo":      {"dex": 2, "int": 1},
+	"drow":      {"dex": 2, "cha": 1},
 	"enano":     {"con": 2, "str": 1},
 	"mediano":   {"dex": 2, "cha": 1},
 	"semielfo":  {"cha": 2, "dex": 1, "int": 1},

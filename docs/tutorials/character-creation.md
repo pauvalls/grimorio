@@ -293,6 +293,7 @@ Grimorio proporciona múltiples formas de crear personajes para tu campaña:
 |------|-------------|
 | Humano | Versátil, adaptable |
 | Elfo | Ágil, afinidad mágica |
+| Drow (elfo oscuro) | Ágil y carismático; magia oscura (DES +2, CAR +1) |
 | Enano | Resistente, resiliente |
 | Mediano | Afortunado, sigiloso |
 | Semielfo | Carismático, versátil |

@@ -63,6 +63,17 @@ func TestCharacterService_CreateCharacter(t *testing.T) {
 			race:       "dragon",
 			wantErr:    true,
 		},
+		{
+			name:       "drow is a valid race",
+			campaignID: "test-campaign",
+			charName:   "Nilda",
+			race:       "drow",
+			class:      "bardo",
+			level:      1,
+			background: "charlatan",
+			alignment:  "CN",
+			wantErr:    false,
+		},
 	}
 
 	for _, tt := range tests {
@@ -109,6 +120,30 @@ func TestCharacterService_CreateCharacter(t *testing.T) {
 				t.Errorf("CreateCharacter() no features assigned for class %s", char.Class)
 			}
 		})
+	}
+}
+
+func TestCharacterService_CreateCharacter_DrowBonuses(t *testing.T) {
+	repo := repository.NewMemoryCharacterRepository()
+	charService := NewCharacterService(repo)
+
+	char, err := charService.CreateCharacter("drow-test", "Nilda", "drow", "bardo", 1, "charlatan", "CN")
+	if err != nil {
+		t.Fatalf("CreateCharacter() with drow race failed: %v", err)
+	}
+
+	if char.Race != "drow" {
+		t.Errorf("race = %q, want drow", char.Race)
+	}
+	// Drow get +2 DEX and +1 CHA (dark elf). Bardo array puts CHA 15 and DEX 14.
+	if char.Stats.DEX != 16 {
+		t.Errorf("DEX = %d, want 16 (+2 drow bonus)", char.Stats.DEX)
+	}
+	if char.Stats.CHA != 16 {
+		t.Errorf("CHA = %d, want 16 (+1 drow bonus)", char.Stats.CHA)
+	}
+	if char.Stats.INT != 10 {
+		t.Errorf("INT = %d, want 10 (drow must not get the elf +1 INT bonus)", char.Stats.INT)
 	}
 }
 

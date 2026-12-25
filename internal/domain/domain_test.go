@@ -143,6 +143,19 @@ func TestCharacterValidation(t *testing.T) {
 			wantErr: false,
 		},
 		{
+			name: "valid drow character",
+			character: Character{
+				CampaignID: "my-campaign",
+				Name:       "Nilda",
+				Race:       "drow",
+				Class:      "bardo",
+				Level:      1,
+				Background: "charlatan",
+				Alignment:  "CN",
+			},
+			wantErr: false,
+		},
+		{
 			name: "missing campaign",
 			character: Character{
 				Name:  "Gandalf",
