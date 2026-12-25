@@ -496,12 +496,52 @@ func TestInsertImageReference_InsertAfterSection(t *testing.T) {
 	}
 }
 
-func TestInsertImageReference_MarkdownFileNotFound(t *testing.T) {
-	service, _ := setupTestAssetService(t)
+func TestInsertImageReference_CreatesMissingFileAndDirs(t *testing.T) {
+	service, tmpDir := setupTestAssetService(t)
 
-	err := service.InsertImageReference("test-campaign", "nonexistent.md", "", "Alt", "img.png")
-	if err == nil {
-		t.Error("InsertImageReference() expected error for nonexistent file")
+	err := service.InsertImageReference("test-campaign", "maps/maps.md", "Atlas", "Atlas Map", "atlas.png")
+	if err != nil {
+		t.Fatalf("InsertImageReference() error: %v", err)
+	}
+	mdPath := filepath.Join(tmpDir, "test-campaign", "maps", "maps.md")
+	content, err := os.ReadFile(mdPath)
+	if err != nil {
+		t.Fatalf("maps/maps.md was not created: %v", err)
+	}
+	result := string(content)
+	for _, want := range []string{"# Maps", "## Atlas", "![Atlas Map](assets/atlas.png)"} {
+		if !strings.Contains(result, want) {
+			t.Errorf("created maps.md missing %q. Got:\n%s", want, result)
+		}
+	}
+
+	// Idempotent: inserting the same reference twice must not duplicate it.
+	if err := service.InsertImageReference("test-campaign", "maps/maps.md", "Atlas", "Atlas Map", "atlas.png"); err != nil {
+		t.Fatalf("second InsertImageReference() error: %v", err)
+	}
+	content, _ = os.ReadFile(mdPath)
+	if got := strings.Count(string(content), "![Atlas Map](assets/atlas.png)"); got != 1 {
+		t.Errorf("duplicate insertion should be skipped, got %d occurrences", got)
+	}
+}
+
+func TestInsertImageReference_MissingSectionAppendsNewSection(t *testing.T) {
+	service, tmpDir := setupTestAssetService(t)
+	campaignDir := filepath.Join(tmpDir, "test-campaign")
+	if err := os.MkdirAll(filepath.Join(campaignDir, "maps"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	mdPath := filepath.Join(campaignDir, "maps", "maps.md")
+	if err := os.WriteFile(mdPath, []byte("# Maps\n\n## Existing\nOld map."), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.InsertImageReference("test-campaign", "maps/maps.md", "New Area", "New Area Map", "new-area.png"); err != nil {
+		t.Fatalf("InsertImageReference() error: %v", err)
+	}
+	content, _ := os.ReadFile(mdPath)
+	result := string(content)
+	if !strings.Contains(result, "## New Area") || !strings.Contains(result, "![New Area Map](assets/new-area.png)") {
+		t.Errorf("missing section should be appended with its image. Got:\n%s", result)
 	}
 }
 
@@ -555,11 +595,11 @@ func TestInsertAfterSection(t *testing.T) {
 			want:      "# NPCs\n\n## Gandalf\nA wizard.\n\n![Gandalf](assets/gandalf.png)\n",
 		},
 		{
-			name:      "section not found returns original",
+			name:      "section not found appends new section",
 			content:   "# NPCs\n\n## Gandalf\nA wizard.",
 			section:   "Missing",
 			insertion: "\n![Missing](assets/missing.png)\n",
-			want:      "# NPCs\n\n## Gandalf\nA wizard.",
+			want:      "# NPCs\n\n## Gandalf\nA wizard.\n\n## Missing\n![Missing](assets/missing.png)\n",
 		},
 	}
 

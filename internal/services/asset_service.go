@@ -250,8 +250,12 @@ func (s *AssetService) getProviders() []image.Provider {
 }
 
 // InsertImageReference inserts an image reference into a markdown file.
-// It finds the section by heading and appends the image reference after the section content.
-// If section is empty, appends to the end of the file.
+// It finds the section by heading and appends the image reference after the
+// section content. If section is empty, appends to the end of the file. A
+// missing markdown file (for example a fresh campaign without maps/maps.md) is
+// created with a neutral "# Maps" heading, and a missing section is appended as
+// a new "## <section>" section, so generated maps are never silently dropped
+// from the campaign markdown and its PDF.
 func (s *AssetService) InsertImageReference(campaign, markdownFile, section, alt, filename string) error {
 	if markdownFile == "" {
 		return nil // No markdown file specified, skip
@@ -263,14 +267,23 @@ func (s *AssetService) InsertImageReference(campaign, markdownFile, section, alt
 		mdPath = filepath.Join(s.campaignDir(campaign), markdownFile)
 	}
 
-	// Read markdown content
+	// Read markdown content; create a fresh index file when it does not exist.
 	content, err := os.ReadFile(mdPath)
 	if err != nil {
-		return fmt.Errorf("failed to read markdown file %s: %w", mdPath, err)
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("failed to read markdown file %s: %w", mdPath, err)
+		}
+		content = []byte("# Maps\n")
+	}
+
+	imageExt := ensureImageExt(filename)
+	// Idempotent: skip when the exact asset reference is already present.
+	if strings.Contains(string(content), "](assets/"+imageExt+")") {
+		return nil
 	}
 
 	// Build image reference
-	imgRef := fmt.Sprintf("\n![%s](assets/%s)\n", alt, ensureImageExt(filename))
+	imgRef := fmt.Sprintf("\n![%s](assets/%s)\n", alt, imageExt)
 
 	var newContent string
 	if section == "" {
@@ -281,7 +294,10 @@ func (s *AssetService) InsertImageReference(campaign, markdownFile, section, alt
 		newContent = insertAfterSection(string(content), section, imgRef)
 	}
 
-	if err := os.WriteFile(mdPath, []byte(newContent), 0644); err != nil {
+	if err := os.MkdirAll(filepath.Dir(mdPath), 0755); err != nil {
+		return fmt.Errorf("failed to create directory for %s: %w", mdPath, err)
+	}
+	if err := writeFileAtomic(mdPath, []byte(newContent)); err != nil {
 		return fmt.Errorf("failed to write markdown file %s: %w", mdPath, err)
 	}
 
@@ -290,6 +306,8 @@ func (s *AssetService) InsertImageReference(campaign, markdownFile, section, alt
 
 // insertAfterSection finds a section heading in markdown and inserts text after its content.
 // It looks for the next heading at the same or higher level to determine section boundaries.
+// If the section does not exist it appends a new section with the insertion instead of
+// dropping it.
 func insertAfterSection(content, section, insertion string) string {
 	lines := strings.Split(content, "\n")
 	var result []string
@@ -326,8 +344,15 @@ func insertAfterSection(content, section, insertion string) string {
 		}
 	}
 
+	if !found {
+		base := strings.TrimRight(content, "\n")
+		if base == "" {
+			return "## " + section + insertion
+		}
+		return base + "\n\n## " + section + insertion
+	}
 	// If section was found but never inserted (end of file)
-	if found && !inserted {
+	if !inserted {
 		result = append(result, insertion)
 	}
 
