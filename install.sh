@@ -328,7 +328,7 @@ setup_plugins() {
             local sname
             sname=$(basename "$skill_dir")
             mkdir -p "${OPENCODE_SKILLS_DIR}/${sname}"
-            cp -Rf "${skill_dir}." "${OPENCODE_SKILLS_DIR}/${sname}/"
+            cp -RfL "${skill_dir}." "${OPENCODE_SKILLS_DIR}/${sname}/"
         done
         log "Skills installed in ${OPENCODE_SKILLS_DIR}"
     fi
@@ -358,7 +358,7 @@ setup_plugins() {
             local sname
             sname=$(basename "$skill_dir")
             mkdir -p "${plugin_dir}/skills/${sname}"
-            cp -Rf "${skill_dir}." "${plugin_dir}/skills/${sname}/"
+            cp -RfL "${skill_dir}." "${plugin_dir}/skills/${sname}/"
         done
     fi
 

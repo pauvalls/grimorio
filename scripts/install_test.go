@@ -315,6 +315,23 @@ func TestInstallSh_CopiesAgentsAndSkills(t *testing.T) {
 	}
 }
 
+func TestInstallSh_DereferencesSkillSymlinks(t *testing.T) {
+	content, err := os.ReadFile(installShPath())
+	if err != nil {
+		t.Fatalf("failed to read install.sh: %v", err)
+	}
+	c := string(content)
+
+	// Skills are copied without their symlink targets (docs/ is not shipped),
+	// so the copy must dereference symlinks instead of reproducing them broken.
+	if !strings.Contains(c, "cp -RfL") {
+		t.Error("install.sh must copy skills dereferencing symlinks (cp -RfL)")
+	}
+	if strings.Contains(c, "cp -Rf ") {
+		t.Error("install.sh must not copy skills with cp -Rf (preserves broken symlinks)")
+	}
+}
+
 func TestInstallSh_UsesOpencodeV2Dirs(t *testing.T) {
 	content, err := os.ReadFile(installShPath())
 	if err != nil {
