@@ -27,6 +27,7 @@ type CharacterCreationOptions struct {
 	Class         string
 	Level         int
 	Background    string
+	BackgroundID  string
 	Alignment     string
 	Concept       string
 	Backstory     string
@@ -46,6 +47,7 @@ type CharacterLoreService struct {
 	stateService *NarrativeStateService
 	store        *play.Store
 	charSvc      *CharacterService
+	backgrounds  *BackgroundService
 }
 
 // NewCharacterLoreService creates the service.
@@ -54,6 +56,11 @@ func NewCharacterLoreService(chars repository.CharacterRepository, canonRepo rep
 		chars: chars, canonRepo: canonRepo, stateService: stateService, store: store,
 		charSvc: NewCharacterService(chars),
 	}
+}
+
+// SetBackgroundService wires campaign-background support into character creation.
+func (s *CharacterLoreService) SetBackgroundService(b *BackgroundService) {
+	s.backgrounds = b
 }
 
 func loreSlug(s string) string {
@@ -95,9 +102,33 @@ func (s *CharacterLoreService) Create(campaign string, opts CharacterCreationOpt
 		return nil, nil, fmt.Errorf("level must be between 1 and 20")
 	}
 
-	ch, err := s.charSvc.CreateCharacter(campaign, opts.Name, opts.Race, cls, level, strings.ToLower(opts.Background), strings.ToUpper(opts.Alignment))
+	// Resolve an optional campaign background before building the sheet.
+	var bg *domain.CampaignBackground
+	if strings.TrimSpace(opts.BackgroundID) != "" {
+		if s.backgrounds == nil {
+			return nil, nil, fmt.Errorf("campaign backgrounds are not configured")
+		}
+		loaded, berr := s.backgrounds.Get(campaign, strings.TrimSpace(opts.BackgroundID))
+		if berr != nil {
+			return nil, nil, berr
+		}
+		bg = loaded
+	}
+	baseBackground := strings.ToLower(opts.Background)
+	if bg != nil {
+		// Campaign backgrounds carry their own skills/feature/equipment; keep
+		// the generic sheet builder on a neutral background to avoid the
+		// standard-list validation rejecting the campaign display name.
+		baseBackground = ""
+	}
+	ch, err := s.charSvc.CreateCharacter(campaign, opts.Name, opts.Race, cls, level, baseBackground, strings.ToUpper(opts.Alignment))
 	if err != nil {
 		return nil, nil, err
+	}
+	if bg != nil {
+		ch.Background = bg.Name
+		ch.BackgroundID = bg.ID
+		applyBackgroundMechanics(ch, bg)
 	}
 	ch.PlayerName = opts.PlayerName
 	if strings.TrimSpace(opts.Subclass) != "" {
@@ -120,22 +151,45 @@ func (s *CharacterLoreService) Create(campaign string, opts CharacterCreationOpt
 
 	// Lore: generated defaults plus explicit overrides.
 	hooks := s.charSvc.generateBackstoryHooks(cls, ch.Background, ch.Alignment)
+	if bg != nil && strings.TrimSpace(bg.Hook) != "" {
+		hooks = prependIfMissing(bg.Hook, hooks)
+	}
 	if opts.Hook != "" {
-		hooks = append([]string{opts.Hook}, hooks...)
+		hooks = prependIfMissing(opts.Hook, hooks)
 	}
 	if opts.Concept != "" {
 		hooks = append(hooks, "Concept: "+opts.Concept)
 	}
 	secrets := s.charSvc.generateSecrets(ch.Background, ch.Alignment)
+	if bg != nil && strings.TrimSpace(bg.Secret) != "" {
+		secrets = prependIfMissing(bg.Secret, secrets)
+	}
 	if opts.Secret != "" {
-		secrets = append([]string{opts.Secret}, secrets...)
+		secrets = prependIfMissing(opts.Secret, secrets)
 	}
 	goals := s.charSvc.generateGoals(cls, ch.Alignment)
 	if opts.Goal != "" {
-		goals = append([]string{opts.Goal}, goals...)
+		goals = prependIfMissing(opts.Goal, goals)
 	}
 	personality := s.charSvc.generatePersonalityDepth(cls, ch.Background, ch.Alignment)
+	if bg != nil {
+		if bg.Trait != "" {
+			personality.Traits = append([]string{bg.Trait}, personality.Traits...)
+		}
+		if bg.Ideal != "" {
+			personality.Ideals = append([]string{bg.Ideal}, personality.Ideals...)
+		}
+		if bg.Bond != "" {
+			personality.Bonds = append([]string{bg.Bond}, personality.Bonds...)
+		}
+		if bg.Flaw != "" {
+			personality.Flaws = append([]string{bg.Flaw}, personality.Flaws...)
+		}
+	}
 	backstoryParts := []string{}
+	if bg != nil && strings.TrimSpace(bg.Description) != "" {
+		backstoryParts = append(backstoryParts, bg.Description)
+	}
 	if opts.Concept != "" {
 		backstoryParts = append(backstoryParts, opts.Concept)
 	}
@@ -159,6 +213,19 @@ func (s *CharacterLoreService) Create(campaign string, opts CharacterCreationOpt
 	if s.canonRepo.Exists(campaign) {
 		if doc, err := s.canonRepo.Load(campaign); err == nil {
 			canonDoc = doc
+		}
+	}
+	// Background contact relationship first, unless the caller used the same NPC.
+	if bg != nil && strings.TrimSpace(bg.NPC) != "" {
+		hasNPC := false
+		for _, rel := range opts.Relationships {
+			if strings.EqualFold(rel.NPC, bg.NPC) {
+				hasNPC = true
+				break
+			}
+		}
+		if !hasNPC {
+			ch.Relationships = append(ch.Relationships, backgroundRelationship(bg, canonDoc))
 		}
 	}
 	for _, rel := range opts.Relationships {
@@ -292,7 +359,91 @@ func (s *CharacterLoreService) Create(campaign string, opts CharacterCreationOpt
 		},
 		"relationships": ch.Relationships,
 	}
+	if bg != nil {
+		result["background"] = bg
+		result["background_id"] = bg.ID
+	}
 	return ch, result, nil
+}
+
+func prependIfMissing(value string, list []string) []string {
+	for _, item := range list {
+		if item == value {
+			return list
+		}
+	}
+	return append([]string{value}, list...)
+}
+
+// applyBackgroundMechanics applies the light mechanical benefits of a campaign
+// background to a freshly created character sheet.
+func applyBackgroundMechanics(ch *domain.Character, bg *domain.CampaignBackground) {
+	if ch.Skills == nil {
+		ch.Skills = map[string]bool{}
+	}
+	for _, skill := range bg.Skills {
+		if s := strings.TrimSpace(skill); s != "" {
+			ch.Skills[s] = true
+		}
+	}
+	if bg.Feature.Name != "" && !hasFeature(ch, bg.Feature.Name) {
+		ch.Features = append(ch.Features, domain.Feature{
+			Name: bg.Feature.Name, Description: bg.Feature.Description, Source: "background",
+		})
+	}
+	for _, item := range bg.Equipment {
+		name := strings.TrimSpace(item)
+		if name == "" || inventoryHas(ch.Inventory, name) {
+			continue
+		}
+		ch.Inventory = append(ch.Inventory, domain.Item{Name: name, Quantity: 1, Type: "misc"})
+	}
+	for _, lang := range bg.Languages {
+		if l := strings.TrimSpace(lang); l != "" && !containsFold(ch.Languages, l) {
+			ch.Languages = append(ch.Languages, l)
+		}
+	}
+}
+
+// backgroundRelationship builds the PC↔NPC relationship implied by a campaign
+// background, resolving the NPC against canon when available.
+func backgroundRelationship(bg *domain.CampaignBackground, canonDoc *domain.CanonDocument) domain.Relationship {
+	entityID, entityName := bg.NPC, bg.NPC
+	if canonDoc != nil {
+		for _, e := range canonDoc.Entities {
+			if strings.EqualFold(e.ID, bg.NPC) || strings.EqualFold(e.Name, bg.NPC) {
+				entityID, entityName = e.ID, e.Name
+				break
+			}
+		}
+	}
+	relType := "ally"
+	notes := bg.Hook
+	if notes == "" {
+		notes = bg.Bond
+	}
+	return domain.Relationship{
+		EntityID: entityID, EntityName: entityName, EntityType: "npc",
+		Type: relType, Strength: 2, Notes: notes, UpdatedAt: time.Now(),
+	}
+}
+
+func inventoryHas(items []domain.Item, name string) bool {
+	for _, it := range items {
+		if strings.EqualFold(it.Name, name) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsFold(list []string, value string) bool {
+	for _, item := range list {
+		if strings.EqualFold(item, value) {
+			return true
+		}
+	}
+	return false
 }
 
 func nonEmpty(parts []string) []string {
