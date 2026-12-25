@@ -585,38 +585,50 @@ It works the same for a player character and for a DM-made pre-gen (`player_name
 
 **1. Offer the campaign's light backgrounds**
 - If the campaign has none yet: `generate_backgrounds(campaign, language="en"|"es")`
-  (or `save_backgrounds(campaign, backgrounds=[...])` if the DM authored them).
+  (or `save_backgrounds(campaign, backgrounds=[...], dry_run=true)` to validate an authored
+  batch before saving it with `replace=true`).
 - `list_backgrounds(campaign, brief=true)` → present the pick list as numbered lines:
   `id — name: pitch`. Keep it to one line each; do not dump full descriptions.
 - Player asks for more detail → `get_background(campaign, background_id=..., player=true)`.
+- `background_handout(campaign, background_id=...)` prints (and by default writes under
+  `handouts/`) the player-facing prop for that background; the response also carries
+  `art_prompt` for `generate_image`.
 
 **2. Build the character from the chosen background**
 - Ask for the minimum: name, class, race (and optionally a one-line concept). A background
   already supplies the rest of the light identity.
 - `create_character_lore(campaign, name, class, race, background_id=..., alignment=...,
-  player_name=...)` — the server applies the background mechanics and lore, links the
-  background's NPC relationship and registers the PC in canon + journal.
+  player_name=...)` — the server applies the background mechanics and lore (skills, feature,
+  equipment pack with weight/container, languages, trait/ideal/bond/flaw, hook, secret),
+  links the background's NPC relationship and registers the PC in canon + journal.
 - For DM-made pre-gens, call the same tool without `player_name` (or with the assigned
   player name) and use a different `background_id` per pre-gen.
+- `export_character_sheet(campaign, name, format="md"|"pdf"|"both")` writes the sheet markdown
+  under `characters/` (and optionally a standalone PDF) including the selected background.
 
-**3. Run the roleplayable prologue (3 beats)**
-- `prologue_start(campaign, character=...)` creates (or resumes) the run and returns
-  `current` with `scene` (read-aloud), `prompt`, `location`, `npc`, `stakes`, optional
-  `suggested_skill`/`suggested_dc`, and `dm_notes` (DM-only secret/leverage).
+**3. Run the roleplayable prologue (3 beats, single or multi-character)**
+- `prologue_start(campaign, character=...)` starts a single-character run; pass
+  `characters=[A, B, ...]` for a shared table timeline (one opening beat per character, then
+  shared roleplay + transition beats). It creates (or resumes) the run and returns `current`
+  with `scene` (read-aloud), `scene_chunks` (TTS-friendly sentences), `prompt`, `location`,
+  `npc`, `stakes`, optional `suggested_skill`/`suggested_dc`, `dm_notes` (DM-only
+  secret/leverage), plus the run's `handout` and `art_prompt`.
 - Loop for each beat:
   1. Call `scene_brief(campaign)` if the beat changes location, `npc_dialogue_brief` before
      roleplaying the beat's NPC.
-  2. Narrate `current.scene` with sensory detail (read-aloud), then roleplay the NPC.
+  2. Narrate `current.scene` with sensory detail (read-aloud; use `scene_chunks` when TTS is
+     on), then roleplay the NPC. Respect `current.character` when the beat focuses one PC.
   3. Present `current.prompt` and **STOP**: the player may try anything (prompt is not a
      menu). Resolve risky actions with `check_resolve` (use `suggested_skill`/`suggested_dc`
      when relevant; never reveal DCs or dice numbers).
   4. Record the player's words/action with `prologue_respond(campaign, player_text=...,
-     outcome=...)`, then narrate the consequence and call `prologue_advance(campaign,
-     notes=...)` to get the next beat (or `all_beats_done: true`).
+     outcome=..., character=...)`, then narrate the consequence and call
+     `prologue_advance(campaign, notes=...)` to get the next beat (or `all_beats_done: true`).
 - When all beats are done (status `ready`), call
   `prologue_finish(campaign, summary=..., decisions=[...], location=...)`. This records the
-  decisions in narrative state, advances live state to session 1 / chapter 1, and journals
-  the completion. Then open Chapter 1 with `scene_brief` / `scene_frame`.
+  decisions in narrative state, advances live state to session 1 / chapter 1, and returns a
+  `handoff` with `chapter1_opener` and `beat_plan` (recorded through `session_beat_plan`).
+  Open Chapter 1 following that beat plan with `scene_brief` / `scene_frame`.
 - To resume after a restart or context loss: `prologue_get(campaign)` returns the current
   beat and recorded player text; never restart the run unless the player asks (`restart=true`).
 - Keep the player's agency: never force a beat's outcome; if the player goes off-script,

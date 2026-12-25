@@ -1,6 +1,6 @@
 # Campaign Backgrounds & Playable Prologue — Roadmap
 
-**Status**: Implemented (v5.9 slice)
+**Status**: Implemented (all phases — v5.9 slice)
 **Date**: 2026-12-25
 **Scope**: Campaign-specific "light" backgrounds (trasfondos) that drive both player
 character creation and DM-made characters (pre-gens), followed by a roleplayable,
@@ -109,7 +109,9 @@ exist in code. Campaign backgrounds live as prose; the prologue is a static docu
 | `prologue_get` | Current run state + active beat kit |
 | `prologue_respond` | Record the player's action for the active beat |
 | `prologue_advance` | Close the active beat, return the next beat |
-| `prologue_finish` | Complete the prologue, record decisions, open session 1 |
+| `prologue_finish` | Complete the prologue, record decisions, emit `handoff` + `beat_plan`, open session 1 |
+| `background_handout` | Preview/write the background player handout + art prompt |
+| `export_character_sheet` | Markdown/standalone PDF sheet including the selected background |
 
 ### B4 — DM agent, skills and docs
 - `agents/grimorio-dm.md`: new "Session Zero — character creation & playable prologue"
@@ -131,22 +133,42 @@ exist in code. Campaign backgrounds live as prose; the prologue is a static docu
 
 ---
 
-## 4. Phased delivery
+## 4. Phased delivery (all implemented)
 
-### Phase 1 — MVP (this slice)
-- B0, B1 (service), B2, B3, minimal B4, B5.
+### Phase 1 — MVP
+- B0, B1 (service), B2, B3, minimal B4, B5. ✅
 
-### Phase 2 — Richer play (follow-up)
-- Multiple player characters in one prologue run (shared table timeline).
-- Per-background artwork/handout hook and TTS-friendly beat splitting.
-- Prologue → chapter-1 seamlessness via `session_beat_plan` integration.
-- `state_health` checks for orphan backgrounds and stale prologue runs.
+### Phase 2 — Richer play ✅
+- **Multi-character prologue:** `PrologueRun.Characters` + `PrologueBeat.Character`; one
+  opening beat per character then shared roleplay + transition beats on one table timeline;
+  `prologue_start(characters=[...])` and `prologue_respond(character=...)` actor attribution.
+- **Handout / artwork hook:** `art_prompt` + `handout{title, content}` on backgrounds;
+  `background_handout` writes `handouts/background-<id>.md`; `prologue_start` carries the
+  handout and art prompt on the run.
+- **TTS-friendly splitting:** `PrologueBeat.SceneChunks` derived through
+  `internal/dm.SplitIntoChunks` (≤180 chars per chunk).
+- **Chapter-1 seamless handoff:** `prologue_finish` builds `PrologueHandoff` (opener +
+  6-beat plan) and records it through `ExpressionService.SessionBeatPlan` (`beat_plan`
+  journal event).
+- **`state_health` checks:** `background_orphan_ref`, `background_incomplete_prologue`,
+  `character_background_missing`, `backgrounds_unused`, `stale_prologue_run`,
+  `prologue_completed_session_unset`.
 
-### Phase 3 — Authoring comfort (follow-up)
-- `generate_backgrounds` LLM-authored pass in the architect flow (structured, validated by
-  `save_backgrounds`).
-- Background-specific equipment packs with weight/container integration.
-- PDF character-sheet export including the selected campaign background.
+### Phase 3 — Authoring comfort ✅
+- **LLM-authored pass:** `save_backgrounds(dry_run=true)` validates and previews without
+  writing; architect/characters prompts document the `campaign_brief` → author →
+  `dry_run` (retry max 2) → `save_backgrounds(replace=true)` flow.
+- **Equipment packs:** `equipment_pack` items with `name`, `description`, `quantity`,
+  `type`, `weight` and `container`; applied to the character sheet with container upgrades
+  (class-provided Backpack becomes `type: container`); inventory weight rendered on export.
+- **Character-sheet export:** `export_character_sheet(campaign, name, format)` renders
+  markdown including the selected background and optionally a standalone PDF through
+  `Compiler.RenderStandalonePDF`; markdown lands in `characters/` so campaign PDF export
+  includes it.
+
+### Deferred beyond this roadmap
+- Embeddings for lore retrieval and Foundry/5eTools import remain in the DM play roadmap
+  (not background/prologue scope).
 
 ---
 

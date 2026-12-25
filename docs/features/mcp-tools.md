@@ -76,9 +76,10 @@ damage application and state change is journaled.
 - `feat_lookup`, `feat_select`, `multiclass_add`, `milestone_level_up`
 
 **Campaign backgrounds & playable prologue** (see [Backgrounds & Prologue Roadmap](../backgrounds-prologue-roadmap.md))
-- `generate_backgrounds` — deterministic light campaign backgrounds bound to canon (NPC, location, threat) + prologue kit
-- `save_backgrounds`, `list_backgrounds`, `get_background` — author, compact pick list and full detail
-- `prologue_start`, `prologue_get`, `prologue_respond`, `prologue_advance`, `prologue_finish` — roleplayable 3-beat prologue run, resumable and journaled
+- `generate_backgrounds` — deterministic light campaign backgrounds bound to canon (NPC, location, threat) + prologue kit, `equipment_pack` (weight/container), `art_prompt`, `handout`
+- `save_backgrounds` (supports `dry_run`), `list_backgrounds`, `get_background`, `background_handout` — author/validate, compact pick list, full detail and player prop
+- `prologue_start` (single or `characters=[...]` shared timeline), `prologue_get`, `prologue_respond` (optional `character` actor), `prologue_advance`, `prologue_finish` (returns chapter-1 `handoff` + `beat_plan`) — resumable, journaled and TTS-friendly (`scene_chunks`)
+- `export_character_sheet` — character sheet markdown/PDF including the selected campaign background, inventory weight/containers and prologue traits
 
 **Combat runtime**
 - `combat_start` (resistances, vulnerabilities, immunities, surprised), `combat_turn_next`, `combat_status`, `combat_end`
@@ -150,8 +151,9 @@ internal/mcp/handlers/
   treasure.go      →  generate_treasure                    (v5.0)
   tts.go           →  tts_speak / tts_control / set_dm_mode
   play.go          →  dice/sheet/combat/condition/feat/multiclass/milestone/renown/encounter tools
-  background.go    →  generate_backgrounds / save_backgrounds / list_backgrounds / get_background
+  background.go    →  generate_backgrounds / save_backgrounds / list_backgrounds / get_background / background_handout
   playable_prologue.go → prologue_start / prologue_get / prologue_respond / prologue_advance / prologue_finish
+  character_sheet.go → export_character_sheet
   chapter_parts.go →  save_chapter_part / patch_chapter_part / finalize_chapter
   canon.go         →  validate_canon / campaign_brief / check_consistency / validate_canon files mode
   metrics.go       →  metrics_record / metrics_summary

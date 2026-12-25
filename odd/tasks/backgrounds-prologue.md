@@ -23,8 +23,14 @@ backgrounds for player and DM character creation, and a roleplayable resumable p
 - [x] T5 — MCP handlers + server registration (`generate_backgrounds`, `save_backgrounds`, `list_backgrounds`, `get_background`, `prologue_start/get/respond/advance/finish`)
 - [x] T6 — DM agent session-zero flow, character/architect skills, docs and changelog
 - [x] T7 — Tests + build verification
+- [x] T8 — Phase 2: multi-character prologue runs (per-character opening beats + shared roleplay/transition, actor attribution)
+- [x] T9 — Phase 2: `scene_chunks` TTS splitting, `art_prompt` + `handout` on backgrounds, `background_handout` tool
+- [x] T10 — Phase 2: chapter-1 `handoff` + `beat_plan` through `session_beat_plan`; `state_health` orphan/stale checks
+- [x] T11 — Phase 3: `save_backgrounds(dry_run)` validation/preview + architect/characters authored-pass docs
+- [x] T12 — Phase 3: `equipment_pack` weight/container integration + `export_character_sheet` markdown/standalone PDF
+- [x] T13 — Phase 2/3 tests (services, handlers, compiler PDF, state health) + full suite
 
 ## Verification
 - `go build ./...` → OK
-- `go test ./internal/domain ./internal/services ./internal/mcp/handlers ./agents -count=1` → all pass
+- `go test ./internal/domain ./internal/services ./internal/mcp/handlers ./internal/compiler ./agents -count=1` → all pass
 - `go test ./... -count=1 -timeout 540s` → pass (or list known pre-existing failures)

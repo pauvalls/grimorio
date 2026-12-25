@@ -99,6 +99,7 @@ func TestDMAgentDocumentsLivePlayAndDMGTools(t *testing.T) {
 		"scene_brief", "scene_check", "narration_check",
 		"thread_create", "thread_list", "thread_update", "thread_tick",
 		"generate_backgrounds", "save_backgrounds", "list_backgrounds", "get_background",
+		"background_handout", "export_character_sheet",
 		"prologue_start", "prologue_get", "prologue_respond", "prologue_advance", "prologue_finish",
 	}
 	for _, tool := range tools {

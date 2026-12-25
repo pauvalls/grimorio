@@ -419,15 +419,23 @@ characters, quests and the table prologue anchor to canon:
 MCP: generate_backgrounds(campaign='{campaign-name}', language='{session_language}', count=6)
 ```
 
-- Deterministic and canon-bound (NPC contact, location, threat). Replaces
-  `backgrounds.json`; pass `regenerate=false` semantics by not calling again if the user
-  already has authored ones. For bespoke backgrounds use
-  `save_backgrounds(campaign, backgrounds=[...])` and read the pick list with
-  `list_backgrounds(campaign, brief=true)`.
+- Deterministic and canon-bound (NPC contact, location, threat) with `equipment_pack`
+  (weight/container), `art_prompt`, `handout{title, content}` and prologue kit. Replaces
+  `backgrounds.json`; don't call again if the user already has authored ones.
+- **LLM-authored pass (optional, preferred when tone matters):** run `campaign_brief` first,
+  then author 4-6 structured light backgrounds in `{session_language}` grounded in the
+  brief/NPCs, validate with
+  `save_backgrounds(campaign, backgrounds=[...], dry_run=true)` (structured issues; retry
+  max 2), and persist with `save_backgrounds(..., replace=true)`. Read the pick list with
+  `list_backgrounds(campaign, brief=true)` and generate player props with
+  `background_handout(campaign, background_id=...)`.
 - The characters subagent MUST create each pre-gen with
   `create_character_lore(campaign, ..., background_id=...)` (one distinct background per
   character). The DM agent reuses the same pick list at session zero and runs the playable
-  prologue (`prologue_start` → `prologue_respond` → `prologue_advance` → `prologue_finish`).
+  prologue (`prologue_start`, optionally with `characters=[...]` for a shared timeline →
+  `prologue_get` → `prologue_respond` → `prologue_advance` → `prologue_finish`, which returns
+  the chapter-1 `handoff` + `beat_plan`). Export character sheets with
+  `export_character_sheet(campaign, name, format)` when delivering the campaign.
 
 ### Step 3.4: Quests (parallel with characters)
 

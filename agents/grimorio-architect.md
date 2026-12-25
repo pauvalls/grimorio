@@ -255,20 +255,28 @@ Before the characters subagent runs (Macro-Phase 3), create the campaign's light
 backgrounds so every character, quest and prologue scene is bound to canon:
 
 - `generate_backgrounds(campaign, language="en"|"es", count=6)` — deterministic, canon-bound
-  (NPC contact, location, threat) with a prologue kit per background.
-- `save_backgrounds(campaign, backgrounds=[...])` — author bespoke light backgrounds;
-  `list_backgrounds(campaign, brief=true)` is the compact pick list for the table.
+  (NPC contact, location, threat) with `equipment_pack` (weight/container), `art_prompt`,
+  `handout{title, content}` and prologue kit per background.
+- `save_backgrounds(campaign, backgrounds=[...])` — author bespoke light backgrounds. Do
+  an LLM-authored pass from `campaign_brief`: validate with `dry_run=true` (retry max 2 on
+  structured validation errors) then persist with `replace=true`.
+  `list_backgrounds(campaign, brief=true)` is the compact pick list for the table;
+  `background_handout(campaign, background_id=...)` writes the player prop.
 - Characters MUST use `create_character_lore(campaign, ..., background_id=...)` (distinct
   background per pre-gen). Player and DM character creation share this path.
-- At the table the DM runs the playable prologue: `prologue_start` → `prologue_get` →
-  `prologue_respond` → `prologue_advance` → `prologue_finish`.
+- At the table the DM runs the playable prologue: `prologue_start` (optionally
+  `characters=[...]` for a shared timeline) → `prologue_get` → `prologue_respond` →
+  `prologue_advance` → `prologue_finish` (returns chapter-1 `handoff` + `beat_plan`).
+- `export_character_sheet(campaign, name, format="md"|"pdf"|"both")` exports the sheet with
+  the selected background.
 
 Tool surface:
 | Tool | When |
 |------|------|
 | `generate_backgrounds` | After NPCs/chapters, before characters |
-| `save_backgrounds` / `list_backgrounds` / `get_background` | Author and present the pick list |
+| `save_backgrounds` (`dry_run`) / `list_backgrounds` / `get_background` / `background_handout` | Author, validate and present the pick list |
 | `prologue_start` / `prologue_get` / `prologue_respond` / `prologue_advance` / `prologue_finish` | Session-zero roleplay prologue |
+| `export_character_sheet` | Delivery / player handouts |
 
 ## 5. MCP Tools Reference (Quick)
 

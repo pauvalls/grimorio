@@ -33,13 +33,15 @@ El template define el formato WotC obligatorio para fichas de personaje.
 Before generating characters, ensure the campaign has campaign-specific light backgrounds:
 
 1. `generate_backgrounds(campaign="{campaign_name}", language="{en|es}", count=6)` — deterministic and canon-bound (NPC contact, location, threat).
-2. Or `save_backgrounds(campaign, backgrounds=[...])` to author custom ones; `list_backgrounds(campaign, brief=true)` returns the compact pick list.
+2. Or author a bespoke batch in the session language grounded in `campaign_brief` + NPCs, validate it with `save_backgrounds(campaign, backgrounds=[...], dry_run=true)`, fix any validation error (max 2 retries), then persist with `save_backgrounds(..., replace=true)`; `list_backgrounds(campaign, brief=true)` returns the compact pick list.
 3. Each background is intentionally light:
    - `id`, `name`, `pitch` (one line), `description` (2-3 sentences)
-   - `skills[]`, `tools[]`, `languages[]`, `equipment[]`
+   - `skills[]`, `tools[]`, `languages[]`
+   - `equipment[]` (legacy strings) and `equipment_pack[]` (`name`, `description`, `quantity`, `type`, `weight`, `container`) for weight/container integration
    - `feature{name, description}`
    - `trait`, `ideal`, `bond`, `flaw`
    - `hook`, `secret`, `npc`, `location`
+   - `art_prompt` (for `generate_image`) and `handout{title, content}` (player-facing prop; write with `background_handout`)
    - `prologue{title, scene, situation, prompt, stakes, npc, location, check_skill, check_dc}`
 
 Use the same creation path for pre-gens and player characters, with one distinct
@@ -49,10 +51,12 @@ Use the same creation path for pre-gens and player characters, with one distinct
 MCP: create_character_lore(campaign="{campaign_name}", name="...", class="...", race="...", background_id="...", ...)
 ```
 
-`create_character_lore` applies the background skills, feature, equipment, languages,
-trait/ideal/bond/flaw, hook, secret and NPC relationship, then registers the PC in canon
-and journal. Present the pick list from `list_backgrounds(brief=true)` one line per
-background — keep it light.
+`create_character_lore` applies the background skills, feature, equipment pack (weight and
+container included), languages, trait/ideal/bond/flaw, hook, secret and NPC relationship,
+then registers the PC in canon and journal. Present the pick list from
+`list_backgrounds(brief=true)` one line per background — keep it light. After creation you
+can export a markdown or standalone PDF sheet including the background with
+`export_character_sheet(campaign, name, format="md"|"pdf"|"both")`.
 
 ## Workflow Obligatorio
 
