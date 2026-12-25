@@ -18,14 +18,16 @@ import (
 // StateService provides campaign state health, journal export, live
 // checkpoints, player-facing views and session artifacts.
 type StateService struct {
-	baseDir    string
-	chars      repository.CharacterRepository
-	canonRepo  repository.CanonRepository
-	narrative  *NarrativeStateService
-	store      *play.Store
-	sheets     *SheetService
-	knowledge  *KnowledgeService
-	continuity *ContinuityService
+	baseDir     string
+	chars       repository.CharacterRepository
+	canonRepo   repository.CanonRepository
+	narrative   *NarrativeStateService
+	store       *play.Store
+	sheets      *SheetService
+	knowledge   *KnowledgeService
+	continuity  *ContinuityService
+	backgrounds *BackgroundService
+	prologue    *PlayablePrologueService
 }
 
 // SetKnowledgeService wires NPC knowledge summary into session_briefing.
@@ -33,6 +35,12 @@ func (s *StateService) SetKnowledgeService(k *KnowledgeService) { s.knowledge = 
 
 // SetContinuityService wires threads and narrative drift into state health/briefing.
 func (s *StateService) SetContinuityService(c *ContinuityService) { s.continuity = c }
+
+// SetBackgroundService wires background orphan/missing-reference checks into health.
+func (s *StateService) SetBackgroundService(b *BackgroundService) { s.backgrounds = b }
+
+// SetPlayablePrologueService wires stale/completed prologue run checks into health.
+func (s *StateService) SetPlayablePrologueService(p *PlayablePrologueService) { s.prologue = p }
 
 // NewStateService creates the state service.
 func NewStateService(baseDir string, chars repository.CharacterRepository, canonRepo repository.CanonRepository, narrative *NarrativeStateService, store *play.Store, sheets *SheetService) *StateService {
@@ -138,6 +146,69 @@ func (s *StateService) Health(campaign string) (map[string]any, error) {
 				}
 			} else if ch.HP.Maximum == 0 {
 				add("warning", "sheet_stub", "character sheet has 0 max HP", ch.Name)
+			}
+		}
+	}
+
+	// Campaign backgrounds & playable prologue.
+	if s.backgrounds != nil {
+		col, berr := s.backgrounds.List(campaign)
+		if berr != nil {
+			add("critical", "backgrounds_unreadable", berr.Error(), campaign)
+		} else if len(col.Backgrounds) > 0 {
+			summary["backgrounds"] = len(col.Backgrounds)
+			canonRefs := map[string]bool{}
+			if s.canonRepo.Exists(campaign) {
+				if doc, derr := s.canonRepo.Load(campaign); derr == nil && doc != nil {
+					for _, e := range doc.Entities {
+						canonRefs[strings.ToLower(e.ID)] = true
+						canonRefs[strings.ToLower(e.Name)] = true
+					}
+				}
+			}
+			known := map[string]bool{}
+			for _, bg := range col.Backgrounds {
+				known[bg.ID] = true
+				checkRef := func(kind, ref string) {
+					if strings.TrimSpace(ref) == "" || len(canonRefs) == 0 {
+						return
+					}
+					if !canonRefs[strings.ToLower(ref)] {
+						add("warning", "background_orphan_ref", fmt.Sprintf("background %s references unknown %s %q", bg.ID, kind, ref), bg.ID)
+					}
+				}
+				checkRef("NPC", bg.NPC)
+				checkRef("NPC", bg.Prologue.NPC)
+				checkRef("location", bg.Location)
+				checkRef("location", bg.Prologue.Location)
+				if bg.Prologue.Scene == "" || bg.Prologue.Prompt == "" {
+					add("warning", "background_incomplete_prologue", fmt.Sprintf("background %s has an incomplete prologue kit", bg.ID), bg.ID)
+				}
+			}
+			for i := range chars {
+				if chars[i].BackgroundID != "" && !known[chars[i].BackgroundID] {
+					add("warning", "character_background_missing", fmt.Sprintf("character %s references missing background %q", chars[i].Name, chars[i].BackgroundID), chars[i].Name)
+				}
+			}
+			if len(chars) == 0 {
+				add("info", "backgrounds_unused", "backgrounds exist but the campaign has no characters yet", campaign)
+			}
+		}
+	}
+	if s.prologue != nil {
+		if run, perr := s.prologue.Load(campaign); perr == nil && run != nil {
+			summary["prologue_status"] = run.Status
+			summary["prologue_character"] = run.Character
+			if run.Status != "completed" {
+				age := time.Since(run.UpdatedAt)
+				if age > 14*24*time.Hour {
+					add("warning", "stale_prologue_run", fmt.Sprintf("prologue for %s has been %s for %d days", run.Character, run.Status, int(age.Hours()/24)), run.Character)
+				}
+				if live != nil && live.SessionNum > 0 {
+					add("warning", "stale_prologue_run", fmt.Sprintf("live session is %d while the prologue for %s is still %s", live.SessionNum, run.Character, run.Status), run.Character)
+				}
+			} else if live != nil && live.SessionNum == 0 {
+				add("warning", "prologue_completed_session_unset", "prologue completed but live session is still 0", run.Character)
 			}
 		}
 	}

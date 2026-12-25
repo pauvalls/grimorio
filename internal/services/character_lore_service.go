@@ -391,12 +391,50 @@ func applyBackgroundMechanics(ch *domain.Character, bg *domain.CampaignBackgroun
 			Name: bg.Feature.Name, Description: bg.Feature.Description, Source: "background",
 		})
 	}
-	for _, item := range bg.Equipment {
-		name := strings.TrimSpace(item)
-		if name == "" || inventoryHas(ch.Inventory, name) {
-			continue
+	if len(bg.EquipmentPack) > 0 {
+		for _, item := range bg.EquipmentPack {
+			name := strings.TrimSpace(item.Name)
+			if name == "" {
+				continue
+			}
+			typ := strings.TrimSpace(item.Type)
+			if typ == "" {
+				typ = "misc"
+			}
+			if idx := inventoryIndex(ch.Inventory, name); idx >= 0 {
+				// Upgrade a class-provided item (e.g. the standard Backpack) with
+				// the background pack metadata instead of duplicating it.
+				if typ != "misc" && ch.Inventory[idx].Type == "misc" {
+					ch.Inventory[idx].Type = typ
+				}
+				if item.Weight > 0 && ch.Inventory[idx].Weight == 0 {
+					ch.Inventory[idx].Weight = item.Weight
+				}
+				if item.Description != "" && ch.Inventory[idx].Description == "" {
+					ch.Inventory[idx].Description = item.Description
+				}
+				if item.Container != "" && ch.Inventory[idx].Container == "" {
+					ch.Inventory[idx].Container = strings.TrimSpace(item.Container)
+				}
+				continue
+			}
+			qty := item.Quantity
+			if qty <= 0 {
+				qty = 1
+			}
+			ch.Inventory = append(ch.Inventory, domain.Item{
+				Name: name, Description: item.Description, Quantity: qty,
+				Type: typ, Weight: item.Weight, Container: strings.TrimSpace(item.Container),
+			})
 		}
-		ch.Inventory = append(ch.Inventory, domain.Item{Name: name, Quantity: 1, Type: "misc"})
+	} else {
+		for _, item := range bg.Equipment {
+			name := strings.TrimSpace(item)
+			if name == "" || inventoryHas(ch.Inventory, name) {
+				continue
+			}
+			ch.Inventory = append(ch.Inventory, domain.Item{Name: name, Quantity: 1, Type: "misc"})
+		}
 	}
 	for _, lang := range bg.Languages {
 		if l := strings.TrimSpace(lang); l != "" && !containsFold(ch.Languages, l) {
@@ -429,12 +467,16 @@ func backgroundRelationship(bg *domain.CampaignBackground, canonDoc *domain.Cano
 }
 
 func inventoryHas(items []domain.Item, name string) bool {
-	for _, it := range items {
+	return inventoryIndex(items, name) >= 0
+}
+
+func inventoryIndex(items []domain.Item, name string) int {
+	for i, it := range items {
 		if strings.EqualFold(it.Name, name) {
-			return true
+			return i
 		}
 	}
-	return false
+	return -1
 }
 
 func containsFold(list []string, value string) bool {

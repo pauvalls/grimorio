@@ -119,6 +119,7 @@ type Item struct {
 	Quantity    int     `json:"quantity"`
 	Type        string  `json:"type,omitempty"` // weapon, armor, consumable, misc
 	Weight      float64 `json:"weight,omitempty"`
+	Container   string  `json:"container,omitempty"`
 	Equipped    bool    `json:"equipped,omitempty"`
 	Attuned     bool    `json:"attuned,omitempty"`
 	Magical     bool    `json:"magical,omitempty"`

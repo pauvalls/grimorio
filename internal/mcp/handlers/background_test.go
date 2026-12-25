@@ -24,10 +24,12 @@ func assertToolError(t *testing.T, h server.ToolHandlerFunc, name string, args m
 }
 
 type backgroundHandlerFixture struct {
+	dir         string
 	campaign    string
 	backgrounds *BackgroundHandlers
 	charLore    *CharacterLoreHandlers
 	prologue    *PlayablePrologueHandlers
+	charSheet   *CharacterSheetHandlers
 	charRepo    repository.CharacterRepository
 	canonRepo   repository.CanonRepository
 	store       *play.Store
@@ -47,6 +49,10 @@ func setupBackgroundHandlerFixture(t *testing.T) *backgroundHandlerFixture {
 	charLore := services.NewCharacterLoreService(charRepo, canonRepo, stateSvc, store)
 	charLore.SetBackgroundService(backgrounds)
 	prologue := services.NewPlayablePrologueService(dir, store, backgrounds, charRepo, stateSvc, lore)
+	profile := services.NewProfileService(dir)
+	expression := services.NewExpressionService(lore, profile, store, charRepo)
+	prologue.SetExpressionService(expression)
+	sheetSvc := services.NewCharacterSheetExportService(dir, charRepo, backgrounds, "")
 
 	doc := &domain.CanonDocument{
 		SchemaVersion: domain.SchemaVersionV2,
@@ -61,10 +67,12 @@ func setupBackgroundHandlerFixture(t *testing.T) *backgroundHandlerFixture {
 		t.Fatal(err)
 	}
 	return &backgroundHandlerFixture{
+		dir:         dir,
 		campaign:    campaign,
 		backgrounds: NewBackgroundHandlers(backgrounds),
 		charLore:    NewCharacterLoreHandlers(charLore),
 		prologue:    NewPlayablePrologueHandlers(prologue),
+		charSheet:   NewCharacterSheetHandlers(sheetSvc),
 		charRepo:    charRepo,
 		canonRepo:   canonRepo,
 		store:       store,

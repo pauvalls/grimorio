@@ -35,28 +35,48 @@ type BackgroundPrologue struct {
 	CheckDC    int    `json:"check_dc,omitempty"`
 }
 
+// BackgroundHandout is a player-facing prop tied to a background.
+type BackgroundHandout struct {
+	Title   string `json:"title,omitempty"`
+	Content string `json:"content,omitempty"`
+}
+
+// BackgroundItem is one entry of a background equipment pack with weight and
+// optional container integration.
+type BackgroundItem struct {
+	Name        string  `json:"name"`
+	Description string  `json:"description,omitempty"`
+	Quantity    int     `json:"quantity,omitempty"`
+	Type        string  `json:"type,omitempty"` // weapon, armor, container, tool, misc
+	Weight      float64 `json:"weight,omitempty"`
+	Container   string  `json:"container,omitempty"`
+}
+
 // CampaignBackground is a light, campaign-specific background ("trasfondo"):
 // a one-line pitch for the pick list plus minimal mechanics, lore ties and a
 // prologue kit. It is intentionally small so a player can choose in seconds.
 type CampaignBackground struct {
-	ID          string             `json:"id"`
-	Name        string             `json:"name"`
-	Pitch       string             `json:"pitch"`
-	Description string             `json:"description"`
-	Skills      []string           `json:"skills,omitempty"`
-	Tools       []string           `json:"tools,omitempty"`
-	Languages   []string           `json:"languages,omitempty"`
-	Equipment   []string           `json:"equipment,omitempty"`
-	Feature     BackgroundFeature  `json:"feature,omitempty"`
-	Trait       string             `json:"trait,omitempty"`
-	Ideal       string             `json:"ideal,omitempty"`
-	Bond        string             `json:"bond,omitempty"`
-	Flaw        string             `json:"flaw,omitempty"`
-	Hook        string             `json:"hook,omitempty"`
-	Secret      string             `json:"secret,omitempty"`
-	NPC         string             `json:"npc,omitempty"`
-	Location    string             `json:"location,omitempty"`
-	Prologue    BackgroundPrologue `json:"prologue,omitempty"`
+	ID            string             `json:"id"`
+	Name          string             `json:"name"`
+	Pitch         string             `json:"pitch"`
+	Description   string             `json:"description"`
+	Skills        []string           `json:"skills,omitempty"`
+	Tools         []string           `json:"tools,omitempty"`
+	Languages     []string           `json:"languages,omitempty"`
+	Equipment     []string           `json:"equipment,omitempty"`
+	EquipmentPack []BackgroundItem   `json:"equipment_pack,omitempty"`
+	Feature       BackgroundFeature  `json:"feature,omitempty"`
+	Trait         string             `json:"trait,omitempty"`
+	Ideal         string             `json:"ideal,omitempty"`
+	Bond          string             `json:"bond,omitempty"`
+	Flaw          string             `json:"flaw,omitempty"`
+	Hook          string             `json:"hook,omitempty"`
+	Secret        string             `json:"secret,omitempty"`
+	NPC           string             `json:"npc,omitempty"`
+	Location      string             `json:"location,omitempty"`
+	ArtPrompt     string             `json:"art_prompt,omitempty"`
+	Handout       BackgroundHandout  `json:"handout,omitempty"`
+	Prologue      BackgroundPrologue `json:"prologue,omitempty"`
 }
 
 // Validate checks that the background has the minimal light fields.
@@ -75,6 +95,14 @@ func (b *CampaignBackground) Validate() error {
 	}
 	if strings.TrimSpace(b.Description) == "" {
 		return NewValidationError("description", "background description is required")
+	}
+	for i, item := range b.EquipmentPack {
+		if strings.TrimSpace(item.Name) == "" {
+			return NewValidationError("equipment_pack", fmt.Sprintf("equipment_pack[%d] name is required", i))
+		}
+		if item.Weight < 0 {
+			return NewValidationError("equipment_pack", fmt.Sprintf("equipment_pack[%d] weight cannot be negative", i))
+		}
 	}
 	return nil
 }
@@ -117,38 +145,69 @@ func (c *BackgroundCollection) Validate() error {
 // PrologueBeat is one playable beat of the prologue. Beats are prompts, not
 // locked menus: the player can attempt anything.
 type PrologueBeat struct {
-	Order          int    `json:"order"`
-	Kind           string `json:"kind"` // opening, roleplay, transition
-	Title          string `json:"title"`
-	Scene          string `json:"scene"`
-	Goal           string `json:"goal,omitempty"`
-	Prompt         string `json:"prompt"`
-	Location       string `json:"location,omitempty"`
-	NPC            string `json:"npc,omitempty"`
-	Stakes         string `json:"stakes,omitempty"`
-	SuggestedSkill string `json:"suggested_skill,omitempty"`
-	SuggestedDC    int    `json:"suggested_dc,omitempty"`
-	DMNotes        string `json:"dm_notes,omitempty"`
-	Status         string `json:"status"` // pending, active, done
-	PlayerText     string `json:"player_text,omitempty"`
-	Outcome        string `json:"outcome,omitempty"`
+	Order          int      `json:"order"`
+	Kind           string   `json:"kind"`                // opening, roleplay, transition
+	Character      string   `json:"character,omitempty"` // focus character (empty = whole party)
+	Title          string   `json:"title"`
+	Scene          string   `json:"scene"`
+	SceneChunks    []string `json:"scene_chunks,omitempty"` // TTS-friendly narration chunks
+	Goal           string   `json:"goal,omitempty"`
+	Prompt         string   `json:"prompt"`
+	Location       string   `json:"location,omitempty"`
+	NPC            string   `json:"npc,omitempty"`
+	Stakes         string   `json:"stakes,omitempty"`
+	SuggestedSkill string   `json:"suggested_skill,omitempty"`
+	SuggestedDC    int      `json:"suggested_dc,omitempty"`
+	DMNotes        string   `json:"dm_notes,omitempty"`
+	Status         string   `json:"status"` // pending, active, done
+	Actor          string   `json:"actor,omitempty"`
+	PlayerText     string   `json:"player_text,omitempty"`
+	Outcome        string   `json:"outcome,omitempty"`
 }
 
-// PrologueRun is the persisted state of a playable prologue for one character.
+// PrologueHandoff is the chapter-1 handoff produced when the prologue closes.
+type PrologueHandoff struct {
+	Location       string   `json:"location,omitempty"`
+	Character      string   `json:"character,omitempty"`
+	Summary        string   `json:"summary,omitempty"`
+	Chapter1Opener string   `json:"chapter1_opener,omitempty"`
+	BeatPlan       []string `json:"beat_plan,omitempty"`
+}
+
+// PrologueRun is the persisted state of a playable prologue for one or more
+// characters (shared table timeline).
 type PrologueRun struct {
-	SchemaVersion  string         `json:"schema_version"`
-	CampaignID     string         `json:"campaign_id"`
-	Character      string         `json:"character"`
-	BackgroundID   string         `json:"background_id,omitempty"`
-	BackgroundName string         `json:"background_name,omitempty"`
-	Status         string         `json:"status"` // active, ready, completed
-	CurrentBeat    int            `json:"current_beat"`
-	Beats          []PrologueBeat `json:"beats"`
-	Summary        string         `json:"summary,omitempty"`
-	Decisions      []string       `json:"decisions,omitempty"`
-	StartedAt      time.Time      `json:"started_at"`
-	UpdatedAt      time.Time      `json:"updated_at"`
-	CompletedAt    *time.Time     `json:"completed_at,omitempty"`
+	SchemaVersion  string             `json:"schema_version"`
+	CampaignID     string             `json:"campaign_id"`
+	Character      string             `json:"character"` // first/lead character (backward compatible)
+	Characters     []string           `json:"characters,omitempty"`
+	BackgroundID   string             `json:"background_id,omitempty"`
+	BackgroundName string             `json:"background_name,omitempty"`
+	ArtPrompt      string             `json:"art_prompt,omitempty"`
+	Handout        *BackgroundHandout `json:"handout,omitempty"`
+	Status         string             `json:"status"` // active, ready, completed
+	CurrentBeat    int                `json:"current_beat"`
+	Beats          []PrologueBeat     `json:"beats"`
+	Summary        string             `json:"summary,omitempty"`
+	Decisions      []string           `json:"decisions,omitempty"`
+	Handoff        *PrologueHandoff   `json:"handoff,omitempty"`
+	StartedAt      time.Time          `json:"started_at"`
+	UpdatedAt      time.Time          `json:"updated_at"`
+	CompletedAt    *time.Time         `json:"completed_at,omitempty"`
+}
+
+// PartyCharacters returns the characters participating in the prologue run.
+func (r *PrologueRun) PartyCharacters() []string {
+	if r == nil {
+		return nil
+	}
+	if len(r.Characters) > 0 {
+		return r.Characters
+	}
+	if r.Character != "" {
+		return []string{r.Character}
+	}
+	return nil
 }
 
 // Current returns the active beat, or nil when all beats are done.

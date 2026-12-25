@@ -234,6 +234,49 @@ func (c *Compiler) Compile(ctx context.Context, title string) (string, error) {
 	return pdfPath, nil
 }
 
+// RenderStandaloneHTML wraps a single markdown document (for example an
+// exported character sheet) in the standard Grimorio HTML shell using the
+// shared markdown engine and stylesheet.
+func (c *Compiler) RenderStandaloneHTML(markdown, title string) string {
+	var headingCounter int
+	reg := make(anchorRegistry)
+	body := c.markdownToHTMLWithID(markdown, c.CampaignDir, "sec-standalone", &headingCounter, make(map[string]bool), reg, "")
+	body = postProcessHTML(body, c.CompilerVersion)
+	return "<!DOCTYPE html>\n<html><head><meta charset='utf-8'>\n<title>" + html.EscapeString(title) + "</title>\n<style>" + dndCSS + "</style></head><body>\n<div class=\"campaign-body\">\n" + body + "\n</div>\n</body></html>"
+}
+
+// RenderStandalonePDF renders a single markdown document (for example an
+// exported character sheet) to a standalone PDF at outPath.
+func (c *Compiler) RenderStandalonePDF(ctx context.Context, markdown, title, outPath string) (string, error) {
+	if strings.TrimSpace(markdown) == "" {
+		return "", fmt.Errorf("markdown content is required")
+	}
+	doc := c.RenderStandaloneHTML(markdown, title)
+	dir := filepath.Dir(outPath)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return "", err
+	}
+	tmp, err := os.CreateTemp(dir, ".grimorio-charsheet-*.html")
+	if err != nil {
+		return "", err
+	}
+	tmpPath := tmp.Name()
+	if _, err := tmp.WriteString(doc); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpPath)
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return "", err
+	}
+	defer func() { _ = os.Remove(tmpPath) }()
+	if err := c.htmlToPDF(ctx, tmpPath, outPath); err != nil {
+		return "", err
+	}
+	return outPath, nil
+}
+
 // generateHTML reads all markdown sources and generates the full HTML document.
 type campaignSection struct {
 	name  string

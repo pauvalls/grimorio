@@ -1,6 +1,24 @@
 package handlers
 
-import "strconv"
+import (
+	"strconv"
+)
+
+func getFloatArg(args map[string]any, key string) float64 {
+	if val, ok := args[key]; ok {
+		switch v := val.(type) {
+		case float64:
+			return v
+		case int:
+			return float64(v)
+		case string:
+			if f, err := strconv.ParseFloat(v, 64); err == nil {
+				return f
+			}
+		}
+	}
+	return 0
+}
 
 // getStringArg extracts a string argument from the args map
 func getStringArg(args map[string]any, key string) string {

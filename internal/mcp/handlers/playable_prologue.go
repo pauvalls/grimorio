@@ -38,16 +38,25 @@ func (h *PlayablePrologueHandlers) HandlePrologueStart() server.ToolHandlerFunc 
 		}
 		campaign := getStringArg(args, "campaign")
 		character := getStringArg(args, "character")
-		if campaign == "" || character == "" {
-			return mcp.NewToolResultError("campaign and character are required"), nil
+		characters := getStringSliceArg(args, "characters")
+		if character == "" && len(characters) > 0 {
+			character = characters[0]
 		}
-		run, err := h.service.Start(campaign, character, getStringArg(args, "background_id"), getBoolArg(args, "restart"))
+		if campaign == "" || (character == "" && len(characters) == 0) {
+			return mcp.NewToolResultError("campaign and character (or characters) are required"), nil
+		}
+		run, err := h.service.StartWithOptions(campaign, services.PrologueStartOptions{
+			CharacterName:  character,
+			CharacterNames: characters,
+			BackgroundID:   getStringArg(args, "background_id"),
+			Restart:        getBoolArg(args, "restart"),
+		})
 		if err != nil {
 			return playErr(err)
 		}
 		return playJSON(prologuePayload(run, run.Current(), map[string]any{
 			"campaign": campaign,
-			"next":     "narrate current.scene and prompt; replace the table response with prologue_respond",
+			"next":     "narrate current.scene (or scene_chunks for TTS) and prompt; replace the table response with prologue_respond",
 		})), nil
 	}
 }
@@ -85,7 +94,7 @@ func (h *PlayablePrologueHandlers) HandlePrologueRespond() server.ToolHandlerFun
 		if campaign == "" || playerText == "" {
 			return mcp.NewToolResultError("campaign and player_text are required"), nil
 		}
-		run, err := h.service.Respond(campaign, playerText, getStringArg(args, "outcome"))
+		run, err := h.service.RespondWithActor(campaign, playerText, getStringArg(args, "outcome"), getStringArg(args, "character"))
 		if err != nil {
 			return playErr(err)
 		}
@@ -145,11 +154,16 @@ func (h *PlayablePrologueHandlers) HandlePrologueFinish() server.ToolHandlerFunc
 		if err != nil {
 			return playErr(err)
 		}
-		return playJSON(map[string]any{
+		out := map[string]any{
 			"campaign": campaign,
 			"run":      run,
 			"live":     live,
 			"next":     "prologue complete; session 1 begins at chapter 1",
-		}), nil
+		}
+		if run.Handoff != nil {
+			out["handoff"] = run.Handoff
+			out["beat_plan"] = run.Handoff.BeatPlan
+		}
+		return playJSON(out), nil
 	}
 }

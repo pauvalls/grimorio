@@ -88,11 +88,21 @@ func TestCharacterLoreService_BackgroundCreation(t *testing.T) {
 		t.Fatalf("background feature not applied: %+v", ch.Features)
 	}
 	invBlob := ""
+	foundPackItem, foundContainer := false, false
 	for _, it := range ch.Inventory {
 		invBlob += it.Name + "|"
+		if it.Name == "Rusted badge of office" && it.Weight == 0.1 && it.Container == "Backpack" && it.Description != "" {
+			foundPackItem = true
+		}
+		if it.Name == "Backpack" && it.Type == "container" && it.Weight == 2 {
+			foundContainer = true
+		}
 	}
 	if !strings.Contains(invBlob, "Rusted badge of office") || !strings.Contains(invBlob, "Silverport") {
 		t.Fatalf("background equipment not applied: %s", invBlob)
+	}
+	if !foundPackItem || !foundContainer {
+		t.Fatalf("background equipment pack metadata not applied (item=%v container=%v): %+v", foundPackItem, foundContainer, ch.Inventory)
 	}
 	if len(ch.Languages) == 0 || ch.Languages[0] != "Common" {
 		t.Fatalf("background languages not applied: %+v", ch.Languages)

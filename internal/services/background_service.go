@@ -28,6 +28,15 @@ func (t bgText) pick(lang string) string {
 // bgArchetype is the deterministic seed for one light campaign background.
 // Templates may reference {contact}, {place} and {threat}, which are replaced
 // with canon entities (or neutral fallbacks) at generation time.
+type bgPackItem struct {
+	Name        string
+	Description string
+	Quantity    int
+	Type        string
+	Weight      float64
+	Container   string
+}
+
 type bgArchetype struct {
 	ID                  string
 	Name                bgText
@@ -37,6 +46,7 @@ type bgArchetype struct {
 	Tools               []string
 	Languages           []string
 	Equipment           []string
+	Pack                []bgPackItem
 	FeatureName         bgText
 	FeatureDescription  bgText
 	Trait               bgText
@@ -69,10 +79,17 @@ var backgroundArchetypes = []bgArchetype{
 			EN: "A dismissed watchman from {place}, haunted by the night you looked away. {contact} remembers what you did — and what you were ordered not to see.",
 			ES: "Un guardia expulsado de {place}, perseguido por la noche en que miraste hacia otro lado. {contact} recuerda lo que hiciste — y lo que te ordenaron no ver.",
 		},
-		Skills:      []string{"athletics", "insight"},
-		Tools:       []string{"gaming_set"},
-		Languages:   []string{"Common"},
-		Equipment:   []string{"Rusted badge of office", "Worn traveling clothes", "Keepsake from {place}"},
+		Skills:    []string{"athletics", "insight"},
+		Tools:     []string{"gaming_set"},
+		Languages: []string{"Common"},
+		Equipment: []string{"Rusted badge of office", "Worn traveling clothes", "Keepsake from {place}"},
+		Pack: []bgPackItem{
+			{Name: "Backpack", Type: "container", Weight: 2},
+			{Name: "Rusted badge of office", Description: "A reminder of the night you looked away.", Type: "misc", Weight: 0.1, Container: "Backpack"},
+			{Name: "Worn traveling clothes", Type: "misc", Weight: 3, Container: "Backpack"},
+			{Name: "Keepsake from {place}", Type: "misc", Weight: 0.2, Container: "Backpack"},
+			{Name: "Waterskin", Type: "misc", Weight: 1, Container: "Backpack"},
+		},
 		FeatureName: bgText{EN: "Old Watchman's Eye", ES: "Ojo del Viejo Guardia"},
 		FeatureDescription: bgText{
 			EN: "You know how settlements keep watch, and you can spot a lie in an official's story once per scene.",
@@ -114,10 +131,17 @@ var backgroundArchetypes = []bgArchetype{
 			EN: "You ran with the wrong crew in {place} and got out alive. Now {contact} keeps a ledger of everything you still owe.",
 			ES: "Te moviste con la banda equivocada de {place} y saliste con vida. Ahora {contact} lleva la cuenta de todo lo que todavía debés.",
 		},
-		Skills:      []string{"deception", "stealth"},
-		Tools:       []string{"thieves_tools"},
-		Languages:   []string{"Common"},
-		Equipment:   []string{"Lockpicks wrapped in oilcloth", "A debt marker from {contact}", "Hooded cloak"},
+		Skills:    []string{"deception", "stealth"},
+		Tools:     []string{"thieves_tools"},
+		Languages: []string{"Common"},
+		Equipment: []string{"Lockpicks wrapped in oilcloth", "A debt marker from {contact}", "Hooded cloak"},
+		Pack: []bgPackItem{
+			{Name: "Backpack", Type: "container", Weight: 2},
+			{Name: "Thieves' tools", Type: "tool", Weight: 1, Container: "Backpack"},
+			{Name: "Lockpicks wrapped in oilcloth", Type: "misc", Weight: 0.5, Container: "Backpack"},
+			{Name: "A debt marker from {contact}", Type: "misc", Weight: 0.1, Container: "Backpack"},
+			{Name: "Hooded cloak", Type: "misc", Weight: 2, Container: "Backpack"},
+		},
 		FeatureName: bgText{EN: "Street Ledger", ES: "Libro de la Calle"},
 		FeatureDescription: bgText{
 			EN: "You can find a fence, a safehouse or a bribable clerk in any settlement (DC 10, once per session).",
@@ -159,10 +183,17 @@ var backgroundArchetypes = []bgArchetype{
 			EN: "A former student of {place}, expelled for asking the wrong question about {threat}. {contact} still writes to you in cipher.",
 			ES: "Ex estudiante de {place}, expulsado por hacer la pregunta equivocada sobre {threat}. {contact} todavía te escribe en clave.",
 		},
-		Skills:      []string{"arcana", "history"},
-		Tools:       []string{"calligrapher_supplies"},
-		Languages:   []string{"Common", "Draconic"},
-		Equipment:   []string{"Half-finished codex", "Ink-stained robes", "A cipher key from {contact}"},
+		Skills:    []string{"arcana", "history"},
+		Tools:     []string{"calligrapher_supplies"},
+		Languages: []string{"Common", "Draconic"},
+		Equipment: []string{"Half-finished codex", "Ink-stained robes", "A cipher key from {contact}"},
+		Pack: []bgPackItem{
+			{Name: "Backpack", Type: "container", Weight: 2},
+			{Name: "Half-finished codex", Type: "misc", Weight: 1.5, Container: "Backpack"},
+			{Name: "Calligrapher's supplies", Type: "tool", Weight: 1, Container: "Backpack"},
+			{Name: "Ink-stained robes", Type: "misc", Weight: 2, Container: "Backpack"},
+			{Name: "A cipher key from {contact}", Type: "misc", Weight: 0.1, Container: "Backpack"},
+		},
 		FeatureName: bgText{EN: "Forbidden Margin", ES: "Margen Prohibido"},
 		FeatureDescription: bgText{
 			EN: "When you recall lore about {threat} or a forbidden subject, you know one extra rumor or warning.",
@@ -204,10 +235,17 @@ var backgroundArchetypes = []bgArchetype{
 			EN: "You spoke for the common folk of {place} until {threat} made speaking dangerous. {contact} is the reason you left.",
 			ES: "Fuiste la voz del pueblo de {place} hasta que {threat} volvió peligroso hablar. {contact} es la razón por la que te fuiste.",
 		},
-		Skills:      []string{"persuasion", "animal_handling"},
-		Tools:       []string{"brewing_supplies"},
-		Languages:   []string{"Common"},
-		Equipment:   []string{"Patchwork cape", "Wooden memento from {place}", "A letter written by {contact}"},
+		Skills:    []string{"persuasion", "animal_handling"},
+		Tools:     []string{"brewing_supplies"},
+		Languages: []string{"Common"},
+		Equipment: []string{"Patchwork cape", "Wooden memento from {place}", "A letter written by {contact}"},
+		Pack: []bgPackItem{
+			{Name: "Backpack", Type: "container", Weight: 2},
+			{Name: "Patchwork cape", Type: "misc", Weight: 1.5, Container: "Backpack"},
+			{Name: "Wooden memento from {place}", Type: "misc", Weight: 0.3, Container: "Backpack"},
+			{Name: "A letter written by {contact}", Type: "misc", Weight: 0.1, Container: "Backpack"},
+			{Name: "Brewing supplies", Type: "tool", Weight: 3, Container: "Backpack"},
+		},
 		FeatureName: bgText{EN: "Common Folk Trust", ES: "Confianza del Pueblo"},
 		FeatureDescription: bgText{
 			EN: "Commoners and laborers will share a rumor or offer a meal and a roof when you ask plainly.",
@@ -249,10 +287,17 @@ var backgroundArchetypes = []bgArchetype{
 			EN: "A runner for the smuggling crews of {place} who got greedy once. {contact} kept your name out of the ledger, for a price.",
 			ES: "Un corredor de las bandas de contrabando de {place} que una vez se tentó. {contact} mantuvo tu nombre fuera del libro, por un precio.",
 		},
-		Skills:      []string{"sleight_of_hand", "perception"},
-		Tools:       []string{"navigator_tools"},
-		Languages:   []string{"Common"},
-		Equipment:   []string{"Oilskin packet", "False-bottomed crate key", "A map scrap of {place}"},
+		Skills:    []string{"sleight_of_hand", "perception"},
+		Tools:     []string{"navigator_tools"},
+		Languages: []string{"Common"},
+		Equipment: []string{"Oilskin packet", "False-bottomed crate key", "A map scrap of {place}"},
+		Pack: []bgPackItem{
+			{Name: "Backpack", Type: "container", Weight: 2},
+			{Name: "Oilskin packet", Type: "misc", Weight: 0.5, Container: "Backpack"},
+			{Name: "False-bottomed crate key", Type: "misc", Weight: 0.1, Container: "Backpack"},
+			{Name: "A map scrap of {place}", Type: "misc", Weight: 0.1, Container: "Backpack"},
+			{Name: "Navigator's tools", Type: "tool", Weight: 2, Container: "Backpack"},
+		},
 		FeatureName: bgText{EN: "Backroads", ES: "Caminos Ocultos"},
 		FeatureDescription: bgText{
 			EN: "You can find a hidden route in or out of any settlement and avoid one toll or checkpoint per journey.",
@@ -294,10 +339,17 @@ var backgroundArchetypes = []bgArchetype{
 			EN: "A quiet mystic who left the shrine of {place} after a dream about {threat} came true once. {contact} believes your visions.",
 			ES: "Un místico silencioso que dejó el santuario de {place} después de que un sueño sobre {threat} se cumpliera una vez. {contact} cree en tus visiones.",
 		},
-		Skills:      []string{"religion", "medicine"},
-		Tools:       []string{"herbalism_kit"},
-		Languages:   []string{"Common"},
-		Equipment:   []string{"Cracked scrying bowl", "Bundle of dried herbs", "Prayer beads given by {contact}"},
+		Skills:    []string{"religion", "medicine"},
+		Tools:     []string{"herbalism_kit"},
+		Languages: []string{"Common"},
+		Equipment: []string{"Cracked scrying bowl", "Bundle of dried herbs", "Prayer beads given by {contact}"},
+		Pack: []bgPackItem{
+			{Name: "Backpack", Type: "container", Weight: 2},
+			{Name: "Cracked scrying bowl", Type: "misc", Weight: 1, Container: "Backpack"},
+			{Name: "Bundle of dried herbs", Type: "misc", Weight: 0.5, Container: "Backpack"},
+			{Name: "Prayer beads given by {contact}", Type: "misc", Weight: 0.2, Container: "Backpack"},
+			{Name: "Herbalism kit", Type: "tool", Weight: 3, Container: "Backpack"},
+		},
 		FeatureName: bgText{EN: "Fleeting Visions", ES: "Visiones Fugaces"},
 		FeatureDescription: bgText{
 			EN: "Once per session, ask the DM one yes/no question about a place or person you touched; the answer comes as a cryptic image.",
@@ -394,8 +446,9 @@ func (s *BackgroundService) Get(campaign, id string) (*domain.CampaignBackground
 	return nil, fmt.Errorf("background %q not found in campaign %s", id, campaign)
 }
 
-// Save merges (or replaces) campaign backgrounds and persists the collection.
-func (s *BackgroundService) Save(campaign string, items []domain.CampaignBackground, replace bool) (*domain.BackgroundCollection, error) {
+// Preview validates and builds the collection that Save would persist, without
+// writing it. Used by save_backgrounds(dry_run=true) for authored passes.
+func (s *BackgroundService) Preview(campaign string, items []domain.CampaignBackground, replace bool) (*domain.BackgroundCollection, error) {
 	if campaign == "" {
 		return nil, fmt.Errorf("campaign is required")
 	}
@@ -443,6 +496,15 @@ func (s *BackgroundService) Save(campaign string, items []domain.CampaignBackgro
 	if err := col.Validate(); err != nil {
 		return nil, err
 	}
+	return col, nil
+}
+
+// Save merges (or replaces) campaign backgrounds and persists the collection.
+func (s *BackgroundService) Save(campaign string, items []domain.CampaignBackground, replace bool) (*domain.BackgroundCollection, error) {
+	col, err := s.Preview(campaign, items, replace)
+	if err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(filepath.Dir(s.path(campaign)), 0755); err != nil {
 		return nil, err
 	}
@@ -450,6 +512,48 @@ func (s *BackgroundService) Save(campaign string, items []domain.CampaignBackgro
 		return nil, err
 	}
 	return col, nil
+}
+
+// HandoutMarkdown returns the player-facing handout markdown for a background.
+func (s *BackgroundService) HandoutMarkdown(campaign, id string) (*domain.CampaignBackground, string, error) {
+	bg, err := s.Get(campaign, id)
+	if err != nil {
+		return nil, "", err
+	}
+	if strings.TrimSpace(bg.Handout.Content) == "" && strings.TrimSpace(bg.Handout.Title) == "" {
+		return bg, "", fmt.Errorf("background %q has no handout", bg.ID)
+	}
+	title := strings.TrimSpace(bg.Handout.Title)
+	if title == "" {
+		title = bg.Name
+	}
+	md := fmt.Sprintf("# %s\n\n_Type: background handout_\n\n%s\n", title, strings.TrimSpace(bg.Handout.Content))
+	return bg, md, nil
+}
+
+// WriteHandout writes the background handout to <campaign>/handouts/background-<id>.md.
+func (s *BackgroundService) WriteHandout(campaign, id string) (map[string]any, error) {
+	bg, md, err := s.HandoutMarkdown(campaign, id)
+	if err != nil {
+		return nil, err
+	}
+	rel := filepath.Join(campaign, "handouts", "background-"+bg.ID+".md")
+	abs := filepath.Join(s.baseDir, rel)
+	if err := os.MkdirAll(filepath.Dir(abs), 0755); err != nil {
+		return nil, err
+	}
+	if err := writeFileAtomic(abs, []byte(md)); err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"campaign":      campaign,
+		"background_id": bg.ID,
+		"title":         bg.Handout.Title,
+		"path":          rel,
+		"content":       bg.Handout.Content,
+		"art_prompt":    bg.ArtPrompt,
+		"bytes":         len(md),
+	}, nil
 }
 
 // Generate deterministically builds light campaign backgrounds bound to canon.
@@ -492,15 +596,35 @@ func (s *BackgroundService) Generate(campaign, language string, count int) (*dom
 		for _, e := range arch.Equipment {
 			equipment = append(equipment, strings.TrimSpace(repl.Replace(e)))
 		}
+		pack := make([]domain.BackgroundItem, 0, len(arch.Pack))
+		for _, p := range arch.Pack {
+			qty := p.Quantity
+			if qty <= 0 {
+				qty = 1
+			}
+			typ := p.Type
+			if typ == "" {
+				typ = "misc"
+			}
+			pack = append(pack, domain.BackgroundItem{
+				Name:        strings.TrimSpace(repl.Replace(p.Name)),
+				Description: strings.TrimSpace(repl.Replace(p.Description)),
+				Quantity:    qty,
+				Type:        typ,
+				Weight:      p.Weight,
+				Container:   p.Container,
+			})
+		}
 		bg := domain.CampaignBackground{
-			ID:          arch.ID,
-			Name:        tx(arch.Name),
-			Pitch:       tx(arch.Pitch),
-			Description: tx(arch.Description),
-			Skills:      append([]string{}, arch.Skills...),
-			Tools:       append([]string{}, arch.Tools...),
-			Languages:   append([]string{}, arch.Languages...),
-			Equipment:   equipment,
+			ID:            arch.ID,
+			Name:          tx(arch.Name),
+			Pitch:         tx(arch.Pitch),
+			Description:   tx(arch.Description),
+			Skills:        append([]string{}, arch.Skills...),
+			Tools:         append([]string{}, arch.Tools...),
+			Languages:     append([]string{}, arch.Languages...),
+			Equipment:     equipment,
+			EquipmentPack: pack,
 			Feature: domain.BackgroundFeature{
 				Name:        tx(arch.FeatureName),
 				Description: tx(arch.FeatureDescription),
@@ -528,6 +652,8 @@ func (s *BackgroundService) Generate(campaign, language string, count int) (*dom
 		if arch.LocationFromContact {
 			bg.Location = bg.NPC
 		}
+		bg.ArtPrompt = backgroundArtPrompt(&bg, lang)
+		bg.Handout = backgroundHandout(&bg, lang)
 		items = append(items, bg)
 	}
 
@@ -550,6 +676,57 @@ func (s *BackgroundService) Generate(campaign, language string, count int) (*dom
 		return nil, err
 	}
 	return col, nil
+}
+
+// backgroundArtPrompt builds a deterministic illustration prompt for a
+// background (usable with generate_image).
+func backgroundArtPrompt(bg *domain.CampaignBackground, lang string) string {
+	place := bg.Location
+	if place == "" {
+		if lang == "es" {
+			place = "un asentamiento olvidado"
+		} else {
+			place = "a forgotten settlement"
+		}
+	}
+	if lang == "es" {
+		return fmt.Sprintf("Retrato ilustrado de un personaje con el trasfondo «%s» en %s. %s Luz cálida, estilo fantasía clásica, sin texto.", bg.Name, place, bg.Pitch)
+	}
+	return fmt.Sprintf("Illustrated character portrait for the background \"%s\" in %s. %s Warm fantasy lighting, classic fantasy style, no text.", bg.Name, place, bg.Pitch)
+}
+
+// backgroundHandout builds a player-facing prop tied to the background.
+func backgroundHandout(bg *domain.CampaignBackground, lang string) domain.BackgroundHandout {
+	contact := bg.NPC
+	if contact == "" {
+		if lang == "es" {
+			contact = "alguien que conocés"
+		} else {
+			contact = "someone you know"
+		}
+	}
+	place := bg.Location
+	if place == "" {
+		if lang == "es" {
+			place = "el punto de encuentro"
+		} else {
+			place = "the meeting place"
+		}
+	}
+	hook := strings.TrimSpace(bg.Hook)
+	if hook == "" {
+		hook = bg.Pitch
+	}
+	if lang == "es" {
+		return domain.BackgroundHandout{
+			Title:   fmt.Sprintf("Una nota de %s", contact),
+			Content: fmt.Sprintf("Encontrame en %s.\n\n%s\n\n— %s", place, hook, contact),
+		}
+	}
+	return domain.BackgroundHandout{
+		Title:   fmt.Sprintf("A Note from %s", contact),
+		Content: fmt.Sprintf("Meet me at %s.\n\n%s\n\n— %s", place, hook, contact),
+	}
 }
 
 type backgroundFallbackRefs struct {

@@ -9,10 +9,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pauvalls/grimorio/internal/dm"
 	"github.com/pauvalls/grimorio/internal/domain"
 	"github.com/pauvalls/grimorio/internal/play"
 	"github.com/pauvalls/grimorio/internal/repository"
 )
+
+// PrologueStartOptions configures the start of a playable prologue run.
+type PrologueStartOptions struct {
+	CharacterName  string
+	CharacterNames []string
+	BackgroundID   string
+	Restart        bool
+}
 
 // PlayablePrologueService runs a short, roleplayable character prologue driven
 // by the selected campaign background. State is persisted at
@@ -24,6 +33,7 @@ type PlayablePrologueService struct {
 	chars       repository.CharacterRepository
 	narrative   *NarrativeStateService
 	lore        *LoreService
+	expression  *ExpressionService
 }
 
 // NewPlayablePrologueService creates the service.
@@ -39,6 +49,12 @@ func NewPlayablePrologueService(
 		baseDir: baseDir, store: store, backgrounds: backgrounds,
 		chars: chars, narrative: narrative, lore: lore,
 	}
+}
+
+// SetExpressionService wires session_beat_plan integration for the chapter-1
+// handoff produced when the prologue finishes.
+func (s *PlayablePrologueService) SetExpressionService(e *ExpressionService) {
+	s.expression = e
 }
 
 func (s *PlayablePrologueService) path(campaign string) string {
@@ -85,41 +101,75 @@ func (s *PlayablePrologueService) save(run *domain.PrologueRun) error {
 	return writeFileAtomic(s.path(run.CampaignID), mustJSONIndent(run))
 }
 
-// Start creates (or resumes) a playable prologue for a character. It is
+// Start creates (or resumes) a playable prologue for a single character. It is
 // idempotent while a run is active (or ready) unless restart is true.
 func (s *PlayablePrologueService) Start(campaign, characterName, backgroundID string, restart bool) (*domain.PrologueRun, error) {
-	if campaign == "" || characterName == "" {
+	return s.StartWithOptions(campaign, PrologueStartOptions{
+		CharacterName: characterName,
+		BackgroundID:  backgroundID,
+		Restart:       restart,
+	})
+}
+
+// StartWithOptions creates (or resumes) a playable prologue for one or more
+// characters sharing one table timeline.
+func (s *PlayablePrologueService) StartWithOptions(campaign string, opts PrologueStartOptions) (*domain.PrologueRun, error) {
+	if campaign == "" {
+		return nil, fmt.Errorf("campaign is required")
+	}
+	names := dedupeCharacterNames(opts.CharacterName, opts.CharacterNames)
+	if len(names) == 0 {
 		return nil, fmt.Errorf("campaign and character are required")
 	}
 	if existing, err := s.Load(campaign); err == nil {
-		if !restart {
+		if !opts.Restart {
 			switch existing.Status {
 			case "active", "ready":
 				return existing, nil
 			case "completed":
-				return nil, fmt.Errorf("prologue for %s is already completed; pass restart=true to replay", existing.Character)
+				return nil, fmt.Errorf("prologue for %s is already completed; pass restart=true to replay", strings.Join(existing.PartyCharacters(), ", "))
 			}
 		}
 	}
 
-	ch, err := s.chars.Read(campaign, characterName)
-	if err != nil {
-		return nil, fmt.Errorf("character %q not found in campaign %s: %w", characterName, campaign, err)
-	}
-
-	bg, lang, err := s.resolveBackground(campaign, ch, backgroundID)
-	if err != nil {
-		return nil, err
+	chars := make([]*domain.Character, 0, len(names))
+	bgs := make([]*domain.CampaignBackground, 0, len(names))
+	langs := make([]string, 0, len(names))
+	for _, name := range names {
+		ch, err := s.chars.Read(campaign, name)
+		if err != nil {
+			return nil, fmt.Errorf("character %q not found in campaign %s: %w", name, campaign, err)
+		}
+		explicit := ""
+		if len(names) == 1 {
+			explicit = opts.BackgroundID
+		}
+		bg, lang, err := s.resolveBackground(campaign, ch, explicit)
+		if err != nil {
+			return nil, err
+		}
+		chars = append(chars, ch)
+		bgs = append(bgs, bg)
+		langs = append(langs, lang)
 	}
 
 	now := time.Now().UTC()
-	beats := buildPrologueBeats(ch, bg, lang)
+	var beats []domain.PrologueBeat
+	if len(chars) == 1 {
+		beats = buildPrologueBeats(chars[0], bgs[0], langs[0])
+	} else {
+		beats = buildMultiPrologueBeats(chars, bgs, langs)
+	}
+	handout := bgs[0].Handout
 	run := &domain.PrologueRun{
 		SchemaVersion:  domain.PrologueRunSchemaVersion,
 		CampaignID:     campaign,
-		Character:      ch.Name,
-		BackgroundID:   bg.ID,
-		BackgroundName: bg.Name,
+		Character:      chars[0].Name,
+		Characters:     names,
+		BackgroundID:   bgs[0].ID,
+		BackgroundName: bgs[0].Name,
+		ArtPrompt:      bgs[0].ArtPrompt,
+		Handout:        &handout,
 		Status:         "active",
 		CurrentBeat:    0,
 		Beats:          beats,
@@ -149,13 +199,14 @@ func (s *PlayablePrologueService) Start(campaign, characterName, backgroundID st
 		})
 		_ = s.store.AppendEvent(&play.Event{
 			CampaignID: campaign, Kind: "prologue_started", SessionNum: 0,
-			Actor:      ch.Name,
-			Text:       fmt.Sprintf("Prologue begins for %s (%s)", ch.Name, bg.Name),
+			Actor:      chars[0].Name,
+			Text:       fmt.Sprintf("Prologue begins for %s (%s)", strings.Join(names, ", "), bgs[0].Name),
 			Visibility: play.VisibilityPlayer,
-			Refs:       []string{ch.Name, bg.ID},
+			Refs:       append([]string{names[0], bgs[0].ID}, names[1:]...),
 			Data: map[string]any{
-				"background_id": bg.ID,
-				"background":    bg.Name,
+				"background_id": bgs[0].ID,
+				"background":    bgs[0].Name,
+				"characters":    names,
 				"beats":         len(beats),
 			},
 		})
@@ -171,6 +222,12 @@ func (s *PlayablePrologueService) Get(campaign string) (*domain.PrologueRun, err
 // Respond records the player's action for the active beat and journals it.
 // It does not advance the beat; call Advance after narrating the outcome.
 func (s *PlayablePrologueService) Respond(campaign, playerText, outcome string) (*domain.PrologueRun, error) {
+	return s.RespondWithActor(campaign, playerText, outcome, "")
+}
+
+// RespondWithActor records the player's action attributed to a specific
+// character (optional; defaults to the beat focus or lead character).
+func (s *PlayablePrologueService) RespondWithActor(campaign, playerText, outcome, actor string) (*domain.PrologueRun, error) {
 	playerText = strings.TrimSpace(playerText)
 	if playerText == "" {
 		return nil, fmt.Errorf("player_text is required")
@@ -186,6 +243,18 @@ func (s *PlayablePrologueService) Respond(campaign, playerText, outcome string) 
 	if beat == nil {
 		return nil, fmt.Errorf("no active beat; call prologue_finish")
 	}
+	actor = strings.TrimSpace(actor)
+	if actor != "" {
+		if !containsFold(run.PartyCharacters(), actor) {
+			return nil, fmt.Errorf("character %q is not part of this prologue run", actor)
+		}
+	} else {
+		actor = beat.Character
+		if actor == "" {
+			actor = run.Character
+		}
+	}
+	beat.Actor = actor
 	beat.PlayerText = playerText
 	if strings.TrimSpace(outcome) != "" {
 		beat.Outcome = strings.TrimSpace(outcome)
@@ -196,14 +265,15 @@ func (s *PlayablePrologueService) Respond(campaign, playerText, outcome string) 
 	if s.store != nil {
 		_ = s.store.AppendEvent(&play.Event{
 			CampaignID: campaign, Kind: "prologue_roleplay", SessionNum: 0,
-			Actor:      run.Character,
+			Actor:      actor,
 			Text:       playerText,
 			Visibility: play.VisibilityPlayer,
-			Refs:       []string{run.Character, run.BackgroundID},
+			Refs:       []string{actor, run.BackgroundID},
 			Data: map[string]any{
 				"beat":     beat.Order,
 				"kind":     beat.Kind,
 				"title":    beat.Title,
+				"actor":    actor,
 				"outcome":  beat.Outcome,
 				"location": beat.Location,
 			},
@@ -256,7 +326,8 @@ func (s *PlayablePrologueService) Advance(campaign, notes string) (*domain.Prolo
 	return run, nil
 }
 
-// Finish closes the prologue, records decisions, and opens session 1.
+// Finish closes the prologue, records decisions, builds the chapter-1 beat
+// plan handoff and opens session 1.
 func (s *PlayablePrologueService) Finish(campaign, summary string, decisions []string, location string, force bool) (*domain.PrologueRun, *play.LiveState, error) {
 	run, err := s.Load(campaign)
 	if err != nil {
@@ -279,9 +350,6 @@ func (s *PlayablePrologueService) Finish(campaign, summary string, decisions []s
 	decisions = nonEmpty(decisions)
 	run.Decisions = decisions
 	run.CompletedAt = &now
-	if err := s.save(run); err != nil {
-		return nil, nil, err
-	}
 
 	finalLocation := strings.TrimSpace(location)
 	if finalLocation == "" {
@@ -291,6 +359,10 @@ func (s *PlayablePrologueService) Finish(campaign, summary string, decisions []s
 				break
 			}
 		}
+	}
+	run.Handoff = s.buildHandoff(campaign, run, finalLocation)
+	if err := s.save(run); err != nil {
+		return nil, nil, err
 	}
 
 	if s.lore != nil {
@@ -330,13 +402,66 @@ func (s *PlayablePrologueService) Finish(campaign, summary string, decisions []s
 			Visibility: play.VisibilityPlayer,
 			Refs:       []string{run.Character, run.BackgroundID},
 			Data: map[string]any{
-				"decisions": decisions,
-				"location":  finalLocation,
-				"beats":     len(run.Beats),
+				"decisions":  decisions,
+				"location":   finalLocation,
+				"beats":      len(run.Beats),
+				"characters": run.PartyCharacters(),
 			},
 		})
 	}
 	return run, live, nil
+}
+
+// buildHandoff derives the chapter-1 opener and records a session beat plan via
+// expression_service when wired.
+func (s *PlayablePrologueService) buildHandoff(campaign string, run *domain.PrologueRun, finalLocation string) *domain.PrologueHandoff {
+	lead := run.Character
+	if len(run.PartyCharacters()) > 0 {
+		lead = run.Character
+	}
+	loc := finalLocation
+	if loc == "" {
+		loc = "the road ahead"
+	}
+	summary := run.Summary
+	if summary == "" {
+		summary = fmt.Sprintf("%s completed the prologue.", lead)
+	}
+	npc := ""
+	hook := ""
+	if s.backgrounds != nil && run.BackgroundID != "" {
+		if bg, err := s.backgrounds.Get(campaign, run.BackgroundID); err == nil && bg != nil {
+			npc = firstNonEmpty(bg.Prologue.NPC, bg.NPC)
+			hook = bg.Hook
+		}
+	}
+	opener := fmt.Sprintf("opener: %s arrives at %s; carry over the prologue outcome — %s", lead, loc, summary)
+	if hook != "" {
+		opener += " (hook: " + hook + ")"
+	}
+	beats := []string{
+		opener,
+		fmt.Sprintf("exploration: reveal one detail of %s that points toward the campaign's main thread", loc),
+		fmt.Sprintf("social: bring back %s with a reaction to the prologue decision", firstNonEmpty(npc, "a prologue contact")),
+		fmt.Sprintf("complication: tighten the background hook — %s", firstNonEmpty(hook, "the first thread from the prologue")),
+		"climax: force the first meaningful choice of chapter 1",
+		"cliffhanger: end on the campaign's main question",
+	}
+	handoff := &domain.PrologueHandoff{
+		Location:       loc,
+		Character:      lead,
+		Summary:        summary,
+		Chapter1Opener: opener,
+		BeatPlan:       beats,
+	}
+	if s.expression != nil {
+		if plan, err := s.expression.SessionBeatPlan(campaign, beats, true); err == nil && plan != nil {
+			if list, ok := plan["beats"].([]string); ok {
+				handoff.BeatPlan = list
+			}
+		}
+	}
+	return handoff
 }
 
 // resolveBackground picks the campaign background for a character, falling back
@@ -391,7 +516,7 @@ func fallbackCharacterBackground(ch *domain.Character, lang string) *domain.Camp
 			Prologue: domain.BackgroundPrologue{
 				Title:     "El Umbral",
 				Scene:     fmt.Sprintf("La tarde cae sobre el lugar. %s, un %s, reconoce el olor de una historia que está por empezar.", ch.Name, class),
-				Situation: fmt.Sprintf("Un mensajero sin nombre te observa desde la esquina y espera tu reacción."),
+				Situation: "Un mensajero sin nombre te observa desde la esquina y espera tu reacción.",
 				Prompt:    "¿Qué hacés?",
 				Stakes:    "Alguien está midiendo lo que sos capaz de hacer.",
 				CheckDC:   10,
@@ -438,10 +563,11 @@ func buildPrologueBeats(ch *domain.Character, bg *domain.CampaignBackground, lan
 
 	opening := domain.PrologueBeat{
 		Order: 1, Kind: "opening", Title: title,
-		Scene:    scene,
-		Goal:     openingGoal(lang, npc, title),
-		Prompt:   prompt,
-		Location: location, NPC: npc, Stakes: stakes,
+		Scene:       scene,
+		SceneChunks: splitSceneChunks(scene),
+		Goal:        openingGoal(lang, npc, title),
+		Prompt:      prompt,
+		Location:    location, NPC: npc, Stakes: stakes,
 		SuggestedSkill: checkSkill, SuggestedDC: checkDC,
 		DMNotes: dmNotes,
 		Status:  "active",
@@ -453,11 +579,12 @@ func buildPrologueBeats(ch *domain.Character, bg *domain.CampaignBackground, lan
 	}
 	roleplay := domain.PrologueBeat{
 		Order: 2, Kind: "roleplay",
-		Title:    roleplayTitle(lang),
-		Scene:    situation,
-		Goal:     roleplayGoal(lang, npc),
-		Prompt:   roleplayPrompt,
-		Location: location, NPC: npc, Stakes: stakes,
+		Title:       roleplayTitle(lang),
+		Scene:       situation,
+		SceneChunks: splitSceneChunks(situation),
+		Goal:        roleplayGoal(lang, npc),
+		Prompt:      roleplayPrompt,
+		Location:    location, NPC: npc, Stakes: stakes,
 		SuggestedSkill: checkSkill, SuggestedDC: checkDC + 1,
 		DMNotes: dmNotes,
 		Status:  "pending",
@@ -469,15 +596,80 @@ func buildPrologueBeats(ch *domain.Character, bg *domain.CampaignBackground, lan
 	}
 	transition := domain.PrologueBeat{
 		Order: 3, Kind: "transition",
-		Title:    transitionTitle(lang),
-		Scene:    transitionScene,
-		Goal:     transitionGoal(lang),
-		Prompt:   transitionPrompt(lang, ch.Name),
-		Location: location, NPC: npc,
+		Title:       transitionTitle(lang),
+		Scene:       transitionScene,
+		SceneChunks: splitSceneChunks(transitionScene),
+		Goal:        transitionGoal(lang),
+		Prompt:      transitionPrompt(lang, ch.Name),
+		Location:    location, NPC: npc,
 		DMNotes: transitionDMNotes(lang),
 		Status:  "pending",
 	}
 	return []domain.PrologueBeat{opening, roleplay, transition}
+}
+
+// buildMultiPrologueBeats gives each character their own opening beat, then a
+// shared roleplay beat and a shared transition beat on the same timeline.
+func buildMultiPrologueBeats(chars []*domain.Character, bgs []*domain.CampaignBackground, langs []string) []domain.PrologueBeat {
+	beats := make([]domain.PrologueBeat, 0, len(chars)+2)
+	for i := range chars {
+		kit := buildPrologueBeats(chars[i], bgs[i], langs[i])
+		opening := kit[0]
+		opening.Character = chars[i].Name
+		beats = append(beats, opening)
+	}
+	shared := buildPrologueBeats(chars[0], bgs[0], langs[0])
+	for _, b := range shared[1:] {
+		b.Character = ""
+		beats = append(beats, b)
+	}
+	for i := range beats {
+		beats[i].Order = i + 1
+		if i == 0 {
+			beats[i].Status = "active"
+		} else {
+			beats[i].Status = "pending"
+		}
+	}
+	return beats
+}
+
+// splitSceneChunks splits narration into short TTS-friendly chunks.
+func splitSceneChunks(text string) []string {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return nil
+	}
+	chunks := dm.SplitIntoChunks(text, 180)
+	out := make([]string, 0, len(chunks))
+	for _, ch := range chunks {
+		if t := strings.TrimSpace(ch.Text); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func dedupeCharacterNames(single string, list []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(list)+1)
+	add := func(name string) {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return
+		}
+		key := strings.ToLower(name)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		out = append(out, name)
+	}
+	add(single)
+	for _, n := range list {
+		add(n)
+	}
+	return out
 }
 
 func buildBackgroundDMNotes(bg *domain.CampaignBackground) string {

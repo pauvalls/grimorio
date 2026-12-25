@@ -242,9 +242,14 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	playablePrologueService := services.NewPlayablePrologueService(cfg.OutputDir, playStore, backgroundService, charRepo, narrativeStateService, loreService)
 	playablePrologueHandlers := handlers.NewPlayablePrologueHandlers(playablePrologueService)
 	stateService := services.NewStateService(cfg.OutputDir, charRepo, canonRepo, narrativeStateService, playStore, sheetService)
+	stateService.SetBackgroundService(backgroundService)
+	stateService.SetPlayablePrologueService(playablePrologueService)
 	stateHandlers := handlers.NewStateHandlers(stateService)
 	expressionService := services.NewExpressionService(loreService, profileService, playStore, charRepo)
+	playablePrologueService.SetExpressionService(expressionService)
 	expressionHandlers := handlers.NewExpressionHandlers(expressionService)
+	characterSheetService := services.NewCharacterSheetExportService(cfg.OutputDir, charRepo, backgroundService, cfg.PDFEngine)
+	characterSheetHandlers := handlers.NewCharacterSheetHandlers(characterSheetService)
 	knowledgeService := services.NewKnowledgeService(cfg.OutputDir, loreService, expressionService)
 	knowledgeHandlers := handlers.NewKnowledgeHandlers(knowledgeService)
 	continuityService := services.NewContinuityService(cfg.OutputDir, loreService, knowledgeService)
@@ -878,11 +883,26 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), backgroundHandlers.HandleGenerateBackgrounds())
 
 	s.AddTool(mcp.NewTool("save_backgrounds",
-		mcp.WithDescription("Save or merge DM-authored light campaign backgrounds (id, name, pitch, description, skills, tools, languages, equipment, feature, trait/ideal/bond/flaw, hook, secret, npc, location, prologue)."),
+		mcp.WithDescription("Save or merge DM-authored light campaign backgrounds (id, name, pitch, description, skills, tools, languages, equipment, equipment_pack with weight/container, feature, trait/ideal/bond/flaw, hook, secret, npc, location, art_prompt, handout, prologue). Validation failures return the issue."),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithArray("backgrounds", mcp.Required(), mcp.Description("Array of background objects")),
 		mcp.WithBoolean("replace", mcp.Description("Replace the whole collection instead of merging by ID")),
+		mcp.WithBoolean("dry_run", mcp.Description("Validate and preview without writing backgrounds.json")),
 	), backgroundHandlers.HandleSaveBackgrounds())
+
+	s.AddTool(mcp.NewTool("background_handout",
+		mcp.WithDescription("Return (and by default write) the player-facing handout for a campaign background under handouts/background-<id>.md, plus its artwork prompt."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("background_id", mcp.Required(), mcp.Description("Background ID")),
+		mcp.WithBoolean("write", mcp.Description("Write the handout file (default true); false previews only")),
+	), backgroundHandlers.HandleBackgroundHandout())
+
+	s.AddTool(mcp.NewTool("export_character_sheet",
+		mcp.WithDescription("Export a character sheet markdown (and optionally a standalone PDF) including the selected campaign background details, weight/container inventory and prologue traits. Markdown is written under characters/ so the campaign PDF includes it."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
+		mcp.WithString("format", mcp.Description("md (default), pdf or both")),
+	), characterSheetHandlers.HandleExportCharacterSheet())
 
 	s.AddTool(mcp.NewTool("list_backgrounds",
 		mcp.WithDescription("List the campaign's light backgrounds as a compact pick list (id, name, pitch, skills, npc, location) for character creation."),
@@ -898,10 +918,11 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), backgroundHandlers.HandleGetBackground())
 
 	s.AddTool(mcp.NewTool("prologue_start",
-		mcp.WithDescription("Start (or resume) a playable, roleplayable prologue run for a character, derived from the selected campaign background. Idempotent while active; pass restart=true to rebuild."),
+		mcp.WithDescription("Start (or resume) a playable, roleplayable prologue run for one or more characters (shared table timeline), derived from the selected campaign backgrounds. Idempotent while active; pass restart=true to rebuild."),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
-		mcp.WithString("character", mcp.Required(), mcp.Description("Character name")),
-		mcp.WithString("background_id", mcp.Description("Campaign background ID (defaults to the character's background_id)")),
+		mcp.WithString("character", mcp.Description("Character name (single-character run)")),
+		mcp.WithArray("characters", mcp.Description("Character names for a shared multi-character prologue run")),
+		mcp.WithString("background_id", mcp.Description("Campaign background ID (single-character run; defaults to the character's background_id)")),
 		mcp.WithBoolean("restart", mcp.Description("Discard and rebuild an existing run")),
 	), playablePrologueHandlers.HandlePrologueStart())
 
@@ -915,6 +936,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithString("player_text", mcp.Required(), mcp.Description("What the player said or did, in character")),
 		mcp.WithString("outcome", mcp.Description("Optional mechanical or narrative outcome for this action")),
+		mcp.WithString("character", mcp.Description("Optional character who acted (multi-character prologue)")),
 	), playablePrologueHandlers.HandlePrologueRespond())
 
 	s.AddTool(mcp.NewTool("prologue_advance",

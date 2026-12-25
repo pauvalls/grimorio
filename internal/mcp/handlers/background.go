@@ -85,7 +85,22 @@ func (h *BackgroundHandlers) HandleSaveBackgrounds() server.ToolHandlerFunc {
 			}
 			items = append(items, bg)
 		}
-		col, err := h.service.Save(campaign, items, getBoolArg(args, "replace"))
+		replace := getBoolArg(args, "replace")
+		if getBoolArg(args, "dry_run") {
+			col, err := h.service.Preview(campaign, items, replace)
+			if err != nil {
+				return playErr(err)
+			}
+			return playJSON(map[string]any{
+				"campaign":    campaign,
+				"valid":       true,
+				"dry_run":     true,
+				"count":       len(col.Backgrounds),
+				"backgrounds": col.Backgrounds,
+				"issues":      []string{},
+			}), nil
+		}
+		col, err := h.service.Save(campaign, items, replace)
 		if err != nil {
 			return playErr(err)
 		}
@@ -95,6 +110,39 @@ func (h *BackgroundHandlers) HandleSaveBackgrounds() server.ToolHandlerFunc {
 			"count":    len(col.Backgrounds),
 			"saved":    len(items),
 		}), nil
+	}
+}
+
+// HandleBackgroundHandout handles background_handout.
+func (h *BackgroundHandlers) HandleBackgroundHandout() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		id := getStringArg(args, "background_id")
+		if id == "" {
+			id = getStringArg(args, "id")
+		}
+		if campaign == "" || id == "" {
+			return mcp.NewToolResultError("campaign and background_id are required"), nil
+		}
+		if !getBoolArgDefault(args, "write", true) {
+			bg, md, err := h.service.HandoutMarkdown(campaign, id)
+			if err != nil {
+				return playErr(err)
+			}
+			return playJSON(map[string]any{
+				"campaign": campaign, "background_id": bg.ID, "title": bg.Handout.Title,
+				"content": bg.Handout.Content, "markdown": md, "art_prompt": bg.ArtPrompt,
+			}), nil
+		}
+		res, err := h.service.WriteHandout(campaign, id)
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(res), nil
 	}
 }
 
@@ -196,11 +244,34 @@ func parseBackgroundArg(m map[string]any) (domain.CampaignBackground, error) {
 		Secret:      getStringArg(m, "secret"),
 		NPC:         getStringArg(m, "npc"),
 		Location:    getStringArg(m, "location"),
+		ArtPrompt:   getStringArg(m, "art_prompt"),
 	}
 	if feature, ok := m["feature"].(map[string]any); ok {
 		bg.Feature = domain.BackgroundFeature{
 			Name:        getStringArg(feature, "name"),
 			Description: getStringArg(feature, "description"),
+		}
+	}
+	if handout, ok := m["handout"].(map[string]any); ok {
+		bg.Handout = domain.BackgroundHandout{
+			Title:   getStringArg(handout, "title"),
+			Content: getStringArg(handout, "content"),
+		}
+	}
+	if rawPack := getArrayArg(m, "equipment_pack"); rawPack != nil {
+		for _, entry := range rawPack {
+			im, ok := entry.(map[string]any)
+			if !ok {
+				continue
+			}
+			bg.EquipmentPack = append(bg.EquipmentPack, domain.BackgroundItem{
+				Name:        getStringArg(im, "name"),
+				Description: getStringArg(im, "description"),
+				Quantity:    getIntArg(im, "quantity"),
+				Type:        getStringArg(im, "type"),
+				Weight:      getFloatArg(im, "weight"),
+				Container:   getStringArg(im, "container"),
+			})
 		}
 	}
 	if prologue, ok := m["prologue"].(map[string]any); ok {
