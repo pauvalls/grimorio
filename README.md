@@ -53,6 +53,12 @@ The architect asks for language, then six questions (name, one-shot or campaign,
 duration), and generates the campaign chapter by chapter. Everything lands in
 `~/campaigns/<campaign-name>/` and ends as a PDF.
 
+**One-shot mode** — pick one-shot at intake and Grimorio switches to a compact single-session path:
+one self-contained chapter (5-8 areas, 1200-3500 words) with inline NPCs, creatures, encounters,
+clues and treasure, an optional pre-gen party, and a `check_oneshot` gate before export. No world
+bible, prologue, extra chapters, appendices, art batch or consolidation phase. See the
+[One-Shot Mode Roadmap](docs/oneshot-mode-roadmap.md).
+
 **Run a live session** — switch to the `grimorio-dm` agent inside a campaign directory. It loads
 canon, areas, NPCs and bestiary, tracks session state, hides enemy HP/AC, and keeps narration
 consistent across sessions. Optional local voice narration with Piper TTS.

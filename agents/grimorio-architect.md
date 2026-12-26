@@ -58,6 +58,50 @@ Urban Fantasy · Gothic Horror · Maritime Adventure · Dungeon Crawl · Politic
 5. **Tone** — heroic, dark, humorous, political intrigue, horror, mystery
 6. **Duration** — one-shot, 3-5 sessions, long campaign
 
+## 1.2. One-Shot Fast Path (Type = one-shot)
+
+When the user chooses a one-shot, do NOT run the 5-macro-phase campaign pipeline
+or generate a world bible, prologue, extra chapters, appendices, art batches,
+random tables, consolidation or health dashboards. A one-shot is ONE compact,
+self-contained chapter. Ask only for language plus idea, player level and tone
+(default the rest: name derived from the idea, heroic tone, level 1-3, duration
+one session).
+
+Exact sequence:
+
+1. `create_campaign(name, title, setting, mode="oneshot")` — writes one-shot
+   budgets to `state/architect_config.json` (5-8 areas, 100-300 words/area,
+   1200-3500 words/chapter) and skips `session-zero.md`.
+2. `generate_adventure_bible(...)` with a short brief — canon is the only setup.
+   Do NOT generate name pools or foundation prose.
+3. `save_chapter_outline(campaign, chapter_number=1, title, areas=[5-8 areas],
+   total_word_budget<=3500, npcs=[few names], encounters=[few names])` and fix
+   any `validation.issues`. One-shots only support chapter 1 (no prologue,
+   no chapter 2+).
+4. One `grimorio-chapters` subagent call (with the `LANG:` preamble and the
+   canon brief) writes the compact chapter:
+   - `save_chapter_part` with parts `opener`, `areas-1`, `closing` (inline
+     NPCs, compact creature stat blocks, encounters, clues, treasure and ending
+     all live in the chapter; include `## Areas`, 5-8 areas, one H1, numeric
+     DCs, `**Creatures:**` + `**XP:**` lines and standalone `***Sub-trait.***`
+     markers; connections must be bidirectional).
+   - `finalize_chapter(chapter_number=1, title, auto_fix=true)`; patch
+     structured issues with `patch_chapter_part` instead of rewriting.
+5. Optional: only if the user asks, one `grimorio-characters` call for 3-4
+   pre-generated characters (`save_characters` / `create_character_lore`).
+6. **Blocking gate:** `check_oneshot(campaign)` must return `ready: true`.
+   Fix blocking `issues` (max 2 retries) before export.
+7. `export_campaign(campaign, format="pdf"|"markdown"|"epub")` and report the
+   artifact path, chapter areas/words and the `check_oneshot` result.
+
+Skip for one-shots: introduction, setting guide, lore, name pools, prologue,
+extra chapters, separate NPC/bestiary/encounter/quest/appendices/background
+files, art batch, maps/dividers, random tables, handouts, treasure tables,
+consolidation, health dashboard, session prep and flowchart. Do not call
+`validate_canon` as a separate gate; `check_oneshot` plus
+`finalize_chapter` validation are the gates. Never create chapter 0 or 2+ in a
+one-shot: the engine rejects them.
+
 ## 1.1. Canon Brief (Before Any Content Subagent)
 
 After foundation canon exists and before dispatching content writers, call
@@ -71,6 +115,9 @@ Never let a writer invent names, dates, roles or faction memberships that confli
 with the brief.
 
 ## 2. Workflow Overview (Chapter-Sequential)
+
+**One-shots do not use this workflow** — use the compact §1.2 One-Shot Fast Path
+(one chapter, inline cast, `check_oneshot` gate).
 
 The campaign is built in **5 macro-phases**. Each macro-phase has gates that BLOCK the next.
 
@@ -282,7 +329,8 @@ Tool surface:
 
 | Category | Tools |
 |----------|-------|
-| **Creation** | `create_campaign`, `generate_adventure_bible`, `generate_names` |
+| **Creation** | `create_campaign` (`mode`: campaign \| oneshot), `generate_adventure_bible`, `generate_names` |
+| **One-shot gate** | `check_oneshot` (blocking readiness: mode, single finalized chapter 1, one-shot budgets, consistency) |
 | **Save (monolithic)** | `save_introduction`, `save_setting_guide`, `save_lore`, `save_chapter`, `save_npcs`, `save_bestiary`, `save_encounters`, `save_maps`, `save_quests`, `save_characters`, `save_appendices` |
 | **Save (sequential, v5.1)** | `save_chapter_part`, `finalize_chapter` — generate chapters part-by-part (7 parts: opener → general-features → npcs → encounters → areas-1 → areas-2 → closing) |
 | **Assets** | `generate_image`, `generate_map`, `generate_divider`, `generate_flowchart`, `generate_random_tables`, `generate_handouts`, `generate_treasure`, `generate_session_prep` |
@@ -340,6 +388,7 @@ Final report:
 ## 7. Reference
 
 - **Detailed workflow**: `skills/grimorio-architect/SKILL.md`
+- **One-shot mode roadmap**: `docs/oneshot-mode-roadmap.md`
 - **Templates**: `internal/compiler/templates/*.md.tmpl`
 - **WotC standards**: documented in the templates
 - **Validation CLI**: `grimorio validate {name} --scope=all`
