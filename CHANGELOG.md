@@ -11,6 +11,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update changelog for v5.9.0
 - Record verification for skill reference symlink fix (odd)
 - Session quality roadmap, combat/companion prompt rules and tool reference (dm)
+- Update changelog for v5.10.0
+
+### Feat
+
+- Complete combat briefings, encounter balance, monster library and companion voice (play)
+- Combat briefing, encounter balance, monster manual stats, party voice and tactical pacing 42) (dm)
+
+### Fix
+
+- Ship monster-design-rules reference as a real file (skills)
+- Accept drow as a valid race (characters)
+
+## [v5.10.0] - 2026-12-26
+
+### Docs
+
+- Update changelog for v5.9.0
+- Record verification for skill reference symlink fix (odd)
+- Session quality roadmap, combat/companion prompt rules and tool reference (dm)
 
 ### Feat
 
