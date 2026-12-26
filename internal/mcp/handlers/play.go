@@ -29,6 +29,7 @@ type PlayHandlers struct {
 	roller     *dice.Roller
 	knowledge  *services.KnowledgeService
 	continuity *services.ContinuityService
+	monsterLib *services.MonsterLibrary
 }
 
 // SetKnowledgeService wires NPC knowledge/dialogue integration into play tools.
@@ -36,6 +37,14 @@ func (h *PlayHandlers) SetKnowledgeService(k *services.KnowledgeService) { h.kno
 
 // SetContinuityService wires scene_brief/scene_check integration into play tools.
 func (h *PlayHandlers) SetContinuityService(c *services.ContinuityService) { h.continuity = c }
+
+// SetMonsterLibrary wires the bestiary/monster library into play tools and combat.
+func (h *PlayHandlers) SetMonsterLibrary(lib *services.MonsterLibrary) {
+	h.monsterLib = lib
+	if h.combat != nil {
+		h.combat.SetMonsterLibrary(lib)
+	}
+}
 
 // NewPlayHandlers creates the play handlers.
 func NewPlayHandlers(
@@ -637,6 +646,12 @@ func (h *PlayHandlers) HandleLiveStatePatch() server.ToolHandlerFunc {
 			if v := getStringArg(args, "focus"); v != "" {
 				st.Focus = v
 			}
+			if v := strings.ToLower(strings.TrimSpace(getStringArg(args, "game_mode"))); v != "" {
+				if v != "tactical" && v != "narrative" {
+					return fmt.Errorf("game_mode must be tactical or narrative")
+				}
+				st.GameMode = v
+			}
 			if name := getStringArg(args, "clock_name"); name != "" {
 				val := getIntArg(args, "clock_value")
 				max := getIntArg(args, "clock_max")
@@ -1227,13 +1242,21 @@ func (h *PlayHandlers) HandleCombatStart() server.ToolHandlerFunc {
 				Resistances: getStringSliceArg(m, "resistances"), Vulnerabilities: getStringSliceArg(m, "vulnerabilities"),
 				Immunities: getStringSliceArg(m, "immunities"),
 				Surprised:  getBoolArg(m, "surprised") || surprisedNames[strings.ToLower(name)],
+				CR:         getFloatArg(m, "cr"), XP: getIntArg(m, "xp"),
 			})
 		}
 		combat, err := h.combat.Start(campaign, specs, getBoolArg(args, "overwrite"))
 		if err != nil {
 			return playErr(err)
 		}
-		return playJSON(combat), nil
+		resp := map[string]any{"combat": combat, "balance": combat.Balance}
+		if brief, berr := h.combat.Brief(campaign, false); berr == nil {
+			resp["brief"] = brief
+		}
+		if pacing, perr := h.combat.Pacing(campaign, ""); perr == nil {
+			resp["pacing"] = pacing
+		}
+		return playJSON(resp), nil
 	}
 }
 
@@ -1252,7 +1275,30 @@ func (h *PlayHandlers) HandleCombatTurnNext() server.ToolHandlerFunc {
 		if err != nil {
 			return playErr(err)
 		}
-		return playJSON(combat), nil
+		resp := map[string]any{"combat": combat}
+		if brief, berr := h.combat.Brief(campaign, false); berr == nil {
+			resp["brief"] = brief
+		}
+		return playJSON(resp), nil
+	}
+}
+
+// HandleCombatBrief handles combat_brief.
+func (h *PlayHandlers) HandleCombatBrief() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		brief, err := h.combat.Brief(campaign, getBoolArg(args, "player"))
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(brief), nil
 	}
 }
 
@@ -1699,6 +1745,112 @@ func (h *PlayHandlers) HandleEncounterCheck() server.ToolHandlerFunc {
 			}
 		}
 		res, err := h.combat.CheckEncounter(campaign, levels, monsters)
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(res), nil
+	}
+}
+
+// HandleMonsterLookup handles monster_lookup.
+func (h *PlayHandlers) HandleMonsterLookup() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		query := strings.TrimSpace(getStringArg(args, "query"))
+		nameArg := strings.TrimSpace(getStringArg(args, "name"))
+		if query == "" {
+			query = nameArg
+		}
+		limit := getIntArg(args, "limit")
+		if limit <= 0 {
+			limit = 20
+		}
+		lib := h.monsterLib
+		if lib == nil {
+			lib = services.NewMonsterLibrary("")
+			h.SetMonsterLibrary(lib)
+		}
+		all := lib.Load(campaign)
+		exactNames := map[string]bool{}
+		if query != "" {
+			if entry, found := lib.Find(campaign, query); found {
+				exactNames[strings.ToLower(entry.Name)] = true
+			}
+		}
+		if nameArg != "" && nameArg != query {
+			if entry, found := lib.Find(campaign, nameArg); found {
+				exactNames[strings.ToLower(entry.Name)] = true
+			}
+		}
+		entries := lib.Search(campaign, query, limit)
+		matches := make([]map[string]any, 0, len(entries))
+		for _, e := range entries {
+			if exactNames[strings.ToLower(e.Name)] {
+				matches = append(matches, e.Detail())
+			} else {
+				matches = append(matches, e.Summary())
+			}
+		}
+		return playJSON(map[string]any{
+			"campaign": campaign, "query": query, "count": len(matches),
+			"library_size": len(all), "matches": matches,
+		}), nil
+	}
+}
+
+// HandleEncounterBuild handles encounter_build.
+func (h *PlayHandlers) HandleEncounterBuild() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		levels := []int{}
+		for _, v := range getArrayArg(args, "party_levels") {
+			switch n := v.(type) {
+			case float64:
+				levels = append(levels, int(n))
+			case string:
+				if parsed, err := strconv.Atoi(n); err == nil {
+					levels = append(levels, parsed)
+				}
+			}
+		}
+		res, err := h.combat.BuildEncounter(campaign, services.EncounterBuildOptions{
+			PartyLevels: levels,
+			Target:      getStringArg(args, "target"),
+			Theme:       getStringArg(args, "theme"),
+			MaxCR:       getFloatArg(args, "max_cr"),
+			Candidates:  getStringSliceArg(args, "candidates"),
+			Options:     getIntArg(args, "options"),
+		})
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(res), nil
+	}
+}
+
+// HandleSessionPacing handles session_pacing.
+func (h *PlayHandlers) HandleSessionPacing() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		res, err := h.combat.Pacing(campaign, getStringArg(args, "game_mode"))
 		if err != nil {
 			return playErr(err)
 		}

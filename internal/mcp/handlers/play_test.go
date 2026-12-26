@@ -3,6 +3,8 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -16,18 +18,19 @@ import (
 )
 
 type playHandlerFixture struct {
-	play      *PlayHandlers
-	charLore  *CharacterLoreHandlers
-	session   *SessionToolsHandlers
-	state     *StateHandlers
-	expr      *ExpressionHandlers
-	dmg       *DMGHandlers
-	homebrew  *HomebrewHandlers
-	spell     *SpellHandlers
+	play       *PlayHandlers
+	charLore   *CharacterLoreHandlers
+	session    *SessionToolsHandlers
+	state      *StateHandlers
+	expr       *ExpressionHandlers
+	dmg        *DMGHandlers
+	homebrew   *HomebrewHandlers
+	spell      *SpellHandlers
 	content    *ContentHandlers
 	knowledge  *services.KnowledgeService
 	continuity *services.ContinuityService
 	campaign   string
+	dir        string
 }
 
 func setupPlayHandlerFixture(t *testing.T) *playHandlerFixture {
@@ -45,6 +48,7 @@ func setupPlayHandlerFixture(t *testing.T) *playHandlerFixture {
 	lore := services.NewLoreService(canonRepo, stateSvc, charRepo, store, dir)
 	profile := services.NewProfileService(dir)
 	playH := NewPlayHandlers(sheets, combat, lore, profile, store, roller)
+	playH.SetMonsterLibrary(services.NewMonsterLibrary(dir))
 	charLore := NewCharacterLoreHandlers(services.NewCharacterLoreService(charRepo, canonRepo, stateSvc, store))
 	checkpoints := repository.NewMemoryCheckpointRepository()
 	audit := repository.NewMemoryAuditLogRepository()
@@ -85,7 +89,7 @@ func setupPlayHandlerFixture(t *testing.T) *playHandlerFixture {
 	if err := canonRepo.Save(campaign, doc); err != nil {
 		t.Fatal(err)
 	}
-	return &playHandlerFixture{play: playH, charLore: charLore, session: session, state: stateHandlers, expr: expressionHandlers, dmg: dmgHandlers, homebrew: homebrewHandlers, spell: spellHandlers, content: contentHandlers, knowledge: knowledgeService, continuity: continuityService, campaign: campaign}
+	return &playHandlerFixture{play: playH, charLore: charLore, session: session, state: stateHandlers, expr: expressionHandlers, dmg: dmgHandlers, homebrew: homebrewHandlers, spell: spellHandlers, content: contentHandlers, knowledge: knowledgeService, continuity: continuityService, campaign: campaign, dir: dir}
 }
 
 func invokePlay(t *testing.T, h server.ToolHandlerFunc, name string, args map[string]any) string {
@@ -325,6 +329,39 @@ func TestPlayToolsLoreNPCAndProfile(t *testing.T) {
 
 	invokePlay(t, f.session.HandleListCheckpoints(), "list_checkpoints", map[string]any{"campaign": c})
 	invokePlay(t, f.session.HandleGetAuditLog(), "get_audit_log", map[string]any{"campaign": c})
+}
+
+func TestPlayToolsPartyVoice(t *testing.T) {
+	f := setupPlayHandlerFixture(t)
+	c := f.campaign
+	invokePlay(t, f.charLore.HandleCreateCharacterLore(), "create_character_lore", map[string]any{
+		"campaign": c, "name": "Lyra", "race": "humano", "class": "mago", "level": float64(1),
+		"background": "sabio", "alignment": "NG", "goal": "Open the Arkanum vault",
+	})
+	invokePlay(t, f.charLore.HandleCreateCharacterLore(), "create_character_lore", map[string]any{
+		"campaign": c, "name": "Raika", "race": "humano", "class": "druida", "level": float64(1),
+		"background": "ermitano", "alignment": "N", "goal": "Cure her poisoned valley",
+		"hook": "Her village water is cursed",
+	})
+	invokePlay(t, f.play.HandleLiveStatePatch(), "live_state_patch", map[string]any{
+		"campaign": c, "focus": "Lyra", "goal": "Cross the ford before dark", "game_mode": "tactical",
+	})
+	out := invokePlay(t, f.expr.HandlePartyVoice(), "party_voice", map[string]any{"campaign": c})
+	m := toJSONMap(t, out)
+	if m["companion_count"].(float64) != 1 {
+		t.Fatalf("party_voice should return 1 companion (Raika, excluding focus Lyra): %s", out)
+	}
+	if !strings.Contains(out, "Raika") || !strings.Contains(out, "proposal_seeds") ||
+		!strings.Contains(out, "Cure her poisoned valley") || !strings.Contains(out, "Cross the ford before dark") {
+		t.Fatalf("party_voice missing voice/proposal cues:\n%s", out)
+	}
+	// Player view with an allied NPC brief hides DM secrets.
+	pout := invokePlay(t, f.expr.HandlePartyVoice(), "party_voice", map[string]any{
+		"campaign": c, "npcs": []any{"Julian Vane"}, "player": true,
+	})
+	if strings.Contains(pout, "He owes the smugglers a debt") {
+		t.Fatalf("party_voice player view leaks NPC secret:\n%s", pout)
+	}
 }
 
 func toJSONMap(t *testing.T, text string) map[string]any {
@@ -722,5 +759,198 @@ func TestPlayToolsCastSpellSubclassPrepareAndBriefing(t *testing.T) {
 	}
 	if strings.Contains(brief, "Hidden heir of House Vane") {
 		t.Fatalf("session_briefing leaked character secret")
+	}
+}
+
+const handlerTestBestiary = `## Lobo flaco
+
+*Mediano bestia, sin alineamiento*
+
+**Armor Class** 12 (armadura natural)
+**Hit Points** 36 (8d8)
+**Speed** 40 ft.
+
+**Initiative** +2 (+12)
+
+**Challenge** 1/4 (50 XP) · **Proficiency Bonus** +2
+
+### Traits
+
+**Manada.** El lobo tiene ventaja si un aliado está a 5 ft.
+
+### Actions
+
+**Mordisco.** *Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 5 (1d6 + 2) piercing damage.
+
+## Peajero de la Hermandad
+
+*Mediano humanoide, neutral malvado*
+
+**Armor Class** 13
+**Hit Points** 55 (10d8 + 10)
+**Speed** 30 ft.
+
+**Initiative** +1 (+11)
+
+**Challenge** 1/2 (100 XP)
+
+### Actions
+
+**Lanza.** *Melee Weapon Attack:* +4 to hit, reach 5 ft., one target. *Hit:* 6 (1d8 + 2) piercing damage.
+
+## Perro de garita
+
+*Mediano bestia, sin alineamiento*
+
+**Armor Class** 13
+**Hit Points** 36 (8d8)
+**Speed** 40 ft.
+
+**Initiative** +2 (+12)
+
+**Challenge** 1/4 (50 XP)
+
+### Actions
+
+**Mordisco.** *Melee Weapon Attack:* +3 to hit, reach 5 ft., one target. *Hit:* 4 (1d6 + 1) piercing damage.
+`
+
+func TestPlayToolsMonsterLookupBriefEncounterAndPacing(t *testing.T) {
+	f := setupPlayHandlerFixture(t)
+	c := f.campaign
+	bestiaryPath := filepath.Join(f.dir, c, "bestiary", "bestiary.md")
+	if err := os.MkdirAll(filepath.Dir(bestiaryPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bestiaryPath, []byte(handlerTestBestiary), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Aria", "Borin", "Celia", "Dax"} {
+		invokePlay(t, f.charLore.HandleCreateCharacterLore(), "create_character_lore", map[string]any{
+			"campaign": c, "name": name, "race": "humano", "class": "guerrero",
+			"level": float64(1), "background": "sabio", "alignment": "NG",
+		})
+	}
+	invokePlay(t, f.play.HandleInventory("add"), "inventory_add", map[string]any{
+		"campaign": c, "name": "Aria", "item": "Longsword", "quantity": float64(1), "type": "weapon",
+	})
+	invokePlay(t, f.play.HandleInventory("equip"), "inventory_equip", map[string]any{
+		"campaign": c, "name": "Aria", "item": "Longsword", "equipped": true,
+	})
+
+	lookup := invokePlay(t, f.play.HandleMonsterLookup(), "monster_lookup", map[string]any{
+		"campaign": c, "query": "lobo flaco",
+	})
+	lm := toJSONMap(t, lookup)
+	if lm["count"].(float64) != 1 || lm["library_size"].(float64) < 3 {
+		t.Fatalf("monster_lookup count/library_size wrong:\n%s", lookup)
+	}
+	matches := lm["matches"].([]any)
+	match := matches[0].(map[string]any)
+	if match["ac"] != float64(12) || match["hp"] != float64(36) || match["source"] != "bestiary" {
+		t.Fatalf("monster_lookup match stats wrong: %v", match)
+	}
+	actions, _ := match["actions"].([]any)
+	if len(actions) == 0 {
+		t.Fatalf("monster_lookup exact match missing actions: %v", match)
+	}
+	action := actions[0].(map[string]any)
+	if action["name"] != "Mordisco" || action["attack_bonus"] != float64(4) || action["damage"] != "1d6+2" || action["damage_type"] != "piercing" {
+		t.Fatalf("monster_lookup action parse wrong: %v", action)
+	}
+	slugLookup := invokePlay(t, f.play.HandleMonsterLookup(), "monster_lookup", map[string]any{
+		"campaign": c, "query": "lobo-flaco",
+	})
+	if !strings.Contains(slugLookup, "Mordisco") {
+		t.Fatalf("monster_lookup slug match failed:\n%s", slugLookup)
+	}
+
+	patch := invokePlay(t, f.play.HandleLiveStatePatch(), "live_state_patch", map[string]any{
+		"campaign": c, "session_num": float64(1), "game_mode": "tactical",
+	})
+	if !strings.Contains(patch, "\"game_mode\": \"tactical\"") {
+		t.Fatalf("live_state_patch did not set game_mode:\n%s", patch)
+	}
+
+	startText := invokePlay(t, f.play.HandleCombatStart(), "combat_start", map[string]any{
+		"campaign": c,
+		"combatants": []any{
+			map[string]any{"name": "Aria", "kind": "pc"},
+			map[string]any{"name": "Borin", "kind": "pc"},
+			map[string]any{"name": "Celia", "kind": "pc"},
+			map[string]any{"name": "Dax", "kind": "pc"},
+			map[string]any{"name": "Lobo flaco", "kind": "monster"},
+		},
+	})
+	startMap := toJSONMap(t, startText)
+	for _, key := range []string{"combat", "brief", "balance", "pacing"} {
+		if _, ok := startMap[key]; !ok {
+			t.Fatalf("combat_start missing %q:\n%s", key, startText)
+		}
+	}
+	combatMap := startMap["combat"].(map[string]any)
+	if combatMap["difficulty"] != "trivial" {
+		t.Fatalf("combat_start difficulty = %v, want trivial", combatMap["difficulty"])
+	}
+	balance := startMap["balance"].(map[string]any)
+	if advice, _ := balance["advice"].(string); strings.TrimSpace(advice) == "" {
+		t.Fatalf("combat_start balance missing advice: %v", balance)
+	}
+	if _, ok := balance["suggestions"]; !ok {
+		t.Fatalf("combat_start balance missing suggestions: %v", balance)
+	}
+	if !strings.Contains(startText, "Mordisco") {
+		t.Fatalf("combat_start should carry autofilled monster actions:\n%s", startText)
+	}
+	pacingMap := startMap["pacing"].(map[string]any)
+	if pacingMap["game_mode"] != "tactical" || pacingMap["status"] != "below_quota" {
+		t.Fatalf("combat_start pacing wrong: %v", pacingMap)
+	}
+
+	briefText := invokePlay(t, f.play.HandleCombatBrief(), "combat_brief", map[string]any{"campaign": c})
+	briefMap := toJSONMap(t, briefText)
+	if briefMap["active"] != true || briefMap["current_turn"] == nil || briefMap["initiative_order"] == nil {
+		t.Fatalf("combat_brief incomplete:\n%s", briefText)
+	}
+	if rows, _ := briefMap["combatants"].([]any); len(rows) != 5 {
+		t.Fatalf("combat_brief should list 5 combatants: %v", briefMap["combatants"])
+	}
+	playerBrief := invokePlay(t, f.play.HandleCombatBrief(), "combat_brief", map[string]any{"campaign": c, "player": true})
+	if !strings.Contains(playerBrief, "\"player_view\": true") {
+		t.Fatalf("combat_brief player view flag missing:\n%s", playerBrief)
+	}
+
+	encText := invokePlay(t, f.play.HandleEncounterBuild(), "encounter_build", map[string]any{
+		"campaign": c, "party_levels": []any{float64(1), float64(1), float64(1), float64(1)}, "target": "medium",
+	})
+	encMap := toJSONMap(t, encText)
+	options, _ := encMap["options"].([]any)
+	mediumOptions := 0
+	for _, raw := range options {
+		opt, _ := raw.(map[string]any)
+		if opt["difficulty"] == "medium" {
+			mediumOptions++
+		}
+	}
+	if mediumOptions < 2 {
+		t.Fatalf("encounter_build expected >=2 medium options, got %d:\n%s", mediumOptions, encText)
+	}
+
+	invokePlay(t, f.play.HandleCombatEnd(), "combat_end", map[string]any{
+		"campaign": c, "outcome": "victory", "xp": float64(50), "auto_level": false,
+	})
+	pacingText := invokePlay(t, f.play.HandleSessionPacing(), "session_pacing", map[string]any{"campaign": c})
+	pacingJSON := toJSONMap(t, pacingText)
+	if pacingJSON["game_mode"] != "tactical" || pacingJSON["status"] != "below_quota" ||
+		pacingJSON["combat_count"] != float64(1) || pacingJSON["remaining_min"] != float64(2) {
+		t.Fatalf("session_pacing tactical wrong:\n%s", pacingText)
+	}
+	narrativeText := invokePlay(t, f.play.HandleSessionPacing(), "session_pacing", map[string]any{
+		"campaign": c, "game_mode": "narrative",
+	})
+	narrativeJSON := toJSONMap(t, narrativeText)
+	if narrativeJSON["game_mode"] != "narrative" || narrativeJSON["status"] != "on_track" ||
+		narrativeJSON["target_min"] != float64(1) || narrativeJSON["target_max"] != float64(2) {
+		t.Fatalf("session_pacing narrative wrong:\n%s", narrativeText)
 	}
 }

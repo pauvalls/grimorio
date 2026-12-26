@@ -229,10 +229,13 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	playRoller := dice.NewRoller()
 	sheetService := services.NewSheetService(charRepo, playStore, playRoller)
 	combatService := services.NewCombatService(playStore, sheetService, playRoller)
+	monsterLibrary := services.NewMonsterLibrary(cfg.OutputDir)
+	combatService.SetMonsterLibrary(monsterLibrary)
 	spellService := services.NewSpellService(sheetService, combatService, playStore, playRoller)
 	loreService := services.NewLoreService(canonRepo, narrativeStateService, charRepo, playStore, cfg.OutputDir)
 	profileService := services.NewProfileService(cfg.OutputDir)
 	playHandlers := handlers.NewPlayHandlers(sheetService, combatService, loreService, profileService, playStore, playRoller)
+	playHandlers.SetMonsterLibrary(monsterLibrary)
 	sessionToolsHandlers := handlers.NewSessionToolsHandlers(checkpointRepo, auditRepo, canonService)
 	backgroundService := services.NewBackgroundService(cfg.OutputDir, canonRepo)
 	charLoreService := services.NewCharacterLoreService(charRepo, canonRepo, narrativeStateService, playStore)
@@ -1038,7 +1041,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), playHandlers.HandleLiveStateGet())
 
 	s.AddTool(mcp.NewTool("live_state_patch",
-		mcp.WithDescription("Update live session state fields (session number, scene, focus, clocks)"),
+		mcp.WithDescription("Update live session state fields (session number, scene, focus, clocks, game_mode)"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithNumber("session_num", mcp.Description("Current session number")),
 		mcp.WithString("scene_id", mcp.Description("Scene identifier")),
@@ -1047,6 +1050,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithString("lighting", mcp.Description("Lighting description")),
 		mcp.WithString("goal", mcp.Description("Current scene goal")),
 		mcp.WithString("focus", mcp.Description("Who/what the scene is about")),
+		mcp.WithString("game_mode", mcp.Description("Session game mode: tactical (3-5 combats) or narrative (1-2 combats)")),
 		mcp.WithString("clock_name", mcp.Description("Clock to upsert")),
 		mcp.WithNumber("clock_value", mcp.Description("Clock value")),
 		mcp.WithNumber("clock_max", mcp.Description("Clock maximum")),
@@ -1303,10 +1307,16 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), playHandlers.HandleCombatCondition(true))
 
 	s.AddTool(mcp.NewTool("combat_status",
-		mcp.WithDescription("Get combat status. Use player=true to hide exact enemy HP/AC (qualitative bands)."),
+		mcp.WithDescription("Get combat status with initiative order, difficulty/balance and combatant details. Use player=true to hide exact enemy HP/AC (qualitative bands)."),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithBoolean("player", mcp.Description("Player-facing view: hide exact enemy HP/AC")),
 	), playHandlers.HandleCombatStatus())
+
+	s.AddTool(mcp.NewTool("combat_brief",
+		mcp.WithDescription("Full combat briefing: initiative order, all combatants, current turn options (PC weapon attacks, spell slots, features; monster actions/traits), reminders and recent events. player=true hides exact enemy HP/AC and internal notes."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithBoolean("player", mcp.Description("Player-facing view (default false: DM view)")),
+	), playHandlers.HandleCombatBrief())
 
 	s.AddTool(mcp.NewTool("combat_multiattack",
 		mcp.WithDescription("Resolve multiple attacks (Extra Attack / monster Multiattack) with conditions, crits and damage application"),
@@ -1503,6 +1513,16 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithString("npc", mcp.Required(), mcp.Description("NPC id or name")),
 		mcp.WithBoolean("player", mcp.Description("Player-facing view: omit secret and DM-only notes")),
 	), expressionHandlers.HandleNpcBrief())
+
+	s.AddTool(mcp.NewTool("party_voice",
+		mcp.WithDescription("Voice cards and in-character proposal seeds for the DM-run companions (party characters except the focused player PC), tied to goals, hooks and the current scene; optional allied NPC briefs."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("focus", mcp.Description("Player PC to exclude (defaults to live state focus)")),
+		mcp.WithArray("names", mcp.Description("Optional explicit companion names (overrides the active-party XP heuristic)")),
+		mcp.WithArray("npcs", mcp.Description("Optional allied NPC names/ids to include via npc_brief")),
+		mcp.WithString("npc", mcp.Description("Single allied NPC name/id (alias for npcs)")),
+		mcp.WithBoolean("player", mcp.Description("Player-facing view: hide DM-only secrets")),
+	), expressionHandlers.HandlePartyVoice())
 
 	s.AddTool(mcp.NewTool("npc_knowledge_get",
 		mcp.WithDescription("Get what an NPC knows/believes, optionally filtered by topic. include_secret=false hides secret/dm_only entries."),
@@ -1716,6 +1736,31 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithString("target", mcp.Required(), mcp.Description("Combatant name or id")),
 	), playHandlers.HandleCombatStabilize())
+
+	s.AddTool(mcp.NewTool("monster_lookup",
+		mcp.WithDescription("Look up monsters in the campaign bestiary (MM 2025 markdown), monsters/*.json and optional external library (GRIMORIO_MONSTER_LIBRARY). Returns stats plus parsed actions (attack bonus, damage, type) and traits; exact matches include full detail."),
+		mcp.WithString("campaign", mcp.Description("Campaign id")),
+		mcp.WithString("query", mcp.Description("Name or substring (accent/case-insensitive); empty lists all monsters")),
+		mcp.WithString("name", mcp.Description("Exact monster name (alternative to query)")),
+		mcp.WithNumber("limit", mcp.Description("Max matches (default 20)")),
+	), playHandlers.HandleMonsterLookup())
+
+	s.AddTool(mcp.NewTool("encounter_build",
+		mcp.WithDescription("Build balanced encounter options from the monster library using DMG XP budgets and party size. Returns compositions for easy/medium/hard/deadly."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithArray("party_levels", mcp.Description("Party levels (defaults to campaign PC sheets)")),
+		mcp.WithString("target", mcp.Description("Target difficulty: easy, medium (default), hard or deadly")),
+		mcp.WithString("theme", mcp.Description("Optional substring filter on monster name/type")),
+		mcp.WithNumber("max_cr", mcp.Description("Maximum CR to consider (default max party level + 1)")),
+		mcp.WithArray("candidates", mcp.Description("Optional explicit monster names from the library")),
+		mcp.WithNumber("options", mcp.Description("Number of options to return (default 3, max 5)")),
+	), playHandlers.HandleEncounterBuild())
+
+	s.AddTool(mcp.NewTool("session_pacing",
+		mcp.WithDescription("Report session combat pacing for the persisted game mode (tactical 3-5 combats, narrative 1-2), based on this session's journal combat_start/combat_end events."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("game_mode", mcp.Description("Optionally set and persist game mode: tactical or narrative")),
+	), playHandlers.HandleSessionPacing())
 
 	s.AddTool(mcp.NewTool("encounter_check",
 		mcp.WithDescription("Estimate encounter difficulty (easy/medium/hard/deadly) against DMG XP budgets for the party"),

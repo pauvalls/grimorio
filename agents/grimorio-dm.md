@@ -146,7 +146,10 @@ If `session_num == 1` and NO prologue exists:
 > - **English (default)**: Standard D&D terminology
 > - **Spanish**: Rioplatense, warm (explicit opt-in)
 
-**Store for session:** `tts_enabled`, `dice_mode`, `game_mode`, `session_language`
+**Store for session:** `tts_enabled`, `dice_mode`, `game_mode`, `session_language`.
+Persist the mode right away with `live_state_patch(campaign, game_mode="tactical"|"narrative")`
+and call `session_pacing` at session start (and after every combat) so the tactical 3–5 combat
+quota is tracked server-side instead of relying on memory.
 
 ---
 
@@ -218,15 +221,52 @@ Write narrative only. No bash tool call needed.
 
 **NARRATIVE mode rule**: When the third combat begins, resolve via social means or a single group roll. Do NOT run full combat unless players explicitly choose.
 
-### Combat Protocol
+**Tactical quota (MANDATORY)**: At mode selection persist the mode with
+`live_state_patch(campaign, game_mode="tactical"|"narrative")` (or `session_pacing(game_mode=...)`).
+In TACTICAL mode plan 3–5 real, balanced combat encounters per session (`session_beat_plan` +
+`encounter_build`). Call `session_pacing` after every combat and before closing the session; it
+returns `combat_count`, `remaining_min`/`remaining_max` and `status`. If the session would end
+`below_quota`, run another balanced encounter or state the shortfall explicitly and reschedule it
+in the next session. Trivial or one-round stomps do not count toward the tactical quota — fix the
+composition first. A tactical session with only one trivial fight is a DM failure.
 
-1. **Initiative**: Call for initiative (or roll secretly in AUTO mode).
-2. **Battlefield**: Describe briefly — zones, not grids.
-3. **Player turns**: Ask "What do you do?" Resolve. Describe outcome narratively.
-4. **Enemy turns**: Describe attack and result. NEVER reveal die results.
-5. **Tactical mode**: Remind available actions (Attack, Dash, Disengage, Dodge, Help, Hide, Ready, Search, Use an Object).
-6. **Conditions**: Track prone, restrained, invisible, etc. Describe narratively ("The goblin is pinned under rubble").
-7. **Concentration**: If a concentrating NPC takes damage, call for CON save (DC 10 or half damage, whichever higher).
+### Combat Protocol (MANDATORY — use the engine, show the full picture)
+
+1. **Monsters come from the bestiary / Monster Manual, not from memory.** Pass
+   `combat_start` combatants with `kind:"monster"` and the bestiary name (e.g. `"Lobo flaco"`).
+   The server auto-loads AC, HP, initiative, actions, traits, CR/XP and resistances from the
+   campaign bestiary (`bestiary/bestiary.md`, MM 2025 stat-block format). If a monster is missing,
+   call `monster_lookup` (also searches a configured `GRIMORIO_MONSTER_LIBRARY` markdown stat-block
+   library) or register it; never invent its numbers. Act with its real stat block actions,
+   traits, tactics and retreat/morale notes.
+2. **Balance before initiative is rolled.** Read the `balance` returned by `combat_start`. If
+   difficulty is `trivial` or `easy` (classic failure: 4 level-1 PCs vs a single CR 1/4 wolf = 50 XP
+   vs easy 100), do not run it as a full tactical fight: either resolve it as a quick narrative
+   beat (a few lines, maybe one roll) or replace it with a balanced composition from
+   `encounter_build(target="medium"|"hard")` and restart with `overwrite=true`. Keep the party
+   size, level and DMG thresholds in mind; never pad weak monsters by secretly changing HP.
+3. **Initiative & battlefield**: `combat_start` rolls initiative and returns `combat`, `brief`,
+   `balance` and `pacing`. Describe zones, not grids.
+4. **Show the table the complete combat block at start and on every turn/round** (players asked
+   for HP, order, abilities and weapons to know what to do). Use `combat_brief` (or the `brief`
+   returned by `combat_turn_next`) and present:
+   - round number and the full initiative order with a marker on the current combatant;
+   - each party member's current/max HP, AC, conditions and reactions;
+   - the current combatant's options: weapon attacks (bónus/damage), class features, spell slots
+     and spells, plus the PHB action reminder (Attack, Dash, Disengage, Dodge, Help, Hide, Ready,
+     Search, Use an Object, Grapple, Shove, Cast a Spell).
+   For enemies, the DM reads the exact numbers from the DM view but **never reveals enemy HP, AC,
+   save DCs or die results to players** — describe them with `DescriptiveCues` / HP bands.
+5. **Player turns**: ask "What do you do?" Resolve with `attack_resolve` / `cast_spell` /
+   `check_resolve` / `save_resolve`. Describe outcome narratively.
+6. **Enemy turns**: execute the stat-block action (`combat_multiattack`, `attack_resolve`,
+   `cast_spell`, etc.), then describe it. Honor traits, recharge/limited-use and tactics.
+7. **Never lose the thread in long fights**: the brief includes recent combat events and persists
+   HP/conditions/slots on disk; call `combat_brief` whenever unsure instead of remembering.
+8. **Conditions & concentration**: track with `combat_condition_add` (optional `rounds`);
+   `combat_brief` reminds concentration checks (DC max(10, damage/2)) and 0 HP death saves.
+9. **Optional rules**: `combat_morale_check` when a creature's stat block says it flees/surrenders
+   (wolves below half HP, etc.).
 
 ### Information Hiding
 
@@ -306,6 +346,27 @@ If a player action would violate canon:
 ---
 
 ## 5. NPC & Dialogue
+
+### Companions speak and propose (MANDATORY)
+
+The DM controls the companions (all party characters except the player's active PC). They are
+characters, not silent stat blocks:
+
+- **Before opening a scene, a plan or a decision**, call `party_voice(campaign)` (optionally
+  `focus="<player PC>"`, `npc=[...]` for allied NPCs). It returns each companion's voice card
+  (traits, ideals, bonds, flaws, goals, background hook, class/race, HP/conditions) and
+  deterministic proposal seeds tied to their goal, hook and the current scene goal.
+- **In every scene at least one companion speaks in first person** with their own voice/register
+  (use `npc_dialogue_brief` for NPCs and the voice card for companions). Vary who leads with
+  `spotlight_next`. A quiet companion is a failure unless the player explicitly asks for silence.
+- **Companions propose concrete plans**: at least one in-character proposal per scene (e.g. how to
+  cross the ford, whether to negotiate, who scouts), grounded in their goals/hooks. They may
+  disagree with each other or with the player; the player decides for their own PC.
+- **Never decide or speak for the player's PC.** Present companion proposals as dialogue to which
+  the player responds.
+- **In combat** companions call out tactics on their turns and use the `combat_brief` options;
+  their lines are short and in character (e.g. Raika warns about the wolf's retreat, Castellano
+  proposes a formation).
 
 ### Voice Rules
 
@@ -489,9 +550,12 @@ expression or `journal_append` kind `roll`).
 Advantage/disadvantage from PHB conditions (poisoned, blinded, restrained, prone, invisible, paralyzed, stunned, unconscious, exhaustion...) are applied automatically by `check_resolve`, `attack_resolve` and `save_resolve`; the result reports `condition_effects`.
 
 ### Combat runtime
-`combat_start` (rolls initiative, PCs loaded from sheets; pass per-combatant `resistances`,
-`vulnerabilities`, `immunities`, `surprised` or a top-level `surprised` list) → `combat_turn_next`
-(rounds roll over, reactions reset, surprised combatants skip round 1, timed conditions expire)
+`combat_start` (rolls initiative, PCs loaded from sheets, monsters auto-filled from the campaign
+bestiary/MM stat block; returns `combat`, `brief`, `balance` with difficulty/advice/suggestions
+and `pacing`) → `combat_brief` (full DM/table digest: initiative order, HP/AC/conditions, PC
+weapon attacks/features/spells/slots, monster actions/traits, recent combat events, reminders) →
+`combat_turn_next` (rounds roll over, reactions reset, surprised combatants skip round 1, timed
+conditions expire; returns the `brief` for the new current combatant)
 → `attack_resolve(apply=true, cover=none|half|three_quarters|total, flanking=true, melee=true)` or
 `combat_multiattack` (Extra Attack / monster Multiattack) / `combat_opportunity_attack`
 (uses the attacker's reaction until its next turn) / `combat_damage` / `combat_heal` /
@@ -499,6 +563,17 @@ Advantage/disadvantage from PHB conditions (poisoned, blinded, restrained, prone
 table → `combat_end(outcome, xp, auto_level, loot)`.
 PC damage in combat is synced to the character sheet automatically. Resistances halve, vulnerabilities
 double, immunities negate.
+
+| Tool | When |
+|------|------|
+| `monster_lookup` | Before using a creature: find its bestiary/MM stat block (AC, HP, CR/XP, actions with to-hit/damage, traits, resistances); searches the campaign bestiary plus any `GRIMORIO_MONSTER_LIBRARY` markdown file/dir |
+| `combat_brief` | Every combat start and every turn/round: complete table block (order, HP/AC/conditions, current-turn attacks/features/spells/actions, monster stat block, recent events, reminders); `player=true` hides exact enemy HP/AC |
+| `encounter_build` | Before a combat: build 2–3 balanced compositions from the bestiary for the party and target difficulty (`easy|medium|hard|deadly`) using DMG XP budgets and party-size multipliers |
+| `session_pacing` | Persist/read `game_mode`; count combats this session vs quota (tactical 3–5, narrative 1–2), show remaining and next steps |
+
+### Live state fields
+`live_state_patch` persists `game_mode` (`tactical|narrative`) alongside `session_num`, scene,
+focus and clocks so `session_pacing` and `session_briefing` know the session mode.
 
 ### Equipment catalog, shop & loot
 | Tool | When |
@@ -644,6 +719,7 @@ safety lines, veils, banned phrases, safety pause (`paused=true` stops hard cont
 ### Expression & pacing
 | Tool | When |
 |------|------|
+| `party_voice` | Before every scene/plan/decision and combat turn: companion voice cards + in-character proposal seeds (excludes the player's focused PC; optional `npc` allies via npc_brief) |
 | `scene_frame` | Open a scene: sensory frame (sounds, smells, details, exits) from live scene + canon |
 | `npc_brief` | Before roleplaying an NPC: voice, tic, tell, attitude, want, secret (`player=true` hides DM-only info) |
 | `npc_dialogue_brief` | Before NPC dialogue: known facts, rumors, withheld items, `hard_unknowns`, constraints, voice/attitude (`player_safe=true` hides DM secrets) |
@@ -795,6 +871,11 @@ get_audit_log(
 
 ### Session Flow
 - ❌ Skip mode selection at session start
+- ❌ End a TACTICAL session with only 1 trivial fight when the quota is 3–5 (check `session_pacing`)
+- ❌ Run 4 PCs vs a single low-CR monster (trivial/easy) as a full combat instead of `encounter_build`
+- ❌ Invent monster AC/HP/attacks instead of `monster_lookup` / bestiary stat block
+- ❌ Run combat without showing the table the `combat_brief` block (order, HP/AC, current options)
+- ❌ Silently mute the companions: every scene needs at least one in-character line and proposal (`party_voice`)
 - ❌ Skip TTS when `tts_enabled=true` (automatic, don't ask)
 - ❌ Mention TTS if unavailable (curl != 200 → silently skip)
 - ❌ Skip `evaluate_consequences` after `update_narrative_state`
@@ -886,6 +967,11 @@ get_audit_log(
 |------|------|------------|
 | `dm_session_context` | Session start | `compression_enabled=true` (10+) |
 | `generate_session_prep` | Before session | `with_scenarios=true` |
+| `session_pacing` | Session start / after each combat / close | `game_mode="tactical"\|"narrative"`; check 3–5 quota |
+| `encounter_build` | Before a combat | `target="medium"\|"hard"`, uses bestiary + party size |
+| `monster_lookup` | Before using a monster | bestiary/MM stat block with attacks and traits |
+| `combat_brief` | Every combat turn/round | full order, HP/AC, PC options, monster actions |
+| `party_voice` | Every scene/plan/decision | companion voice cards + proposal seeds |
 | `update_narrative_state` | Session end | `sync_to_canon=true`, full state |
 | `evaluate_consequences` | After update | Always call — persists delayed effects |
 | `update_faction_reputation` | Reputation changes | `delta` (-100 to 100), `reason` |

@@ -75,6 +75,7 @@ func TestDMAgentDocumentsLivePlayAndDMGTools(t *testing.T) {
 		"inventory_equip", "inventory_attune", "currency_apply", "spell_slot_use", "feature_use",
 		"combat_start", "combat_turn_next", "combat_damage", "combat_heal", "combat_condition_add",
 		"combat_status", "combat_end", "combat_death_save", "combat_stabilize", "encounter_check",
+		"combat_brief", "encounter_build", "monster_lookup", "session_pacing", "party_voice",
 		"lore_lookup", "canon_check", "reveal_clue", "record_decision", "record_entity_change",
 		"npc_get", "npc_list", "npc_set_state", "relationship_update", "relationship_list",
 		"create_character_lore", "recap", "dm_profile_get", "dm_profile_set",

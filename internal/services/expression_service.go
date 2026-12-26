@@ -234,6 +234,177 @@ func (s *ExpressionService) NpcBrief(campaign, npc string, player bool) (map[str
 	return brief, nil
 }
 
+// PartyVoiceOptions customizes the companion voice/proposal brief.
+type PartyVoiceOptions struct {
+	Focus  string   // player PC to exclude from companion proposals (defaults to live state focus)
+	Names  []string // optional explicit companion names (overrides the active-party heuristic)
+	NPCs   []string // optional allied NPC names/ids to include via npc_brief
+	Player bool     // player-safe view (hides DM-only secrets)
+}
+
+// PartyVoice returns the voice cards and in-character proposal seeds for the
+// DM-run companions of the party (all characters except the player's focused
+// PC), plus optional allied NPC briefs. It never decides for the player's PC.
+func (s *ExpressionService) PartyVoice(campaign string, opts PartyVoiceOptions) (map[string]any, error) {
+	if campaign == "" {
+		return nil, fmt.Errorf("campaign is required")
+	}
+	focus := strings.TrimSpace(opts.Focus)
+	var scene map[string]any
+	gameMode := ""
+	combatActive := false
+	if s.store != nil {
+		if live, err := s.store.LoadState(campaign); err == nil && live != nil {
+			if focus == "" {
+				focus = live.Focus
+			}
+			scene = map[string]any{
+				"location": live.Scene.Location, "time": live.Scene.Time,
+				"lighting": live.Scene.Lighting, "goal": live.Scene.Goal,
+			}
+			gameMode = live.GameMode
+			combatActive = live.Combat != nil && live.Combat.Active
+		}
+	}
+	if scene == nil {
+		scene = map[string]any{}
+	}
+	res := map[string]any{
+		"campaign": campaign, "focus": focus, "scene": scene,
+		"game_mode": gameMode, "combat_active": combatActive,
+		"usage": "Have companions speak in first person with their own voice. " +
+			"In every scene at least one companion gives a concrete in-character proposal. " +
+			"Never decide or speak for the player's PC; the player chooses for their character.",
+	}
+	companions := []map[string]any{}
+	if s.chars != nil {
+		chars, err := s.chars.List(campaign)
+		if err == nil {
+			sort.Slice(chars, func(i, j int) bool { return chars[i].Name < chars[j].Name })
+			// Prefer the active party: when the campaign has characters with XP,
+			// only those are treated as active companions unless explicit names
+			// are passed. Campaigns without XP data (fresh tables) include all
+			// alive non-focus characters.
+			useXPFilter := len(opts.Names) == 0
+			if useXPFilter {
+				hasXP := false
+				for i := range chars {
+					if chars[i].XP > 0 {
+						hasXP = true
+						break
+					}
+				}
+				useXPFilter = hasXP
+			}
+			sceneGoal, _ := scene["goal"].(string)
+			for i := range chars {
+				ch := &chars[i]
+				if strings.EqualFold(ch.Name, focus) || strings.EqualFold(ch.ID, focus) {
+					continue
+				}
+				if len(opts.Names) > 0 && !nameInList(ch.Name, ch.ID, opts.Names) {
+					continue
+				}
+				if useXPFilter && ch.XP <= 0 {
+					continue
+				}
+				if strings.EqualFold(ch.Status, "dead") || strings.EqualFold(ch.Status, "retired") {
+					continue
+				}
+				conds := make([]string, 0, len(ch.Conditions))
+				for _, cond := range ch.Conditions {
+					conds = append(conds, cond.Name)
+				}
+				voice := map[string]any{
+					"name": ch.Name, "race": ch.Race, "class": ch.Class, "level": ch.Level,
+					"subclass": ch.Subclass, "status": ch.Status,
+					"hp_current": ch.HP.Current, "hp_max": ch.HP.Maximum, "ac": ch.AC,
+					"conditions": conds, "inspiration": ch.Inspiration,
+					"traits": ch.Personality.Traits, "ideals": ch.Personality.Ideals,
+					"bonds": ch.Personality.Bonds, "flaws": ch.Personality.Flaws,
+					"backstory":     ch.Personality.Backstory,
+					"goals":         ch.Goals,
+					"hooks":         ch.BackstoryHooks,
+					"relationships": ch.Relationships,
+				}
+				if !opts.Player && len(ch.Secrets) > 0 {
+					voice["secrets"] = ch.Secrets
+				}
+				registerParts := append([]string{}, ch.Personality.Traits...)
+				if ch.Personality.Ideals != nil {
+					registerParts = append(registerParts, ch.Personality.Ideals...)
+				}
+				voice["register_hint"] = fmt.Sprintf("%s %s level %d — speak in first person; express: %s",
+					ch.Race, ch.Class, ch.Level, strings.Join(registerParts, ", "))
+				companions = append(companions, map[string]any{
+					"voice":          voice,
+					"proposal_seeds": companionProposalSeeds(ch, sceneGoal, combatActive),
+				})
+			}
+		}
+	}
+	res["companions"] = companions
+	res["companion_count"] = len(companions)
+	if len(companions) == 0 {
+		res["note"] = "No DM-run companions found (the focus PC is excluded). Use npc_brief for NPC allies."
+	}
+	if len(opts.NPCs) > 0 {
+		npcs := make([]map[string]any, 0, len(opts.NPCs))
+		for _, name := range opts.NPCs {
+			name = strings.TrimSpace(name)
+			if name == "" {
+				continue
+			}
+			brief, err := s.NpcBrief(campaign, name, opts.Player)
+			if err != nil {
+				npcs = append(npcs, map[string]any{"npc": name, "error": err.Error()})
+				continue
+			}
+			npcs = append(npcs, map[string]any{"npc": name, "brief": brief})
+		}
+		res["npcs"] = npcs
+	}
+	return res, nil
+}
+
+// nameInList reports whether name or id matches any candidate (case-insensitive).
+func nameInList(name, id string, list []string) bool {
+	for _, item := range list {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		if strings.EqualFold(item, name) || strings.EqualFold(item, id) {
+			return true
+		}
+	}
+	return false
+}
+
+// companionProposalSeeds builds deterministic, language-neutral cues the DM
+// can turn into in-character proposals for a companion.
+func companionProposalSeeds(ch *domain.Character, sceneGoal string, combatActive bool) []string {
+	seeds := []string{}
+	if len(ch.Goals) > 0 {
+		seeds = append(seeds, fmt.Sprintf("Propose a concrete step toward their goal: %s", ch.Goals[0]))
+	}
+	if len(ch.BackstoryHooks) > 0 {
+		seeds = append(seeds, fmt.Sprintf("Offer a plan that draws on their background hook: %s", ch.BackstoryHooks[0]))
+	}
+	if gl := strings.TrimSpace(sceneGoal); gl != "" {
+		seeds = append(seeds, fmt.Sprintf("React to the current scene goal in character: %s", gl))
+	}
+	if combatActive {
+		seeds = append(seeds, "In combat: call out a short tactic grounded in their class features and the combat_brief options")
+	} else if len(ch.Personality.Traits) > 0 {
+		seeds = append(seeds, fmt.Sprintf("Show their personality (%s) and disagree or agree with the party's plan", strings.Join(ch.Personality.Traits, ", ")))
+	}
+	if len(seeds) == 0 {
+		seeds = append(seeds, "Speak up with an in-character observation and a concrete suggestion for the current scene")
+	}
+	return seeds
+}
+
 // CheckRepetition compares text against recent narration (and profile banned
 // phrases) to avoid repeating phrasing across scenes.
 func (s *ExpressionService) CheckRepetition(campaign, text string, record bool) (map[string]any, error) {
