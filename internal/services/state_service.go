@@ -559,6 +559,8 @@ func (s *StateService) SessionBriefing(campaign string) (map[string]any, error) 
 	}
 	ctx := context.Background()
 	b := map[string]any{"campaign": campaign}
+	b["game_mode"] = ""
+	b["pacing"] = map[string]any{"game_mode": "", "combat_count": 0, "target_min": 0, "target_max": 0, "status": "mode_unset"}
 	var text strings.Builder
 	fmt.Fprintf(&text, "# Session briefing — %s\n", campaign)
 
@@ -584,6 +586,29 @@ func (s *StateService) SessionBriefing(campaign string) (map[string]any, error) 
 				clocks = append(clocks, fmt.Sprintf("%s %d/%d", c.Name, c.Value, c.Max))
 			}
 			fmt.Fprintf(&text, "- Clocks: %s\n", strings.Join(clocks, ", "))
+		}
+		gameMode := strings.ToLower(strings.TrimSpace(live.GameMode))
+		combatCount := 0
+		if s.store != nil {
+			if evs, eerr := s.store.QueryEvents(campaign, play.EventFilter{Kind: "combat_start"}); eerr == nil {
+				for _, ev := range evs {
+					if ev.SessionNum == live.SessionNum {
+						combatCount++
+					}
+				}
+			}
+		}
+		minC, maxC := pacingTargets(gameMode)
+		pacingStat, _, _ := pacingStatus(gameMode, combatCount)
+		b["game_mode"] = gameMode
+		b["pacing"] = map[string]any{
+			"game_mode": gameMode, "combat_count": combatCount,
+			"target_min": minC, "target_max": maxC, "status": pacingStat,
+		}
+		if gameMode != "" {
+			fmt.Fprintf(&text, "- Game mode: %s — combats %d (target %d-%d)\n", gameMode, combatCount, minC, maxC)
+		} else {
+			fmt.Fprintf(&text, "- Game mode: unset — combats %d\n", combatCount)
 		}
 		if live.Combat != nil && live.Combat.Active {
 			combatants := make([]map[string]any, 0, len(live.Combat.Combatants))

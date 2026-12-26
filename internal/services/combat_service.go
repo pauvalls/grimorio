@@ -15,9 +15,10 @@ import (
 
 // CombatService runs server-side combat encounters backed by the live state.
 type CombatService struct {
-	store  *play.Store
-	sheets *SheetService
-	roller *dice.Roller
+	store    *play.Store
+	sheets   *SheetService
+	roller   *dice.Roller
+	monsters *MonsterLibrary
 }
 
 // NewCombatService creates a combat service.
@@ -27,6 +28,10 @@ func NewCombatService(store *play.Store, sheets *SheetService, roller *dice.Roll
 	}
 	return &CombatService{store: store, sheets: sheets, roller: roller}
 }
+
+// SetMonsterLibrary wires the bestiary/monster library used to autocomplete
+// monster combatants and build encounters.
+func (s *CombatService) SetMonsterLibrary(lib *MonsterLibrary) { s.monsters = lib }
 
 // CombatantSpec describes one combatant to add at combat start.
 type CombatantSpec struct {
@@ -44,6 +49,10 @@ type CombatantSpec struct {
 	Immunities      []string
 	Surprised       bool
 	Notes           string
+	CR              float64
+	XP              int
+	Actions         []play.CombatAction
+	Traits          []play.CombatTrait
 }
 
 // CombatDamageOptions configures combat damage.
@@ -61,10 +70,14 @@ func (s *CombatService) Start(campaign string, specs []CombatantSpec, overwrite 
 		return nil, fmt.Errorf("at least one combatant is required")
 	}
 	var result *play.CombatState
+	var startDifficulty string
+	var startAdjustedXP, startMonsterCount int
+	var startGameMode string
 	_, err := s.store.UpdateState(campaign, func(st *play.LiveState) error {
 		if st.Combat != nil && st.Combat.Active && !overwrite {
 			return fmt.Errorf("combat already active; end it first with combat_end")
 		}
+		startGameMode = st.GameMode
 		combatants := make([]play.Combatant, 0, len(specs))
 		for i, spec := range specs {
 			if spec.Name == "" {
@@ -94,6 +107,13 @@ func (s *CombatService) Start(campaign string, specs []CombatantSpec, overwrite 
 				Immunities:      append([]string(nil), spec.Immunities...),
 				Surprised:       spec.Surprised,
 				Notes:           spec.Notes,
+				CR:              spec.CR,
+				XP:              spec.XP,
+				Actions:         append([]play.CombatAction(nil), spec.Actions...),
+				Traits:          append([]play.CombatTrait(nil), spec.Traits...),
+			}
+			if c.CR > 0 && c.XP <= 0 {
+				c.XP = crXP(c.CR)
 			}
 			if kind == "pc" {
 				ch, err := s.sheets.Get(campaign, spec.Name)
@@ -108,6 +128,58 @@ func (s *CombatService) Start(campaign string, specs []CombatantSpec, overwrite 
 				c.Conditions = conditionsOf(ch)
 				initMod = rules5e.Modifier(ch.Stats.DEX)
 			} else {
+				if s.monsters != nil {
+					key := strings.TrimSpace(spec.Ref)
+					if key == "" {
+						key = spec.Name
+					}
+					entry, found := s.monsters.Find(campaign, key)
+					if !found && key != spec.Name {
+						entry, found = s.monsters.Find(campaign, spec.Name)
+					}
+					if found {
+						if c.AC <= 0 {
+							c.AC = entry.AC
+						}
+						if c.HPMax <= 0 {
+							c.HPMax = entry.HP
+						}
+						if c.HPCurrent <= 0 {
+							c.HPCurrent = c.HPMax
+						}
+						if spec.InitMod == 0 && spec.Initiative == 0 && entry.Monster != nil {
+							initMod = entry.Monster.Initiative
+						}
+						if len(c.Actions) == 0 && entry.Monster != nil {
+							c.Actions = ParseMonsterActions(entry.Monster.Actions)
+						}
+						if len(c.Traits) == 0 && entry.Monster != nil {
+							c.Traits = ParseMonsterTraits(entry.Monster.Traits)
+						}
+						if c.CR <= 0 {
+							c.CR = entry.CR
+						}
+						if c.XP <= 0 {
+							c.XP = entry.XP
+						}
+						if c.XP <= 0 && c.CR > 0 {
+							c.XP = crXP(c.CR)
+						}
+						c.Source = entry.Source
+						if entry.Monster != nil {
+							c.Speed = SpeedString(entry.Monster)
+							if len(c.Resistances) == 0 {
+								c.Resistances = damageTypesToStrings(entry.Monster.DamageResistances)
+							}
+							if len(c.Vulnerabilities) == 0 {
+								c.Vulnerabilities = damageTypesToStrings(entry.Monster.DamageVulnerabilities)
+							}
+							if len(c.Immunities) == 0 {
+								c.Immunities = damageTypesToStrings(entry.Monster.DamageImmunities)
+							}
+						}
+					}
+				}
 				if c.HPMax <= 0 {
 					c.HPMax = c.HPCurrent
 				}
@@ -141,10 +213,73 @@ func (s *CombatService) Start(campaign string, specs []CombatantSpec, overwrite 
 			}
 			return combatants[i].Name < combatants[j].Name
 		})
-		st.Combat = &play.CombatState{
+		combat := &play.CombatState{
 			Active: true, Round: 1, TurnIndex: 0,
 			Combatants: combatants, StartedAt: time.Now().UTC(),
 		}
+		// Encounter balance is best-effort; never block combat start on it.
+		if s.sheets != nil {
+			partyLevels := []int{}
+			for _, c := range combatants {
+				if c.Kind != "pc" {
+					continue
+				}
+				if ch, cerr := s.sheets.Get(campaign, c.Name); cerr == nil && ch != nil && ch.Level > 0 {
+					partyLevels = append(partyLevels, ch.Level)
+				}
+			}
+			if len(partyLevels) == 0 {
+				if chars, lerr := s.sheets.List(campaign); lerr == nil {
+					for _, ch := range chars {
+						if ch.Level > 0 {
+							partyLevels = append(partyLevels, ch.Level)
+						}
+					}
+				}
+			}
+			monsters := []EncounterMonster{}
+			for _, c := range combatants {
+				if c.Kind == "pc" {
+					continue
+				}
+				if c.CR > 0 || c.XP > 0 {
+					monsters = append(monsters, EncounterMonster{Name: c.Name, CR: c.CR, XP: c.XP})
+				}
+			}
+			if len(partyLevels) > 0 && len(monsters) > 0 {
+				if eval, eerr := evaluateEncounter(partyLevels, monsters); eerr == nil {
+					balance := encounterResultMap(campaign, eval)
+					partySize := len(partyLevels)
+					warn := eval.difficulty == "trivial" || eval.difficulty == "easy" ||
+						(partySize >= 3 && len(monsters) == 1 && eval.difficulty != "deadly")
+					if warn {
+						target := "medium"
+						if eval.difficulty != "trivial" && eval.difficulty != "easy" {
+							target = "hard"
+						}
+						balance["advice"] = fmt.Sprintf(
+							"Encounter is %s: %d adjusted XP (base %d x%.1f) vs thresholds easy %d / medium %d / hard %d / deadly %d for %d PCs (levels %v). A single low-CR monster is not a full fight; use encounter_build(campaign=%q, target=%q) to pick a balanced composition.",
+							eval.difficulty, eval.adjusted, eval.baseXP, eval.mult,
+							eval.thresholds[0], eval.thresholds[1], eval.thresholds[2], eval.thresholds[3],
+							partySize, partyLevels, campaign, target,
+						)
+						if res, berr := s.BuildEncounter(campaign, EncounterBuildOptions{
+							PartyLevels: partyLevels, Target: target, Options: 2,
+						}); berr == nil {
+							if options, ok := res["options"]; ok {
+								balance["suggestions"] = options
+							}
+						}
+					}
+					combat.Difficulty = eval.difficulty
+					combat.Balance = balance
+					startDifficulty = eval.difficulty
+					startAdjustedXP = eval.adjusted
+					startMonsterCount = len(monsters)
+				}
+			}
+		}
+		st.Combat = combat
 		result = st.Combat
 		return nil
 	})
@@ -158,7 +293,11 @@ func (s *CombatService) Start(campaign string, specs []CombatantSpec, overwrite 
 	_ = s.store.AppendEvent(&play.Event{
 		CampaignID: campaign, Kind: "combat_start",
 		Text: "Combat started: " + strings.Join(order, ", "),
-		Data: map[string]any{"order": order, "round": 1},
+		Data: map[string]any{
+			"order": order, "round": 1, "difficulty": startDifficulty,
+			"adjusted_xp": startAdjustedXP, "monster_count": startMonsterCount,
+			"game_mode": startGameMode,
+		},
 	})
 	return result, nil
 }
@@ -592,7 +731,9 @@ func (s *CombatService) Status(campaign string, playerView bool) (map[string]any
 	}
 	c := st.Combat
 	rows := make([]map[string]any, 0, len(c.Combatants))
+	order := make([]string, 0, len(c.Combatants))
 	for i, cb := range c.Combatants {
+		order = append(order, initiativeOrderLabel(cb, i == c.TurnIndex))
 		row := map[string]any{
 			"id": cb.ID, "name": cb.Name, "kind": cb.Kind, "initiative": cb.Initiative,
 			"conditions": cb.Conditions, "alive": cb.Alive, "current": i == c.TurnIndex,
@@ -607,17 +748,43 @@ func (s *CombatService) Status(campaign string, playerView bool) (map[string]any
 			row["temp_hp"] = cb.TempHP
 			row["ac"] = cb.AC
 			row["notes"] = cb.Notes
+			if cb.Kind != "pc" {
+				row["actions"] = combatActionsToMaps(cb.Actions)
+				row["traits"] = combatTraitsToMaps(cb.Traits)
+				row["cr"] = cb.CR
+				row["xp"] = cb.XP
+				row["speed"] = cb.Speed
+				row["source"] = cb.Source
+				row["condition_rounds"] = cb.ConditionRounds
+			}
+		}
+		if cb.Kind == "pc" && s.sheets != nil {
+			if ch, err := s.sheets.Get(campaign, cb.Name); err == nil && ch != nil {
+				row["death_saves"] = map[string]int{"successes": ch.DeathSaves.Successes, "failures": ch.DeathSaves.Failures}
+				if ch.Concentration != "" {
+					row["concentration"] = ch.Concentration
+				}
+			}
 		}
 		rows = append(rows, row)
 	}
 	res := map[string]any{
 		"active": true, "round": c.Round, "turn_index": c.TurnIndex,
-		"combatants": rows,
+		"combatants": rows, "order": order,
+		"difficulty": c.Difficulty, "balance": c.Balance,
 	}
 	if cur := c.Current(); cur != nil {
 		res["current_combatant"] = cur.Name
 	}
 	return res, nil
+}
+
+func initiativeOrderLabel(cb play.Combatant, current bool) string {
+	label := fmt.Sprintf("%s (%d)", cb.Name, cb.Initiative)
+	if current {
+		return "▶ " + label
+	}
+	return label
 }
 
 func hpBand(current, max int) string {
@@ -881,19 +1048,109 @@ func encounterMultiplier(count int) float64 {
 	}
 }
 
+type encounterEvaluation struct {
+	partyLevels    []int
+	partySize      int
+	monsters       []EncounterMonster
+	rows           []map[string]any
+	baseXP         int
+	baseMult       float64
+	mult           float64
+	adjusted       int
+	thresholds     [4]int
+	difficulty     string
+	adventuringDay int
+}
+
+func evaluateEncounter(partyLevels []int, monsters []EncounterMonster) (encounterEvaluation, error) {
+	if len(monsters) == 0 {
+		return encounterEvaluation{}, fmt.Errorf("at least one monster is required")
+	}
+	if len(partyLevels) == 0 {
+		return encounterEvaluation{}, fmt.Errorf("no party members found; pass party_levels")
+	}
+	eval := encounterEvaluation{
+		partyLevels: append([]int(nil), partyLevels...),
+		partySize:   len(partyLevels),
+		monsters:    append([]EncounterMonster(nil), monsters...),
+	}
+	for _, lvl := range partyLevels {
+		lvl = clampPartyLevel(lvl)
+		for i := 0; i < 4; i++ {
+			eval.thresholds[i] += encounterThresholds[lvl][i]
+		}
+		eval.adventuringDay += adventuringDayXPPerCharacter[lvl]
+	}
+	eval.rows = make([]map[string]any, 0, len(monsters))
+	for _, m := range monsters {
+		xp := m.XP
+		if xp <= 0 {
+			xp = crXP(m.CR)
+		}
+		eval.baseXP += xp
+		eval.rows = append(eval.rows, map[string]any{"name": m.Name, "cr": m.CR, "xp": xp})
+	}
+	eval.baseMult = encounterMultiplier(len(monsters))
+	eval.mult = eval.baseMult
+	if eval.partySize < 3 {
+		eval.mult = nextHigherMultiplier(eval.baseMult)
+	} else if eval.partySize >= 6 {
+		eval.mult = nextLowerMultiplier(eval.baseMult)
+	}
+	eval.adjusted = int(float64(eval.baseXP) * eval.mult)
+	eval.difficulty = "trivial"
+	switch {
+	case eval.adjusted >= eval.thresholds[3]:
+		eval.difficulty = "deadly"
+	case eval.adjusted >= eval.thresholds[2]:
+		eval.difficulty = "hard"
+	case eval.adjusted >= eval.thresholds[1]:
+		eval.difficulty = "medium"
+	case eval.adjusted >= eval.thresholds[0]:
+		eval.difficulty = "easy"
+	}
+	return eval, nil
+}
+
+func clampPartyLevel(lvl int) int {
+	if lvl < 1 {
+		return 1
+	}
+	if lvl > 20 {
+		return 20
+	}
+	return lvl
+}
+
+func encounterThresholdsMap(thresholds [4]int) map[string]int {
+	return map[string]int{
+		"easy": thresholds[0], "medium": thresholds[1],
+		"hard": thresholds[2], "deadly": thresholds[3],
+	}
+}
+
+func encounterResultMap(campaign string, eval encounterEvaluation) map[string]any {
+	return map[string]any{
+		"campaign": campaign, "party_levels": eval.partyLevels, "party_size": eval.partySize,
+		"monsters": eval.rows, "monster_count": len(eval.monsters), "base_xp": eval.baseXP,
+		"base_multiplier": eval.baseMult, "multiplier": eval.mult, "adjusted_xp": eval.adjusted,
+		"thresholds":             encounterThresholdsMap(eval.thresholds),
+		"difficulty":             eval.difficulty,
+		"adventuring_day_budget": eval.adventuringDay,
+	}
+}
+
 // CheckEncounter estimates encounter difficulty against the party thresholds.
 func (s *CombatService) CheckEncounter(campaign string, partyLevels []int, monsters []EncounterMonster) (map[string]any, error) {
 	if len(monsters) == 0 {
 		return nil, fmt.Errorf("at least one monster is required")
 	}
-	if len(partyLevels) == 0 {
-		if s.sheets != nil {
-			chars, err := s.sheets.List(campaign)
-			if err == nil {
-				for _, ch := range chars {
-					if ch.Level > 0 {
-						partyLevels = append(partyLevels, ch.Level)
-					}
+	if len(partyLevels) == 0 && s.sheets != nil {
+		chars, err := s.sheets.List(campaign)
+		if err == nil {
+			for _, ch := range chars {
+				if ch.Level > 0 {
+					partyLevels = append(partyLevels, ch.Level)
 				}
 			}
 		}
@@ -901,66 +1158,11 @@ func (s *CombatService) CheckEncounter(campaign string, partyLevels []int, monst
 	if len(partyLevels) == 0 {
 		return nil, fmt.Errorf("no party members found; pass party_levels")
 	}
-	var thresholds [4]int
-	for _, lvl := range partyLevels {
-		if lvl < 1 {
-			lvl = 1
-		}
-		if lvl > 20 {
-			lvl = 20
-		}
-		for i := 0; i < 4; i++ {
-			thresholds[i] += encounterThresholds[lvl][i]
-		}
+	eval, err := evaluateEncounter(partyLevels, monsters)
+	if err != nil {
+		return nil, err
 	}
-	baseXP := 0
-	rows := make([]map[string]any, 0, len(monsters))
-	for _, m := range monsters {
-		xp := m.XP
-		if xp <= 0 {
-			xp = crXP(m.CR)
-		}
-		baseXP += xp
-		rows = append(rows, map[string]any{"name": m.Name, "cr": m.CR, "xp": xp})
-	}
-	baseMult := encounterMultiplier(len(monsters))
-	mult := baseMult
-	partySize := len(partyLevels)
-	if partySize < 3 {
-		mult = nextHigherMultiplier(baseMult)
-	} else if partySize >= 6 {
-		mult = nextLowerMultiplier(baseMult)
-	}
-	adjusted := int(float64(baseXP) * mult)
-	difficulty := "trivial"
-	switch {
-	case adjusted >= thresholds[3]:
-		difficulty = "deadly"
-	case adjusted >= thresholds[2]:
-		difficulty = "hard"
-	case adjusted >= thresholds[1]:
-		difficulty = "medium"
-	case adjusted >= thresholds[0]:
-		difficulty = "easy"
-	}
-	dayBudget := 0
-	for _, lvl := range partyLevels {
-		if lvl < 1 {
-			lvl = 1
-		}
-		if lvl > 20 {
-			lvl = 20
-		}
-		dayBudget += adventuringDayXPPerCharacter[lvl]
-	}
-	return map[string]any{
-		"campaign": campaign, "party_levels": partyLevels, "party_size": partySize,
-		"monsters": rows, "monster_count": len(monsters), "base_xp": baseXP,
-		"base_multiplier": baseMult, "multiplier": mult, "adjusted_xp": adjusted,
-		"thresholds":             map[string]int{"easy": thresholds[0], "medium": thresholds[1], "hard": thresholds[2], "deadly": thresholds[3]},
-		"difficulty":             difficulty,
-		"adventuring_day_budget": dayBudget,
-	}, nil
+	return encounterResultMap(campaign, eval), nil
 }
 
 // nextHigherMultiplier returns the next encounter multiplier up (DMG p. 82:

@@ -40,6 +40,21 @@ type Clock struct {
 	Max   int    `json:"max"`
 }
 
+// CombatAction is a parsed monster action carried into combat state.
+type CombatAction struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	AttackBonus int    `json:"attack_bonus,omitempty"`
+	Damage      string `json:"damage,omitempty"`
+	DamageType  string `json:"damage_type,omitempty"`
+}
+
+// CombatTrait is a parsed monster trait carried into combat state.
+type CombatTrait struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+}
+
 // Combatant is one participant in the active combat.
 type Combatant struct {
 	ID              string         `json:"id"`
@@ -60,15 +75,23 @@ type Combatant struct {
 	ReactionsUsed   bool           `json:"reactions_used,omitempty"`
 	Surprised       bool           `json:"surprised,omitempty"`
 	Notes           string         `json:"notes,omitempty"`
+	Source          string         `json:"source,omitempty"`
+	CR              float64        `json:"cr,omitempty"`
+	XP              int            `json:"xp,omitempty"`
+	Speed           string         `json:"speed,omitempty"`
+	Actions         []CombatAction `json:"actions,omitempty"`
+	Traits          []CombatTrait  `json:"traits,omitempty"`
 }
 
 // CombatState tracks an active encounter.
 type CombatState struct {
-	Active     bool        `json:"active"`
-	Round      int         `json:"round"`
-	TurnIndex  int         `json:"turn_index"`
-	Combatants []Combatant `json:"combatants"`
-	StartedAt  time.Time   `json:"started_at"`
+	Active     bool           `json:"active"`
+	Round      int            `json:"round"`
+	TurnIndex  int            `json:"turn_index"`
+	Combatants []Combatant    `json:"combatants"`
+	StartedAt  time.Time      `json:"started_at"`
+	Difficulty string         `json:"difficulty,omitempty"`
+	Balance    map[string]any `json:"balance,omitempty"`
 }
 
 // Current returns the combatant whose turn it is, or nil.
@@ -109,6 +132,7 @@ type LiveState struct {
 	WorldHour     int          `json:"world_hour,omitempty"`
 	WorldMinute   int          `json:"world_minute,omitempty"`
 	UpdatedAt     time.Time    `json:"updated_at"`
+	GameMode      string       `json:"game_mode,omitempty"` // tactical | narrative
 }
 
 func baselineState(campaignID string) *LiveState {
@@ -283,6 +307,14 @@ func (s *Store) AppendEvent(ev *Event) error {
 	}
 	if ev.Visibility == "" {
 		ev.Visibility = VisibilityDM
+	}
+	if ev.SessionNum == 0 {
+		// Inherit the active session number from live state when the emitter
+		// did not stamp one. LoadState does not take s.mu, so this is safe
+		// while AppendEvent holds the store lock.
+		if st, err := s.LoadState(ev.CampaignID); err == nil && st != nil && st.SessionNum > 0 {
+			ev.SessionNum = st.SessionNum
+		}
 	}
 	line, err := json.Marshal(ev)
 	if err != nil {
