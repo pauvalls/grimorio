@@ -134,7 +134,7 @@ DCs and XP lines when creatures appear.
   `skills/grimorio-chapters/SKILL.md`, `.claude-plugin/commands/grimorio.md`,
   `docs/features/mcp-tools.md`, `docs/getting-started.md`, `README.md`,
   `README.es.md`.
-- [ ] **T6 — Verification, merge and changelog**: full Go test suite, race run
+- [x] **T6 — Verification, merge and changelog**: full Go test suite, race run
   on touched packages, build, merge branch into `main`, update CHANGELOG and
   install the rebuilt binary/agents for local use.
 
@@ -150,3 +150,17 @@ DCs and XP lines when creatures appear.
    `campaign.md` containing the chapter.
 4. Campaign-mode default config, budgets and workflow tests remain green.
 5. `go test ./... -count=1` passes.
+
+## 6. Verification
+
+Executed 2026-12-26 on the merged tree:
+
+- `go test ./... -count=1 -timeout 540s` → all packages `ok`.
+- `go test -race ./internal/services ./internal/mcp ./internal/mcp/handlers ./internal/domain -count=1` → all `ok`.
+- `go vet ./...` → clean; `go build ./...` → OK; `sh -n install.sh` → OK.
+- New tests: `internal/services/oneshot_test.go` (mode/config, mode switch,
+  chapter guards, one-shot gate, consistency profile, markdown export) and
+  `internal/mcp/handlers/oneshot_test.go` (`create_campaign(mode)`,
+  `architect_config_get|set`, `check_oneshot`, `export_campaign`).
+- Merge commit on `main`: `feat(oneshot): compact one-shot mode with budgets,
+  chapter guards and readiness gate`.

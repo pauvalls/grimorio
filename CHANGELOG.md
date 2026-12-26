@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [v5.11.0] - 2026-12-26
+
+### Docs
+
+- Add one-shot simplification roadmap and ODD task plan (oneshot)
+- Document one-shot fast path in prompts, guides and /grimorio command (oneshot)
+
+### Feat
+
+- Add compact one-shot mode, config and readiness gate (oneshot)
+
 ## [v5.10.0] - 2026-12-26
 
 ### Docs
