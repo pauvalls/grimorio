@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-Grimorio exposes 175+ MCP tools over the `mcp` stdio server. Each tool is
+Grimorio exposes 180+ MCP tools over the `mcp` stdio server. Each tool is
 documented in its corresponding agent prompt under `agents/grimorio-*.md`
 and in its handler file under `internal/mcp/handlers/`.
 
@@ -57,7 +57,7 @@ The server-side play engine owns state and numbers; the DM narrates. Every roll,
 damage application and state change is journaled.
 
 **State, journal & resolution**
-- `live_state_get`, `live_state_patch`, `journal_append`, `journal_query`
+- `live_state_get`, `live_state_patch` (includes `game_mode`), `journal_append`, `journal_query`, `session_pacing` (tactical 3–5 / narrative 1–2 combat quota)
 - `dice_roll`, `roll_history`, `check_resolve`, `attack_resolve` (cover, flanking, melee auto-crit, inspiration), `save_resolve`
 - `live_checkpoint_save`, `live_checkpoint_list`, `live_checkpoint_restore`
 - `state_health`, `journal_export`, `session_briefing`, `session_summarize`
@@ -82,7 +82,8 @@ damage application and state change is journaled.
 - `export_character_sheet` — character sheet markdown/PDF including the selected campaign background, inventory weight/containers and prologue traits
 
 **Combat runtime**
-- `combat_start` (resistances, vulnerabilities, immunities, surprised), `combat_turn_next`, `combat_status`, `combat_end`
+- `combat_start` (auto-loads campaign bestiary stat blocks, returns `brief`, `balance` and `pacing`; resistances, vulnerabilities, immunities, surprised), `combat_brief` (full table block per turn: order, HP/AC/conditions, PC attacks/features/spells, monster actions, recent events), `combat_turn_next` (returns brief), `combat_status`, `combat_end`
+- `monster_lookup` (campaign bestiary in MM 2025 format + optional `GRIMORIO_MONSTER_LIBRARY` markdown library), `encounter_build` (balanced compositions for target difficulty and party size)
 - `combat_damage`, `combat_heal`, `combat_condition_add` (optional `rounds`), `combat_condition_remove`
 - `combat_multiattack`, `combat_opportunity_attack`, `combat_death_save`, `combat_stabilize`
 - `encounter_check`, `random_encounter`, `combat_morale_check`
@@ -100,7 +101,7 @@ damage application and state change is journaled.
 - `npc_get`, `npc_list`, `npc_set_state`, `relationship_update`, `relationship_list`
 - `npc_knowledge_get|add|update|remove`, `npc_knowledge_seed`, `npc_dialogue_brief`, `npc_dialogue_check`, `npc_knowledge_share`, `npc_rumor_generate`, `npc_knowledge_health`, `npc_knowledge_export|import` (see [NPC Knowledge](npc-knowledge.md))
 - `scene_brief`, `scene_check` / `narration_check`, `thread_create|list|update|tick` (see [DM Continuity](dm-continuity.md))
-- `recap`, `dm_profile_get`, `dm_profile_set`, `scene_frame`, `npc_brief`, `repetition_check`, `spotlight_next`, `session_beat_plan`, `session_artifacts`
+- `recap`, `dm_profile_get`, `dm_profile_set`, `scene_frame`, `npc_brief`, `party_voice` (companion voice cards + in-character proposals), `repetition_check`, `spotlight_next`, `session_beat_plan`, `session_artifacts`
 
 **Reference data**
 - Complete SRD dataset embedded: 12 classes (one SRD archetype each), 319 spells, 237 magic items, 37 weapons, 18 armor, 29 feats. Tables and data live under `internal/rules5e/data/` and `docs/dmg-phb-mechanics-reference.md`.

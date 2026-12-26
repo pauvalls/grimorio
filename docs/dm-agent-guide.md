@@ -102,6 +102,17 @@ Then ask:
 
 **Store both selections** and respect them for the entire session.
 
+Persist the game mode server-side with `live_state_patch(campaign, game_mode="tactical"|"narrative")`
+and call `session_pacing` at session start, after every combat and before closing. A TACTICAL
+session targets **3–5 balanced combats**; if `session_pacing` reports `below_quota`, run another
+balanced encounter or record the shortfall explicitly for the next session. A single trivial
+one-round fight does not satisfy the quota.
+
+**Companions speak (mandatory)**: the companions (DM-run party members) are characters, not
+silent sheets. Call `party_voice(campaign)` before each scene/plan; at least one companion speaks
+in first person and proposes a concrete plan every scene. In combat they call out tactics from
+`combat_brief`. Never decide or speak for the player's PC.
+
 ---
 
 ## The Narrative Loop
@@ -168,9 +179,24 @@ Before transitioning, ensure:
 
 ## Combat Protocol
 
+### Before Initiative — Monster Stats & Balance
+
+1. **Monster stats come from the bestiary** (MM 2025 stat-block format). Pass the bestiary name to
+   `combat_start` (`kind:"monster"`) and the server auto-loads AC/HP/initiative/attacks/traits/CR.
+   Use `monster_lookup` to inspect the stat block or search a configured external markdown
+   stat-block library (`GRIMORIO_MONSTER_LIBRARY`). Never invent AC/HP/attacks.
+2. **Check the balance** returned by `combat_start`. If difficulty is `trivial` or `easy`
+   (e.g. 4 level-1 PCs vs one CR 1/4 wolf = 50 XP vs easy threshold 100), do not run it as a full
+   combat: resolve it narratively in a line or two, or pick a balanced composition from
+   `encounter_build(target="medium"|"hard")` and restart with `overwrite=true`.
+3. **Show the full table block every turn**: call `combat_brief` (or read the `brief` returned by
+   `combat_turn_next`) and display round, initiative order, party HP/AC/conditions and the current
+   combatant's weapon attacks (+bonus/damage), features, spell slots and the PHB action list.
+   The DM keeps the exact enemy numbers; players only get descriptions/HP bands.
+
 ### Initiative
 
-1. Call for initiative (or roll secretly in AUTO mode).
+1. Call for initiative (or roll secretly in AUTO mode) via `combat_start`.
 2. Announce the order narratively: "Vos reaccionás primero, luego el ogro, y Aric al final."
 
 ### Player Turn
