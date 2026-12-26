@@ -52,6 +52,12 @@ El arquitecto pregunta el idioma, luego seis cosas (nombre, one-shot o campaña,
 tono, duración) y genera la campaña capítulo por capítulo. Todo queda en
 `~/campaigns/<nombre-campaña>/` y termina en un PDF.
 
+**Modo one-shot** — si elegís one-shot en el intake, Grimorio cambia a un camino compacto para una
+sola sesión: un capítulo autocontenido (5-8 áreas, 1200-3500 palabras) con NPCs, criaturas,
+encuentros, pistas y tesoro inline, PJs pre-generados opcionales y un gate `check_oneshot` antes de
+exportar. Sin biblia del mundo, prólogo, capítulos extra, apéndices, batch de arte ni fase de
+consolidación. Ver el [Roadmap de Modo One-Shot](docs/oneshot-mode-roadmap.md).
+
 **Dirigir una sesión en vivo** — cambia al agente `grimorio-dm` dentro del directorio de la campaña.
 Carga canon, áreas, NPCs y bestiario, lleva el estado de la sesión, oculta HP/CA de los enemigos y
 mantiene la narración coherente entre sesiones. Narración por voz local opcional con Piper TTS.

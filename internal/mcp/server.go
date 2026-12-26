@@ -185,6 +185,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	metricsService := services.NewMetricsService(cfg.OutputDir)
 	metricsHandlers := handlers.NewMetricsHandlers(metricsService)
 	architectConfigHandlers := handlers.NewArchitectConfigHandlers(cfg.OutputDir)
+	oneShotHandlers := handlers.NewOneShotHandlers(campaignService, validationEngine)
 	campaignHandlers := handlers.NewCampaignHandlers(campaignService)
 	chapterPartHandlers := handlers.NewChapterPartHandlers(campaignService, metricsService)
 	characterHandlers := handlers.NewCharacterHandlers(characterService)
@@ -276,11 +277,12 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	// Register tools
 	// Campaign management
 	s.AddTool(mcp.NewTool("create_campaign",
-		mcp.WithDescription("Create a new campaign directory structure"),
+		mcp.WithDescription("Create a new campaign directory structure. Use mode=\"oneshot\" for a compact single-session adventure with one-shot budgets (5-8 areas, 1 chapter) and no session-zero scaffold."),
 		mcp.WithString("name", mcp.Required(), mcp.Description("Campaign name (kebab-case)"), mcp.Title("Campaign Name")),
 		mcp.WithString("title", mcp.Description("Campaign title")),
 		mcp.WithString("setting", mcp.Description("Brief setting description")),
 		mcp.WithString("template", mcp.Description("Campaign template preset: Urban Fantasy, Gothic Horror, Maritime Adventure, Dungeon Crawl, Political Intrigue")),
+		mcp.WithString("mode", mcp.Description("Generation mode: campaign (default) or oneshot")),
 	), campaignHandlers.HandleCreateCampaign())
 
 	s.AddTool(mcp.NewTool("save_chapter",
@@ -337,15 +339,21 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithNumber("chapter_number", mcp.Required(), mcp.Description("Chapter number")),
 	), chapterPartHandlers.HandleLintChapter())
 
+	s.AddTool(mcp.NewTool("check_oneshot",
+		mcp.WithDescription("Blocking readiness gate for one-shot campaigns: verifies oneshot mode, a single finalized chapters/chapter_01.md, one-shot budget lint, and consistency errors/criticals. Returns ready, issues and warnings."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+	), oneShotHandlers.HandleCheckOneShot())
+
 	s.AddTool(mcp.NewTool("architect_config_get",
-		mcp.WithDescription("Get per-campaign architect budgets (areas, words, subtraits) and phase model profiles. Pass phase to resolve the configured model for a generation phase."),
+		mcp.WithDescription("Get per-campaign architect mode, budgets (areas, words, subtraits) and phase model profiles. One-shot campaigns return the compact one-shot budgets."),
 		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("phase", mcp.Description("Optional generation phase (foundation, lore, setting-guide, introduction, outline, chapter, patch, gate, art, export) to resolve its model profile")),
 	), architectConfigHandlers.HandleGet())
 
 	s.AddTool(mcp.NewTool("architect_config_set",
-		mcp.WithDescription("Update per-campaign architect budgets and phase model profiles (non-zero fields merge; phase_models merges unless replace_models=true)"),
+		mcp.WithDescription("Update per-campaign architect mode, budgets and phase model profiles (non-zero fields merge; changing mode resets unspecified budgets to that mode's defaults; phase_models merges unless replace_models=true)"),
 		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+		mcp.WithString("mode", mcp.Description("Generation mode: campaign or oneshot")),
 		mcp.WithString("session_language", mcp.Description("Session language")),
 		mcp.WithNumber("chapter_min_areas", mcp.Description("Minimum areas per chapter")),
 		mcp.WithNumber("chapter_max_areas", mcp.Description("Maximum areas per chapter")),

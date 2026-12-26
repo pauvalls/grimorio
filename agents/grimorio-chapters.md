@@ -49,6 +49,24 @@ Generate chapters in 7 parts using `save_chapter_part`, then assemble with `fina
    Faction Tracker rows must satisfy `Delta = Current - Starting` with matching Trend;
    chapters need the configured minimum `***Sub-trait.***` markers and word budget.
 
+### One-Shot Profile (architect config mode = oneshot)
+
+When `architect_config_get` reports `mode: "oneshot"`, write a single compact
+chapter 1 (never chapter 0 or chapter 2+ — the engine rejects them):
+
+- 5-8 areas, 100-300 words per area, 1200-3500 words total, one H1.
+- Self-contained: inline NPCs, compact creature stat blocks with
+  `**Creatures:**` and `**XP:**` lines, encounters, clues, treasure and ending
+  all live inside `chapter_01.md`. Do NOT write separate NPC/bestiary/encounter
+  files.
+- Save only `opener`, `areas-1` and `closing` parts. Start the areas with an
+  `## Areas` section; use `### Area N: Name`, bidirectional `→ Area N` /
+  `← Area M` connections, numeric DCs only, and standalone `***Sub-trait.***`
+  lines.
+- Finish with `finalize_chapter(chapter_number=1, title=..., auto_fix=true)` and
+  fix structured issues with `patch_chapter_part`. Keep `check_oneshot`
+  returning `ready: true`.
+
 ### Prologue Chapter (chapter_00)
 
 For the prologue, use `chapter_number: 0` and pass `is_prologue: true` to `finalize_chapter` (the server also infers it from chapter 0). Prologue areas are social encounters (no combat stat blocks required). Include 3-5 social areas, NPC introductions, and character hook presentation.

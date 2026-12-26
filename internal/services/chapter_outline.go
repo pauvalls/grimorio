@@ -77,6 +77,11 @@ func ValidateChapterOutline(outline *ChapterOutline, cfg ArchitectConfig) *Chapt
 	if strings.TrimSpace(outline.Title) == "" {
 		add("error", "outline_title", "outline title is required", "Set a chapter title", "")
 	}
+	if cfg.IsOneShot() && outline.ChapterNum != 1 {
+		add("error", "oneshot_chapter_number",
+			fmt.Sprintf("one-shot campaigns only support chapter 1; got chapter %d", outline.ChapterNum),
+			"Use chapter_number=1 for one-shots", "")
+	}
 	res.AreaCount = len(outline.Areas)
 	if res.AreaCount < cfg.ChapterMinAreas || res.AreaCount > cfg.ChapterMaxAreas {
 		add("error", "outline_area_count",

@@ -8,6 +8,25 @@ description: Generate self-contained WotC-fidelity chapters with DM sidebars, ro
 
 > **Cambio mayor v2**: este skill absorbe las 14 reglas legadas de `grimorio-areas/SKILL.md` y agrega 7 bloques WotC obligatorios (DM Sidebar, Roleplay, Random Encounter Table, Per-Encounter XP, Multi-DC Trap, Faction Tracker, What's Next? handoff). Las campañas existentes con `areas/` siguen funcionando vía backwards compatibility.
 
+## One-Shot Profile (architect config mode = oneshot)
+
+When `architect_config_get` reports `mode: "oneshot"`, generate ONLY chapter 1
+with the compact budget: 5-8 areas, 100-300 words per area, 1200-3500 words
+total, one H1.
+
+- Keep it self-contained: inline NPCs, compact creature stat blocks
+  (`**Creatures:**` + `**XP:**` lines), encounters, clues, treasure and ending
+  all live in the chapter. Do not write separate NPC/bestiary/encounter files.
+- Save only the parts `opener`, `areas-1` and `closing`. Start the areas with an
+  `## Areas` section; use `### Area N: Name`, bidirectional `→ Area N` /
+  `← Area M` connections, numeric DCs only, and standalone `***Sub-trait.***`
+  lines.
+- One-shots have no prologue (chapter 0) and no chapter 2+; the engine rejects
+  them.
+- Finish with `finalize_chapter(chapter_number=1, title, auto_fix=true)` and fix
+  structured issues with `patch_chapter_part`. `check_oneshot` must return
+  `ready: true`.
+
 ## Template Requerido
 
 **ANTES de generar contenido, LEER el template:**

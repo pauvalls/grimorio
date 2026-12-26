@@ -60,6 +60,25 @@ Then it generates everything automatically:
 
 You can also pre-fill the answers with a template: Urban Fantasy, Gothic Horror, Maritime Adventure, Dungeon Crawl, or Political Intrigue. The template sets sensible defaults for tone, level range, and game mode.
 
+### One-Shot Mode
+
+Answer "one-shot" (or "one session") at intake and Grimorio switches to the
+compact one-shot mode (`create_campaign(..., mode="oneshot")`):
+
+- **One self-contained chapter** (`chapters/chapter_01.md`): 5-8 areas, 100-300
+  words per area, 1200-3500 words total.
+- **Inline cast**: NPCs, compact creature stat blocks, encounters, clues,
+  treasure and the ending live in that chapter — no separate bestiary, NPC,
+  encounter, quest or appendix files.
+- **Optional pre-gens**: only generated if you ask for them.
+- **One blocking gate**: `check_oneshot` must report `ready: true`; then export
+  to PDF, Markdown or EPUB as usual.
+
+No world bible (introduction, setting guide, lore), name pools, prologue, extra
+chapters, backgrounds, art batch, maps, random tables, handouts, consolidation
+or health dashboard are generated in one-shot mode. Full details in the
+[One-Shot Mode Roadmap](oneshot-mode-roadmap.md).
+
 ## Story Brief Template
 
 ```
@@ -213,6 +232,25 @@ Luego genera todo automáticamente:
 ### Templates de Campaña
 
 También podés pre-rellenar las respuestas con un template: Urban Fantasy, Gothic Horror, Maritime Adventure, Dungeon Crawl o Political Intrigue. El template setea defaults razonables para tono, rango de nivel y modo de juego.
+
+### Modo One-Shot
+
+Si respondés "one-shot" (o "una sesión") en el intake, Grimorio cambia al modo
+one-shot compacto (`create_campaign(..., mode="oneshot")`):
+
+- **Un solo capítulo autocontenido** (`chapters/chapter_01.md`): 5-8 áreas,
+  100-300 palabras por área, 1200-3500 palabras en total.
+- **Elenco inline**: NPCs, stat blocks compactos de criaturas, encuentros,
+  pistas, tesoro y desenlace viven en ese capítulo — sin archivos separados de
+  bestiario, NPCs, encuentros, quests ni apéndices.
+- **PJs pre-generados opcionales**: solo si los pedís.
+- **Un gate bloqueante**: `check_oneshot` debe devolver `ready: true`; después
+  exportás a PDF, Markdown o EPUB como siempre.
+
+En modo one-shot no se generan biblia del mundo (introducción, guía de
+ambientación, lore), pools de nombres, prólogo, capítulos extra, trasfondos,
+batch de arte, mapas, tablas aleatorias, handouts, consolidación ni health
+dashboard. Detalles completos en el [Roadmap de Modo One-Shot](oneshot-mode-roadmap.md).
 
 ## Plantilla de Brief de Historia
 

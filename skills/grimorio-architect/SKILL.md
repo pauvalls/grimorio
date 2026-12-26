@@ -112,6 +112,64 @@ and let them confirm or override.
 
 ---
 
+## One-Shot Mode (Fast Path)
+
+When **Type = one-shot** (or Duration = one session), do NOT run Macro-Phases
+1-5. A one-shot is ONE compact, self-contained chapter. Ask only for language
+plus idea, player level and tone (default the rest: derived name, heroic tone,
+level 1-3, one session).
+
+`create_campaign(..., mode="oneshot")` persists the one-shot profile in
+`state/architect_config.json`: **5-8 areas**, **100-300 words per area**,
+**1200-3500 words per chapter**, outline required, and **chapter 1 only**
+(chapter 0/prologue and chapters 2+ are rejected by the engine). One-shots skip
+`session-zero.md`.
+
+Exact sequence:
+
+1. `create_campaign(name=..., title=..., setting=..., mode="oneshot")`
+2. `generate_adventure_bible(...)` with a short brief — canon is the only setup.
+   Do NOT call `generate_names` or write introduction/setting-guide/lore.
+3. `save_chapter_outline(campaign, chapter_number=1, title, areas=[5-8 areas],
+   total_word_budget=1200..3500, npcs=[few names], encounters=[few names])` and
+   resolve `validation.issues`.
+4. One `grimorio-chapters` subagent call using the compact chapter profile
+   (inline NPCs, creatures, encounters, clues, treasure and ending inside the
+   chapter; parts `opener`, `areas-1`, `closing`; finalize with
+   `auto_fix=true`):
+
+```
+subagent(agent="grimorio-chapters", prompt="LANG: en
+
+ONE-SHOT MODE for campaign '{campaign-name}' at {campaign-path}.
+
+Read canon.json and the approved chapter outline (get_chapter_outline, chapter 1)
+and architect_config_get (mode=oneshot). Write ONLY chapter 1:
+- 5-8 areas, 100-300 words each, 1200-3500 words total, one H1.
+- Start areas under an '## Areas' section; each area is '### Area N: Name'.
+- Connections must be bidirectional (→ Area N and ← Area M).
+- Numeric DCs only; include a **Clue:** / **Treasure:** / trap or NPC per area.
+- Creatures inline as compact stat blocks with **Creatures:** and **XP:** lines.
+- Standalone '***Sub-trait.***' lines (minimum 1).
+- Save parts opener, areas-1, closing with save_chapter_part; patch issues with
+  patch_chapter_part; finish with finalize_chapter(chapter_number=1, title=..., auto_fix=true).")
+```
+
+5. Optional pre-gens only if the user asks: one `grimorio-characters` call for
+   3-4 level-appropriate characters.
+6. **Blocking gate:** `check_oneshot(campaign)` must return `ready: true`. Fix
+   blocking `issues` with `patch_chapter_part` and re-finalize (max 2 rounds).
+7. `export_campaign(campaign, format="pdf"|"markdown"|"epub")` and report the
+   artifact path plus areas/words from `check_oneshot`.
+
+Skip for one-shots: introduction, setting guide, lore, name pools, prologue,
+extra chapters, separate NPC/bestiary/encounter/quest/appendices/background
+files, art batch, maps/dividers, random tables, handouts, treasure tables,
+consolidation, health dashboard, session prep, flowchart, and narrative-custodian
+gates. `finalize_chapter` plus `check_oneshot` are the only gates.
+
+---
+
 ## Phase 2: Initial Configuration Check
 
 ```bash
@@ -743,7 +801,8 @@ Each sub-agent MUST read its template before generating:
 ## MCP Tools (v5.0)
 
 ### Creation
-- `create_campaign(name, setting, title)` — Create campaign directory structure
+- `create_campaign(name, setting, title, mode?)` — Create campaign directory structure (`mode="oneshot"` persists one-shot budgets)
+- `check_oneshot(campaign)` — Blocking readiness gate for one-shots (mode, single finalized chapter 1, one-shot budgets, consistency)
 - `generate_adventure_bible(...)` — Generate canon.json
 - `generate_names(category, style, count, seed?)` — Generate names by category
 

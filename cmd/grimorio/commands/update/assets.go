@@ -229,7 +229,7 @@ Start the Grimorio campaign generation workflow.
 
 User request: $ARGUMENTS
 
-Follow the mandatory intake (language first), then generate the campaign end-to-end and compile the PDF.
+Follow the mandatory intake (language first). If the user chooses a one-shot, use the compact one-shot fast path (create_campaign mode="oneshot", one chapter, check_oneshot gate) and skip the full campaign pipeline. Otherwise generate the campaign end-to-end. Export the requested format (PDF default).
 `
 
 // buildMCPEnvironment returns the environment for the MCP server entry.

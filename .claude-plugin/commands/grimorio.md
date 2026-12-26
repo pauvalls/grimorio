@@ -32,7 +32,30 @@ Default to `en` if the user skips. Store as `session_language`.
 
 ---
 
-## 2. Workflow (5 Macro-Phases, chapter-sequential)
+## 1.1 One-Shot Fast Path (Type = one-shot)
+
+For a one-shot, do NOT run the 5-macro-phase campaign pipeline. Ask only
+language + idea, level and tone, then:
+
+```
+- create_campaign(name, setting, title, mode="oneshot")   # 5-8 areas, 1200-3500 words, chapter 1 only
+- generate_adventure_bible(...)                            # short brief; no name pools/foundation prose
+- save_chapter_outline(chapter_number=1, areas=[5-8], ...)
+- one grimorio-chapters subagent: opener + areas-1 + closing (inline NPCs,
+  creatures, encounters, clues, treasure of the chapter)
+- finalize_chapter(chapter_number=1, auto_fix=true)
+- check_oneshot(campaign)                                  # BLOCKING: ready=true
+- export_campaign(format="pdf"|"markdown"|"epub")
+```
+
+Skip for one-shots: introduction, setting guide, lore, prologue, chapters 2+,
+separate NPC/bestiary/encounter/quest/appendices/background files, art batch,
+maps/dividers, random tables, handouts, treasure tables, consolidation, health
+dashboard, session prep and flowchart.
+
+---
+
+## 2. Workflow (5 Macro-Phases, chapter-sequential — full campaigns)
 
 The campaign is built in 5 macro-phases. Each macro-phase has BLOCKING gates.
 Report progress to the user after each macro-phase.
@@ -110,7 +133,7 @@ resolve.
 | **Assets** | `generate_image`, `generate_map`, `generate_divider`, `generate_flowchart`, `generate_random_tables`, `generate_handouts`, `generate_treasure`, `generate_session_prep` |
 | **Validation** | `validate_canon`, `check_consistency`, `process_consistency_gate`, `evaluate_consequences` |
 | **State** | `update_narrative_state`, `update_faction_reputation`, `update_quest_status` |
-| **Quality (v5.0)** | `campaign_health_dashboard`, `export_campaign` |
+| **Quality (v5.0)** | `campaign_health_dashboard`, `export_campaign`, `check_oneshot` |
 | **Compilation** | `compile_pdf` |
 
 ---
