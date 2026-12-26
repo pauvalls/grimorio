@@ -7,17 +7,42 @@ import (
 	"time"
 )
 
+// Campaign generation modes.
+const (
+	ModeCampaign = "campaign"
+	ModeOneShot  = "oneshot"
+)
+
+// NormalizeMode maps accepted mode aliases to a canonical mode value.
+// An empty mode defaults to full campaign generation.
+func NormalizeMode(raw string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", ModeCampaign, "full":
+		return ModeCampaign, nil
+	case ModeOneShot, "one-shot", "one_shot":
+		return ModeOneShot, nil
+	default:
+		return "", NewValidationError("mode", fmt.Sprintf("invalid mode %q; must be campaign or oneshot", raw))
+	}
+}
+
 // Campaign represents a tabletop RPG campaign
 type Campaign struct {
 	ID          string    `json:"id"`
-	Name        string    `json:"name"`        // kebab-case identifier
-	Title       string    `json:"title"`       // Display title
-	Setting     string    `json:"setting"`     // Brief setting description
-	Description string    `json:"description"` // Full description
-	Status      string    `json:"status"`      // active, paused, completed, archived
+	Name        string    `json:"name"`               // kebab-case identifier
+	Title       string    `json:"title"`              // Display title
+	Mode        string    `json:"mode,omitempty"`     // campaign (default) or oneshot
+	Setting     string    `json:"setting"`            // Brief setting description
+	Description string    `json:"description"`        // Full description
+	Status      string    `json:"status"`             // active, paused, completed, archived
 	Template    string    `json:"template,omitempty"` // Template preset used
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// IsOneShot reports whether the campaign uses the compact one-shot profile.
+func (c *Campaign) IsOneShot() bool {
+	return c != nil && c.Mode == ModeOneShot
 }
 
 // Validate checks if the campaign is valid
@@ -28,6 +53,11 @@ func (c *Campaign) Validate() error {
 	if !IsValidKebabCase(c.Name) {
 		return NewValidationError("name", "campaign name must be kebab-case (lowercase letters, numbers, and hyphens only)")
 	}
+	mode, err := NormalizeMode(c.Mode)
+	if err != nil {
+		return err
+	}
+	c.Mode = mode
 	if c.Title == "" {
 		c.Title = c.Name
 	}

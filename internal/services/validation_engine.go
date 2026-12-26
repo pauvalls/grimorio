@@ -246,8 +246,13 @@ func (e *ValidationEngine) CheckConsistency(ctx context.Context, campaignID stri
 			// Integration cross-reference: act <-> bestiary <-> npcs
 			e.runIntegrationChecks(report, campaignID)
 
-			// Consolidation checks: cross-file coherence via the consolidation engine
-			e.runConsolidationChecks(ctx, report, campaignID)
+			// Consolidation checks: cross-file coherence via the consolidation
+			// engine. One-shots are a single self-contained chapter, so the
+			// campaign-wide multi-file analyzers are skipped.
+			cfg, _ := LoadArchitectConfig(e.campaignDir, campaignID)
+			if !cfg.Normalize().IsOneShot() {
+				e.runConsolidationChecks(ctx, report, campaignID)
+			}
 		}
 	}
 
