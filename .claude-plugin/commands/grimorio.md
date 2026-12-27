@@ -41,8 +41,9 @@ language + idea, level and tone, then:
 - create_campaign(name, setting, title, mode="oneshot")   # 5-8 areas, 1200-3500 words, chapter 1 only
 - generate_adventure_bible(...)                            # short brief; no name pools/foundation prose
 - save_chapter_outline(chapter_number=1, areas=[5-8], ...)
-- one grimorio-chapters subagent: opener + areas-1 + closing (inline NPCs,
-  creatures, encounters, clues, treasure of the chapter)
+- one grimorio-chapters subagent: opener + areas-1 + closing LAST after the
+  areas (inline NPCs, creatures, encounters, clues, treasure; closing has
+  resolution, consequences, rewards/XP and epilogue, >=100 words)
 - finalize_chapter(chapter_number=1, auto_fix=true)
 - check_oneshot(campaign)                                  # BLOCKING: ready=true
 - export_campaign(format="pdf"|"markdown"|"epub")

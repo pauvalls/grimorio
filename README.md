@@ -55,7 +55,8 @@ duration), and generates the campaign chapter by chapter. Everything lands in
 
 **One-shot mode** — pick one-shot at intake and Grimorio switches to a compact single-session path:
 one self-contained chapter (5-8 areas, 1200-3500 words) with inline NPCs, creatures, encounters,
-clues and treasure, an optional pre-gen party, and a `check_oneshot` gate before export. No world
+clues and treasure, closing after the areas with a resolution/consequences/rewards/epilogue section
+(>=100 words), an optional pre-gen party, and a `check_oneshot` gate before export. No world
 bible, prologue, extra chapters, appendices, art batch or consolidation phase. See the
 [One-Shot Mode Roadmap](docs/oneshot-mode-roadmap.md).
 

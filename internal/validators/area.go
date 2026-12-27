@@ -256,6 +256,16 @@ func parseAreas(md string) []Area {
 			}
 			contentLines = nil
 		} else if currentArea != nil {
+			// A chapter-level section heading (## Closing, ## Cierre,
+			// ## ¿Qué pasa después?, ...) ends the last area instead of being
+			// counted as area content. Area subheadings are ### or deeper.
+			if isTopLevelSectionHeading(line) {
+				currentArea.Content = strings.Join(contentLines, "\n")
+				areas = append(areas, *currentArea)
+				currentArea = nil
+				contentLines = nil
+				continue
+			}
 			contentLines = append(contentLines, line)
 		}
 	}
@@ -266,4 +276,11 @@ func parseAreas(md string) []Area {
 	}
 
 	return areas
+}
+
+// isTopLevelSectionHeading reports whether line is a level-1 or level-2
+// Markdown heading. Deeper headings (###, ####) stay inside the current area.
+func isTopLevelSectionHeading(line string) bool {
+	trimmed := strings.TrimSpace(line)
+	return strings.HasPrefix(trimmed, "# ") || strings.HasPrefix(trimmed, "## ")
 }

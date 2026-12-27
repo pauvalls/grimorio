@@ -80,13 +80,23 @@ Exact sequence:
    no chapter 2+).
 4. One `grimorio-chapters` subagent call (with the `LANG:` preamble and the
    canon brief) writes the compact chapter:
-   - `save_chapter_part` with parts `opener`, `areas-1`, `closing` (inline
-     NPCs, compact creature stat blocks, encounters, clues, treasure and ending
-     all live in the chapter; include `## Areas`, 5-8 areas, one H1, numeric
-     DCs, `**Creatures:**` + `**XP:**` lines and standalone `***Sub-trait.***`
+   - `save_chapter_part` in order `opener` → `areas-1` → `closing` (inline
+     NPCs, compact creature stat blocks, encounters, clues and treasure all live
+     in the chapter; include `## Areas`, 5-8 areas, one H1, numeric DCs,
+     `**Creatures:**` + `**XP:**` lines and standalone `***Sub-trait.***`
      markers; connections must be bidirectional).
+   - **Close the adventure in a `closing` part saved LAST, after the areas**
+     (never before `## Areas`): a level-2 section (`## Closing` / `## Cierre` /
+     `## Consecuencias y transición`) of at least 100 words covering resolution
+     (success/partial/failure), consequences for NPCs/location/factions,
+     rewards & advancement (XP, treasure, level-up) and an epilogue/loose ends,
+     ending with `**End of the adventure.**` / `**Fin de la aventura.**`. The
+     area parser ends each area at the next `##` heading, so this closing is
+     not counted in any area's word budget.
    - `finalize_chapter(chapter_number=1, title, auto_fix=true)`; patch
-     structured issues with `patch_chapter_part` instead of rewriting.
+     structured issues with `patch_chapter_part` instead of rewriting. A
+     missing or too-short closing blocks with `oneshot_closing_missing` /
+     `oneshot_closing_too_short`.
 5. Optional: only if the user asks, one `grimorio-characters` call for 3-4
    pre-generated characters (`save_characters` / `create_character_lore`).
 6. **Blocking gate:** `check_oneshot(campaign)` must return `ready: true`.
