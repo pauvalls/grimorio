@@ -109,11 +109,6 @@ func writeBestiaryFile(t *testing.T, dir, campaign, content string) {
 	}
 }
 
-func writeQualityBestiary(t *testing.T, dir string) {
-	t.Helper()
-	writeBestiaryFile(t, dir, testCampaign, testLoboBlock+"\n"+testPeajeroBlock+"\n"+testPerroBlock)
-}
-
 func TestMonsterLibraryParseFindSearchAndActions(t *testing.T) {
 	dir := t.TempDir()
 	writeBestiaryFile(t, dir, "lib-campaign", "# Bestiario\n\n## Índice de Criaturas\n\n- Lobo flaco\n\n"+testLoboBlock+"\n"+testAguilaBlock)

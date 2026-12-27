@@ -2222,7 +2222,7 @@ func (s *HomebrewService) GenerateBackground(campaign string, opts BackgroundGen
 			return nil, fmt.Errorf("homebrew background %q already exists", name)
 		}
 	}
-	skills := []string{}
+	var skills []string
 	if len(opts.Skills) == 0 {
 		skills = s.generateBackgroundSkills(themeKey, opts.Concept)
 	} else {
@@ -2264,9 +2264,8 @@ func (s *HomebrewService) GenerateBackground(campaign string, opts BackgroundGen
 	if hasComplianceViolation(desc) || strings.TrimSpace(desc) == "" {
 		desc = fmt.Sprintf("%s is an original background rooted in %s themes.", name, themeKey)
 	}
-	featureDef := backgroundFeaturePool[0]
 	fh := stableStringHash(strings.ToLower("feature|" + themeKey + "|" + opts.Concept))
-	featureDef = backgroundFeaturePool[(int(fh)+s.rollTotal("1d20", 1))%len(backgroundFeaturePool)]
+	featureDef := backgroundFeaturePool[(int(fh)+s.rollTotal("1d20", 1))%len(backgroundFeaturePool)]
 	featureDesc := fmt.Sprintf(featureDef.Description, themeText)
 	if hasComplianceViolation(featureDesc) || strings.TrimSpace(featureDesc) == "" {
 		featureDesc = "You can rely on practical knowledge and old contacts to find shelter, supplies, and useful rumors in most settlements."
