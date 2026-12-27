@@ -41,6 +41,7 @@ func main() {
 			},
 			commands.NewValidateCommandWithEngines(defaultCampaignsDir()),
 			commands.NewLintChapterCommand(defaultCampaignsDir()),
+			commands.NewComplianceCommand(defaultCampaignsDir()),
 			campaign.NewCampaignCommand(),
 			func() *cli.Command {
 				cmd := update.NewUpdateCommand(version)

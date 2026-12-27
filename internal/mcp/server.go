@@ -185,6 +185,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	metricsService := services.NewMetricsService(cfg.OutputDir)
 	metricsHandlers := handlers.NewMetricsHandlers(metricsService)
 	architectConfigHandlers := handlers.NewArchitectConfigHandlers(cfg.OutputDir)
+	oneShotHandlers := handlers.NewOneShotHandlers(campaignService, validationEngine)
 	campaignHandlers := handlers.NewCampaignHandlers(campaignService)
 	chapterPartHandlers := handlers.NewChapterPartHandlers(campaignService, metricsService)
 	characterHandlers := handlers.NewCharacterHandlers(characterService)
@@ -269,6 +270,8 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	homebrewService := services.NewHomebrewService(cfg.OutputDir, playRoller)
 	homebrewService.LoadAll()
 	homebrewHandlers := handlers.NewHomebrewHandlers(homebrewService, rulesService)
+	complianceService := services.NewComplianceService(cfg.OutputDir)
+	complianceHandlers := handlers.NewComplianceHandlers(complianceService)
 	spellHandlers := handlers.NewSpellHandlers(spellService, homebrewService)
 	equipmentService := services.NewEquipmentService(sheetService, playStore)
 	itemHandlers := handlers.NewContentHandlers(equipmentService)
@@ -276,11 +279,12 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	// Register tools
 	// Campaign management
 	s.AddTool(mcp.NewTool("create_campaign",
-		mcp.WithDescription("Create a new campaign directory structure"),
+		mcp.WithDescription("Create a new campaign directory structure. Use mode=\"oneshot\" for a compact single-session adventure with one-shot budgets (5-8 areas, 1 chapter) and no session-zero scaffold."),
 		mcp.WithString("name", mcp.Required(), mcp.Description("Campaign name (kebab-case)"), mcp.Title("Campaign Name")),
 		mcp.WithString("title", mcp.Description("Campaign title")),
 		mcp.WithString("setting", mcp.Description("Brief setting description")),
 		mcp.WithString("template", mcp.Description("Campaign template preset: Urban Fantasy, Gothic Horror, Maritime Adventure, Dungeon Crawl, Political Intrigue")),
+		mcp.WithString("mode", mcp.Description("Generation mode: campaign (default) or oneshot")),
 	), campaignHandlers.HandleCreateCampaign())
 
 	s.AddTool(mcp.NewTool("save_chapter",
@@ -337,15 +341,21 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithNumber("chapter_number", mcp.Required(), mcp.Description("Chapter number")),
 	), chapterPartHandlers.HandleLintChapter())
 
+	s.AddTool(mcp.NewTool("check_oneshot",
+		mcp.WithDescription("Blocking readiness gate for one-shot campaigns: verifies oneshot mode, a single finalized chapters/chapter_01.md, one-shot budget lint, and consistency errors/criticals. Returns ready, issues and warnings."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+	), oneShotHandlers.HandleCheckOneShot())
+
 	s.AddTool(mcp.NewTool("architect_config_get",
-		mcp.WithDescription("Get per-campaign architect budgets (areas, words, subtraits) and phase model profiles. Pass phase to resolve the configured model for a generation phase."),
+		mcp.WithDescription("Get per-campaign architect mode, budgets (areas, words, subtraits) and phase model profiles. One-shot campaigns return the compact one-shot budgets."),
 		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithString("phase", mcp.Description("Optional generation phase (foundation, lore, setting-guide, introduction, outline, chapter, patch, gate, art, export) to resolve its model profile")),
 	), architectConfigHandlers.HandleGet())
 
 	s.AddTool(mcp.NewTool("architect_config_set",
-		mcp.WithDescription("Update per-campaign architect budgets and phase model profiles (non-zero fields merge; phase_models merges unless replace_models=true)"),
+		mcp.WithDescription("Update per-campaign architect mode, budgets and phase model profiles (non-zero fields merge; changing mode resets unspecified budgets to that mode's defaults; phase_models merges unless replace_models=true)"),
 		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
+		mcp.WithString("mode", mcp.Description("Generation mode: campaign or oneshot")),
 		mcp.WithString("session_language", mcp.Description("Session language")),
 		mcp.WithNumber("chapter_min_areas", mcp.Description("Minimum areas per chapter")),
 		mcp.WithNumber("chapter_max_areas", mcp.Description("Maximum areas per chapter")),
@@ -1907,9 +1917,15 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), playHandlers.HandleRandomEncounter())
 
 	s.AddTool(mcp.NewTool("homebrew_validate",
-		mcp.WithDescription("Validate campaign homebrew spells and classes against DMG balance/completeness rules"),
+		mcp.WithDescription("Validate campaign homebrew spells, classes, creatures, weapons and backgrounds against balance/completeness and SRD 5.2.1 legal compliance rules"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 	), homebrewHandlers.HandleHomebrewValidate())
+
+	s.AddTool(mcp.NewTool("compliance_check",
+		mcp.WithDescription("Check a campaign or path against the SRD 5.2.1 (CC-BY-4.0) content policy: protected terms, original-homebrew provenance and required attribution"),
+		mcp.WithString("campaign", mcp.Description("Campaign id to scan")),
+		mcp.WithString("path", mcp.Description("Arbitrary file or directory to scan (used when campaign is empty)")),
+	), complianceHandlers.HandleComplianceCheck())
 
 	// ------------------------------------------------------------------
 	// DMG optional mechanics & PHB rules reference
@@ -2022,8 +2038,43 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithNumber("hit_die", mcp.Description("Optional hit die override (6-12)")),
 	), homebrewHandlers.HandleGenerateClass())
 
+	s.AddTool(mcp.NewTool("generate_creature",
+		mcp.WithDescription("Generate an original, SRD 5.2.1-balanced homebrew creature for a challenge rating, persist it in homebrew/creatures.json and return the stat block"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Description("Optional explicit creature name (must be original, not a protected/SRD name)")),
+		mcp.WithNumber("cr", mcp.Description("Challenge rating 0-30 (default 1)")),
+		mcp.WithString("type", mcp.Description("aberration, beast, celestial, construct, dragon, elemental, fey, fiend, giant, humanoid, monstrosity, ooze, plant or undead")),
+		mcp.WithString("size", mcp.Description("Tiny, Small, Medium, Large, Huge or Gargantuan (default Medium)")),
+		mcp.WithString("theme", mcp.Description("Theme, e.g. fire, frost, shadow, storm, divine")),
+		mcp.WithString("concept", mcp.Description("Short concept, e.g. lava hound, clockwork sentinel")),
+		mcp.WithString("damage_type", mcp.Description("Damage type override (fire, cold, lightning, poison, necrotic, psychic, radiant, force, acid, thunder, bludgeoning, piercing, slashing)")),
+	), homebrewHandlers.HandleGenerateCreature())
+
+	s.AddTool(mcp.NewTool("generate_weapon",
+		mcp.WithDescription("Generate an original, SRD 5.2.1-balanced homebrew weapon, persist it in homebrew/weapons.json and return the weapon"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Description("Optional explicit weapon name (original, not an SRD weapon/armor/magic item name)")),
+		mcp.WithString("category", mcp.Description("simple or martial (default martial)")),
+		mcp.WithString("kind", mcp.Description("melee or ranged (default melee)")),
+		mcp.WithString("damage_dice", mcp.Description("Damage dice within category/kind bounds (e.g. 1d8, 2d6)")),
+		mcp.WithString("damage_type", mcp.Description("bludgeoning, piercing or slashing")),
+		mcp.WithString("theme", mcp.Description("Theme used for name and description")),
+		mcp.WithArray("properties", mcp.Description("Weapon properties (ammunition, finesse, heavy, light, loading, range, reach, thrown, two-handed, versatile)")),
+		mcp.WithString("mastery", mcp.Description("Mastery property: cleave, graze, nick, push, sap, slow, topple or vex")),
+	), homebrewHandlers.HandleGenerateWeapon())
+
+	s.AddTool(mcp.NewTool("generate_background",
+		mcp.WithDescription("Generate an original SRD 5.2.1-compatible homebrew background, persist it in homebrew/backgrounds.json and return it"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Description("Optional explicit background name (original)")),
+		mcp.WithString("concept", mcp.Description("Concept, e.g. lighthouse keeper, caravan guard")),
+		mcp.WithString("theme", mcp.Description("Theme, e.g. sea, road, forge, court")),
+		mcp.WithArray("skills", mcp.Description("Two skill keys (e.g. [insight, survival])")),
+		mcp.WithString("tool", mcp.Description("Tool proficiency (optional)")),
+	), homebrewHandlers.HandleGenerateBackground())
+
 	s.AddTool(mcp.NewTool("homebrew_list",
-		mcp.WithDescription("List homebrew spells and classes persisted for a campaign"),
+		mcp.WithDescription("List homebrew spells, classes, creatures, weapons and backgrounds persisted for a campaign"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 	), homebrewHandlers.HandleHomebrewList())
 

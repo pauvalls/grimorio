@@ -207,6 +207,13 @@ func parseAreasIntegration(md string) []Area {
 			}
 			contentLines = nil
 		} else if currentArea != nil {
+			if isTopLevelSectionHeading(line) {
+				currentArea.Content = strings.Join(contentLines, "\n")
+				areas = append(areas, *currentArea)
+				currentArea = nil
+				contentLines = nil
+				continue
+			}
 			contentLines = append(contentLines, line)
 		}
 	}

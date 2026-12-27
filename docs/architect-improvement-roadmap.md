@@ -37,7 +37,7 @@ volume and parallelize where safe.
 
 ### Non-goals
 
-- Reducing narrative quality or skipping semantic/WotC content gates.
+- Reducing narrative quality or skipping semantic/SRD content gates.
 - Replacing the MCP/Go stack or introducing a new orchestration framework.
 - Rewriting PDF/image generation internals (only parallelization integration points).
 - Changing campaign file layout in a breaking way; new files are additive and
@@ -50,7 +50,7 @@ volume and parallelize where safe.
 | F1 | `validate_canon` validates only caller-supplied `content`, `EntityReferences` and keyword rules; it does not scan campaign files or run consolidation analyzers | `internal/mcp/handlers/canon.go:145-181`; `internal/services/canon_service.go:274-352,457-469` | GATE 1 can approve contradictory documents; contradictions surface later as rewrites |
 | F2 | Deep analyzers only run in `CheckConsistency(scope=full)`; `LoreCoherence`, `EntityResolver`, `EventCanonizer`, etc. are invoked one at a time | `internal/services/validation_engine.go:160-232,1066-1080`; `internal/services/consolidation_adapter.go:64-110` | Early gates are weak; full checks are slower than needed |
 | F3 | Each `validateX` helper calls `RunAnalyzer`, which re-loads every campaign markdown file | `internal/services/consolidation_adapter.go:64-77`; `internal/services/validation_engine.go:1113-1125` and sibling helpers | O(analyzers × files) I/O per `check_consistency full` call |
-| F4 | `scope=wotc` is advertised in prompt/skill/server schema but `ConsistencyScope` only defines `full` and `lore_only`; `CheckConsistency` silently skips the WotC branch for unknown scopes | `agents/grimorio-architect.md:152`; `skills/grimorio-architect/SKILL.md:332`; `internal/domain/canon.go:239-244`; `internal/services/validation_engine.go:160`; `internal/mcp/server.go:502-505` | Check reports are misleading; WotC checks can be skipped |
+| F4 | `scope=wotc` is advertised in prompt/skill/server schema but `ConsistencyScope` only defines `full` and `lore_only`; `CheckConsistency` silently skips the SRD branch for unknown scopes | `agents/grimorio-architect.md:152`; `skills/grimorio-architect/SKILL.md:332`; `internal/domain/canon.go:239-244`; `internal/services/validation_engine.go:160`; `internal/mcp/server.go:502-505` | Check reports are misleading; SRD checks can be skipped |
 | F5 | `SaveChapterPart` rewrites a part, then re-reads all parts to compute stats and context; `FinalizeChapter` re-assembles everything | `internal/services/chapter_parts.go:69-100,198-264` | O(parts²) work per chapter; every micro-fix pays full draft cost |
 | F6 | `FinalizeChapter` only runs `ValidateAreaMarkdown`; no deterministic checks for H1s, links, spoilers, dates, sub-traits or Faction Tracker consistency | `internal/services/chapter_parts.go:104-140`; `internal/validators/area.go:46-167` | Mechanical errors reach the LLM gate and cause extra rounds |
 | F7 | No patch/replace-section tool; fixing one line resends the whole part; all `save_*` tools accept full `content` inline | `internal/mcp/handlers/chapter_parts.go:24-56`; `internal/mcp/server.go:260-280`; `internal/mcp/handlers/campaign.go:111-292` | Slow model output and tool payloads; invites shell surgery |
@@ -140,8 +140,8 @@ state path `<campaign>/state/run_metrics.jsonl`, docs.
 **Tasks:**
 
 1. **Scopes:** add `ConsistencyScopeWotc` and implement `wotc` branch, or remove the
-   scope from prompt/skill/schema and map WotC checks under `full`. Prefer adding the
-   enum and validating unknown scopes with a clear error; `wotc` runs chapter/WotC
+   scope from prompt/skill/schema and map SRD checks under `full`. Prefer adding the
+   enum and validating unknown scopes with a clear error; `wotc` runs chapter/SRD
    format checks only, `full` runs everything.
 2. **Prologue flag:** thread `is_prologue` (or infer `chapter_number == 0` as the
    existing code does) through handler -> service -> validation; document one
@@ -489,7 +489,7 @@ Output includes `changed`, `bytes`, `hash`, `validation`, `issues`.
 | Scope | Behavior |
 |---|---|
 | `lore_only` | Lore/timeline/entity text checks on loaded files |
-| `wotc` | Chapter/WotC format checks on loaded chapter files |
+| `wotc` | Chapter/SRD format checks on loaded chapter files |
 | `full` | All checks above + integration + consolidation analyzers, each loading the campaign files once |
 
 ## 9. Metrics, baseline and targets
@@ -522,7 +522,7 @@ Measure before and after (M0 records baseline):
 
 ## 11. Open decisions (defaults proposed)
 
-1. **WotC scope:** default proposal is add `ConsistencyScopeWotc`; fallback is map WotC
+1. **SRD scope:** default proposal is add `ConsistencyScopeWotc`; fallback is map SRD
    checks under `full` and remove the scope from prompts. Pick one before M0 coding.
 2. **Area word budget:** current docs conflict (50-400 vs 150-600). Default proposal:
    choose 50-400 for chapter parts and keep prologue rules separate; update all prompts/tests.
@@ -559,7 +559,7 @@ Implemented:
 - **WS3 Real gate:** `campaign_brief` + cached `CanonBrief`; `validate_canon` files mode with
   structured issues, auto-fix whitelist, forbidden terms, timeline drift, broken links, H1 checks,
   level-gated spoilers; `CheckConsistency` reuses one loaded file snapshot across analyzers;
-  WotC checks scan `chapters/` as well as legacy `areas/`.
+  SRD checks scan `chapters/` as well as legacy `areas/`.
 - **WS4/WS5 Chapter engine:** `draft.json` incremental manifest, per-part validation, `content_path`,
   `patch_chapter_part` edits/section replacement, structured `ChapterValidationError`, deterministic
   area/link/backtick/sub-trait checks, finalize warnings without failing on non-blocking findings.

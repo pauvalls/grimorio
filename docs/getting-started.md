@@ -51,7 +51,7 @@ The `grimorio-architect` agent will first ask you to pick your language (English
 
 Then it generates everything automatically:
 - Lore, NPCs, bestiary, encounters, maps
-- Acts with numbered areas (WotC format)
+- Acts with numbered areas (SRD format)
 - AI-generated cover art and illustrations (cached automatically)
 - Procedural battle maps (detailed PNG rendered in Go)
 - Professional PDF (D&D-styled layout)
@@ -59,6 +59,30 @@ Then it generates everything automatically:
 ### Campaign Templates
 
 You can also pre-fill the answers with a template: Urban Fantasy, Gothic Horror, Maritime Adventure, Dungeon Crawl, or Political Intrigue. The template sets sensible defaults for tone, level range, and game mode.
+
+### One-Shot Mode
+
+Answer "one-shot" (or "one session") at intake and Grimorio switches to the
+compact one-shot mode (`create_campaign(..., mode="oneshot")`):
+
+- **One self-contained chapter** (`chapters/chapter_01.md`): 5-8 areas, 100-300
+  words per area, 1200-3500 words total.
+- **Inline cast**: NPCs, compact creature stat blocks, encounters, clues and
+  treasure live in that chapter — no separate bestiary, NPC, encounter, quest
+  or appendix files.
+- **Proper closure**: the chapter ends after the areas with a level-2 closing
+  section (`## Closing` / `## Cierre`, >=100 words) covering resolution
+  (success/partial/failure), consequences, rewards & advancement and an
+  epilogue. `finalize_chapter` and `check_oneshot` reject a missing or too-short
+  closing.
+- **Optional pre-gens**: only generated if you ask for them.
+- **One blocking gate**: `check_oneshot` must report `ready: true`; then export
+  to PDF, Markdown or EPUB as usual.
+
+No world bible (introduction, setting guide, lore), name pools, prologue, extra
+chapters, backgrounds, art batch, maps, random tables, handouts, consolidation
+or health dashboard are generated in one-shot mode. Full details in the
+[One-Shot Mode Roadmap](oneshot-mode-roadmap.md).
 
 ## Story Brief Template
 
@@ -91,12 +115,16 @@ grimorio validate --scope=all my-campaign
 ```
 
 The CLI runs 17 rules (lore integrity, narrative-state parity, faction
-reputation, WotC format) and prints a PASS/WARN/FAIL summary. Exit
+reputation, SRD format) and prints a PASS/WARN/FAIL summary. Exit
 code is 0 when clean, 1 when there are errors, 2 on usage problems.
 
 ```bash
-# Just the WotC rules
+# Just the SRD format rules (legacy alias)
 grimorio validate --scope=wotc my-campaign
+
+# SRD 5.2.1 legal compliance only
+grimorio validate --scope=srd my-campaign
+grimorio compliance my-campaign      # full compliance report (protected terms + attribution)
 
 # Machine-readable output for CI / scripts
 grimorio validate --scope=all --json my-campaign > report.json
@@ -131,7 +159,7 @@ The dashboard measures:
 | **Canon Completeness** | Are all referenced entities defined? |
 | **Narrative Coherence** | Are timeline + decisions consistent? |
 | **Faction Balance** | Are factions distributed sensibly? |
-| **WotC Compliance** | Do areas/hooks/box text meet WotC format? |
+| **SRD Compliance** | Do areas/hooks/box text meet SRD format? |
 | **Hook Coverage** | Are there enough character hooks per area? |
 
 ## Image Generation Cache
@@ -205,7 +233,7 @@ El agente `grimorio-architect` primero te preguntará el idioma (inglés o espa�
 
 Luego genera todo automáticamente:
 - Trasfondo, NPCs, bestiario, encuentros, mapas
-- Actos con áreas numeradas (formato WotC)
+- Actos con áreas numeradas (formato SRD)
 - Portada e ilustraciones generadas por IA (cacheadas automáticamente)
 - Mapas de batalla procedimentales (PNG detallados renderizados en Go)
 - PDF profesional (estilo D&D)
@@ -213,6 +241,30 @@ Luego genera todo automáticamente:
 ### Templates de Campaña
 
 También podés pre-rellenar las respuestas con un template: Urban Fantasy, Gothic Horror, Maritime Adventure, Dungeon Crawl o Political Intrigue. El template setea defaults razonables para tono, rango de nivel y modo de juego.
+
+### Modo One-Shot
+
+Si respondés "one-shot" (o "una sesión") en el intake, Grimorio cambia al modo
+one-shot compacto (`create_campaign(..., mode="oneshot")`):
+
+- **Un solo capítulo autocontenido** (`chapters/chapter_01.md`): 5-8 áreas,
+  100-300 palabras por área, 1200-3500 palabras en total.
+- **Elenco inline**: NPCs, stat blocks compactos de criaturas, encuentros,
+  pistas y tesoro viven en ese capítulo — sin archivos separados de bestiario,
+  NPCs, encuentros, quests ni apéndices.
+- **Cierre real**: el capítulo termina después de las áreas con una sección de
+  cierre de nivel 2 (`## Cierre` / `## Closing`, >=100 palabras) que cubre
+  resolución (éxito/parcial/fracaso), consecuencias, recompensas y avance, y
+  epílogo. `finalize_chapter` y `check_oneshot` rechazan un cierre ausente o
+  demasiado corto.
+- **PJs pre-generados opcionales**: solo si los pedís.
+- **Un gate bloqueante**: `check_oneshot` debe devolver `ready: true`; después
+  exportás a PDF, Markdown o EPUB como siempre.
+
+En modo one-shot no se generan biblia del mundo (introducción, guía de
+ambientación, lore), pools de nombres, prólogo, capítulos extra, trasfondos,
+batch de arte, mapas, tablas aleatorias, handouts, consolidación ni health
+dashboard. Detalles completos en el [Roadmap de Modo One-Shot](oneshot-mode-roadmap.md).
 
 ## Plantilla de Brief de Historia
 
@@ -245,13 +297,17 @@ grimorio validate --scope=all mi-campana
 ```
 
 El CLI corre 17 reglas (lore integrity, narrative-state parity, faction
-reputation, formato WotC) e imprime un resumen PASS/WARN/FAIL. El exit
+reputation, formato SRD) e imprime un resumen PASS/WARN/FAIL. El exit
 code es 0 cuando está limpio, 1 cuando hay errores, 2 en problemas de
 uso.
 
 ```bash
-# Solo las reglas WotC
+# Solo reglas de formato SRD (alias legado)
 grimorio validate --scope=wotc mi-campana
+
+# Solo cumplimiento legal SRD 5.2.1
+grimorio validate --scope=srd mi-campana
+grimorio compliance mi-campana       # reporte completo (términos protegidos + atribución)
 
 # Output machine-readable para CI / scripts
 grimorio validate --scope=all --json mi-campana > report.json
@@ -286,7 +342,7 @@ El dashboard mide:
 | **Canon Completeness** | ¿Están definidas todas las entidades referenciadas? |
 | **Narrative Coherence** | ¿Son consistentes timeline + decisiones? |
 | **Faction Balance** | ¿Están las facciones distribuidas razonablemente? |
-| **WotC Compliance** | ¿Cumplen las áreas/hooks/box text el formato WotC? |
+| **SRD Compliance** | ¿Cumplen las áreas/hooks/box text el formato SRD? |
 | **Hook Coverage** | ¿Hay suficientes hooks de personaje por área? |
 
 ## Caché de Generación de Imágenes

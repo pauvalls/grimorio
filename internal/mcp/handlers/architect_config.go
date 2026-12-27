@@ -21,6 +21,7 @@ func NewArchitectConfigHandlers(baseDir string) *ArchitectConfigHandlers {
 
 func parseArchitectConfigUpdate(args map[string]any) services.ArchitectConfig {
 	update := services.ArchitectConfig{
+		Mode:            getStringArg(args, "mode"),
 		SessionLanguage: getStringArg(args, "session_language"),
 		ChapterMinAreas: getIntArg(args, "chapter_min_areas"),
 		ChapterMaxAreas: getIntArg(args, "chapter_max_areas"),

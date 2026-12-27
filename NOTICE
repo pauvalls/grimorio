@@ -1,0 +1,27 @@
+Grimorio — SRD & Content License Notice
+======================================
+
+Grimorio's source code is licensed under the Mozilla Public License 2.0
+(see LICENSE).
+
+Rules and reference content generated or embedded by Grimorio are limited to
+the System Reference Document 5.2.1 (and the compatible SRD 5.1 dataset) plus
+original homebrew content. The SRD is provided by Wizards of the Coast LLC
+under the Creative Commons Attribution 4.0 International License (CC-BY-4.0).
+
+Required attribution statement:
+
+This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+SRD 5.1 material (used by the embedded spell/class/item dataset) is also
+available under CC-BY-4.0. Generated homebrew content is original work owned
+by its author, marked with `source: original-homebrew`.
+
+Works produced with Grimorio may state they are "compatible with fifth
+edition" or "5E compatible". They must not use Wizards of the Coast product
+identity, official adventure/setting names, protected monsters or named
+characters, or text copied from commercial rulebooks outside the SRD.
+
+The deterministic compliance checker lives in `internal/compliance` and is
+exposed through `grimorio compliance`, `grimorio validate --scope=srd`, the
+`compliance_check` MCP tool and `homebrew_validate`.

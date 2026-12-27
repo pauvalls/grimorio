@@ -44,6 +44,9 @@ jobs:
     - name: Run tests
       run: go test -v -race -coverprofile=coverage.out $(go list ./... | grep -vE '^github.com/pauvalls/grimorio/(cmd|scripts|internal/repository/mocks)')
 
+    - name: SRD compliance gate
+      run: go run ./cmd/grimorio compliance --repo .
+
     - name: Check coverage
       run: |
         go tool cover -func=coverage.out | tee coverage.txt

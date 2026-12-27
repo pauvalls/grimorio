@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/pauvalls/grimorio/internal/compliance"
 )
 
 // MarkdownExporter concatenates campaign markdown files in canonical order.
@@ -75,6 +77,7 @@ func (e *MarkdownExporter) Export(ctx context.Context, campaignDir, title string
 
 	outputPath := filepath.Join(campaignDir, "campaign.md")
 	output := strings.Join(parts, "\n\n---\n\n")
+	output += "\n\n## License & Attribution\n\n" + compliance.SRDAttribution
 	if err := os.WriteFile(outputPath, []byte(output), 0644); err != nil {
 		return "", fmt.Errorf("failed to write markdown export: %w", err)
 	}

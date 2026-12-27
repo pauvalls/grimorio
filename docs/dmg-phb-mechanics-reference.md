@@ -1,12 +1,11 @@
 # DMG & PHB Mechanics Reference (Grimorio)
 
-This document maps the optional *Dungeon Master's Guide (2014)* and *Player's
-Handbook* mechanics that Grimorio's play engine implements, and notes which
-ones remain manual table rulings. Sources used as open-source adapted
-references:
+This document maps the mechanics that Grimorio's play engine implements on top
+of the SRD 5.2.1 rules (<https://dndbeyond.com/srd>, CC-BY-4.0), including
+original optional rules compatible with fifth edition, and notes which ones
+remain manual table rulings.
 
-- `adventures/Dungeon Master's Guide (2014).md` (local adapted copy)
-- <https://5e.tools/book.html#phb> (open-source adapted PHB)
+Attribution: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 ## Implemented with server-side tools
 
@@ -61,7 +60,7 @@ references:
 ## Complete SRD classes & spells (embedded, open-source adapted)
 
 The `internal/rules5e/data/` package embeds the complete 5e SRD dataset adapted from the
-open-source 5e SRD (via the Open5e API, `wotc-srd` document; SRD 5.1 OGL):
+SRD 5.1/5.2.1 dataset adapted via the Open5e API (`wotc-srd` document; SRD 5.1, CC-BY-4.0):
 
 - **319 spells** (levels 0–9) with school, class lists, casting time, range, components,
   material, duration, concentration/ritual flags, full description and upcast text.

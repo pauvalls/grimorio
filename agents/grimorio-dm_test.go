@@ -84,7 +84,7 @@ func TestDMAgentDocumentsLivePlayAndDMGTools(t *testing.T) {
 		"live_checkpoint_restore", "player_sheet_get", "player_party_status", "live_handout",
 		"session_artifacts", "inspiration_award", "combat_morale_check", "madness_roll",
 		"weather_roll", "chase_complication", "rule_lookup",
-		"class_info", "spell_lookup", "generate_spell", "generate_class",
+		"class_info", "spell_lookup", "generate_spell", "generate_class", "generate_creature", "generate_weapon", "generate_background", "compliance_check",
 		"homebrew_list", "spell_add", "cast_spell", "subclass_select",
 		"prepare_spells", "session_briefing",
 		"combat_multiattack", "combat_opportunity_attack",

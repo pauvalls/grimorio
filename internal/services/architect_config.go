@@ -6,11 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/pauvalls/grimorio/internal/domain"
 )
 
 // ArchitectConfig stores per-campaign generation budgets and phase model
 // profiles. Zero values are normalized to documented defaults.
 type ArchitectConfig struct {
+	Mode            string            `json:"mode,omitempty"`
 	SessionLanguage string            `json:"session_language,omitempty"`
 	ChapterMinAreas int               `json:"chapter_min_areas,omitempty"`
 	ChapterMaxAreas int               `json:"chapter_max_areas,omitempty"`
@@ -23,9 +26,10 @@ type ArchitectConfig struct {
 	OutlineRequired bool              `json:"outline_required,omitempty"`
 }
 
-// DefaultArchitectConfig returns the normative defaults.
+// DefaultArchitectConfig returns the normative defaults for full campaigns.
 func DefaultArchitectConfig() ArchitectConfig {
 	return ArchitectConfig{
+		Mode:            domain.ModeCampaign,
 		ChapterMinAreas: 7,
 		ChapterMaxAreas: 15,
 		AreaMinWords:    150,
@@ -38,9 +42,51 @@ func DefaultArchitectConfig() ArchitectConfig {
 	}
 }
 
-// Normalize fills zero/invalid fields with defaults.
+// DefaultOneShotArchitectConfig returns the compact one-shot defaults: a single
+// short chapter with 5-8 areas, 100-300 words per area and 1200-3500 words total.
+func DefaultOneShotArchitectConfig() ArchitectConfig {
+	return ArchitectConfig{
+		Mode:            domain.ModeOneShot,
+		ChapterMinAreas: 5,
+		ChapterMaxAreas: 8,
+		AreaMinWords:    100,
+		AreaMaxWords:    300,
+		ChapterMinWords: 1200,
+		ChapterMaxWords: 3500,
+		MinSubtraits:    1,
+		OutlineRequired: true,
+		PhaseModels:     map[string]string{},
+	}
+}
+
+// DefaultArchitectConfigForMode returns the normative defaults for a mode.
+func DefaultArchitectConfigForMode(mode string) ArchitectConfig {
+	normalized, err := domain.NormalizeMode(mode)
+	if err == nil && normalized == domain.ModeOneShot {
+		return DefaultOneShotArchitectConfig()
+	}
+	return DefaultArchitectConfig()
+}
+
+// NormalizeMode returns the canonical mode value, defaulting unknown/empty
+// values to campaign mode.
+func (c ArchitectConfig) NormalizeMode() string {
+	normalized, err := domain.NormalizeMode(c.Mode)
+	if err != nil {
+		return domain.ModeCampaign
+	}
+	return normalized
+}
+
+// IsOneShot reports whether the config targets the one-shot profile.
+func (c ArchitectConfig) IsOneShot() bool {
+	return c.NormalizeMode() == domain.ModeOneShot
+}
+
+// Normalize fills zero/invalid fields with defaults for the configured mode.
 func (c ArchitectConfig) Normalize() ArchitectConfig {
-	d := DefaultArchitectConfig()
+	c.Mode = c.NormalizeMode()
+	d := DefaultArchitectConfigForMode(c.Mode)
 	if c.ChapterMinAreas <= 0 {
 		c.ChapterMinAreas = d.ChapterMinAreas
 	}
@@ -101,7 +147,7 @@ func LoadArchitectConfig(baseDir, campaignID string) (ArchitectConfig, error) {
 		}
 		return DefaultArchitectConfig(), err
 	}
-	cfg := DefaultArchitectConfig()
+	cfg := ArchitectConfig{}
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return DefaultArchitectConfig(), fmt.Errorf("invalid architect config: %w", err)
 	}
@@ -137,6 +183,22 @@ func SetArchitectConfig(baseDir, campaignID string, update ArchitectConfig, repl
 	cfg, err := LoadArchitectConfig(baseDir, campaignID)
 	if err != nil {
 		return cfg, err
+	}
+	if strings.TrimSpace(update.Mode) != "" {
+		mode, merr := domain.NormalizeMode(update.Mode)
+		if merr != nil {
+			return cfg, merr
+		}
+		if mode != cfg.NormalizeMode() {
+			// Switching mode resets unspecified budgets to the new mode's
+			// defaults while preserving language and model profiles.
+			prevLang := cfg.SessionLanguage
+			prevModels := cfg.PhaseModels
+			cfg = DefaultArchitectConfigForMode(mode)
+			cfg.SessionLanguage = prevLang
+			cfg.PhaseModels = prevModels
+		}
+		cfg.Mode = mode
 	}
 	if update.SessionLanguage != "" {
 		cfg.SessionLanguage = update.SessionLanguage

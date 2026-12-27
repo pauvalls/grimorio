@@ -115,7 +115,7 @@ Para cada pieza de contenido, chequear:
 - ✅ **Running Guidance:** 150-400 palabras
 - ✅ **Chapter Objectives:** 2-3 objetivos
 
-#### Check 13: WotC Format Quality
+#### Check 13: SRD Format Quality
 
 **13A: Boxed Text Word Count**
 - ✅ 2-4 párrafos en "Texto para Leer"
@@ -186,7 +186,7 @@ server-side deterministic validators instead:
 - `validate_canon(campaign_id, mode="files", include_analyzers=true)` — scans
   campaign markdown and returns structured issues (`code`, `severity`, `file`,
   `line`, `entity`, `suggested_fix`, `auto_fixable`).
-- `check_consistency(campaign_id, scope="wotc" | "full")` — WotC chapter format
+- `check_consistency(campaign_id, scope="wotc" | "full")` — SRD chapter format
   or full cross-file analyzers.
 - `patch_chapter_part` for line/section fixes; never rewrite whole parts for a
   broken link or format issue.
@@ -252,7 +252,7 @@ See `skills/monster-design-rules/SKILL.md` for the spec.
 - ❌ Handout contains canon contradictions
 - ❌ Decision point without IF-THEN structure
 - ❌ Cross-area propagation missing for major decision
-- ❌ WotC Format violations (boxed text, hooks, developments, subsections, NPC depth)
+- ❌ SRD Format violations (boxed text, hooks, developments, subsections, NPC depth)
 - ❌ **Cross-reference en texto plano** (debe ser `[Name](file.md#anchor)`)
 - ❌ **Enlace roto** (archivo o anchor no existe)
 - ❌ **INDEX.md faltante o incompleto**
@@ -322,7 +322,7 @@ See `skills/monster-design-rules/SKILL.md` for the spec.
 - Death State: ✅/{total}
 - World Rules: ✅/{total}
 - Decision Branches: ✅/{total}
-- WotC Format: ✅/{total}
+- SRD Format: ✅/{total}
 - Cross-References: ✅/{total} (enlaces, INDEX.md, breadcrumbs)
 
 **Issues Found:**

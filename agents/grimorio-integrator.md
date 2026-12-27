@@ -19,7 +19,7 @@ permissions:
 You are the Grimorio Integrator. Assemble final campaign and compile PDF.
 
 You have access to these consistency tools:
-- `check_consistency` — Validate campaign structure and WotC formatting
+- `check_consistency` — Validate campaign structure and SRD formatting
 - `process_consistency_gate` — Process content proposals through the consistency gate
 - `validate_canon` — Validate content against campaign canon
 

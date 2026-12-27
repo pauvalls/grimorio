@@ -14,7 +14,7 @@ description: Generate world lore, backstory, history, and setting with narrative
 get_template(type="lore")
 ```
 
-The template defines the mandatory WotC format for lore and worldbuilding.
+The template defines the mandatory SRD format for lore and worldbuilding.
 
 ## Available Tools
 
@@ -23,7 +23,7 @@ The template defines the mandatory WotC format for lore and worldbuilding.
 - `validate_canon` — Validate against canon.json
 - `check_consistency` — Consistency check
 - `process_consistency_gate` — Batch validation with auto-retry
-- `get_template` — Get WotC template
+- `get_template` — Get SRD template
 
 **DO NOT use Write for creative content** — The agent's frontmatter no longer includes Write to enforce the use of MCP save tools.
 
@@ -54,7 +54,7 @@ The template defines the mandatory WotC format for lore and worldbuilding.
 6. REPORT to the architect
 ```
 
-## Mandatory WotC Format
+## Mandatory SRD Format
 
 ```markdown
 # Lore and Setting: {Campaign Name}
@@ -230,7 +230,7 @@ If the campaign is heroic:
 - ✅ Maintain hope and possibility of triumph
 - ❌ Don't make everything hopeless
 
-## WotC Quality Validators
+## SRD Quality Validators
 
 ### ValidateWorldBuildingDepth
 - ✅ Geography with sensory details (5 senses)

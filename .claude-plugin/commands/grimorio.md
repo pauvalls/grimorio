@@ -32,7 +32,31 @@ Default to `en` if the user skips. Store as `session_language`.
 
 ---
 
-## 2. Workflow (5 Macro-Phases, chapter-sequential)
+## 1.1 One-Shot Fast Path (Type = one-shot)
+
+For a one-shot, do NOT run the 5-macro-phase campaign pipeline. Ask only
+language + idea, level and tone, then:
+
+```
+- create_campaign(name, setting, title, mode="oneshot")   # 5-8 areas, 1200-3500 words, chapter 1 only
+- generate_adventure_bible(...)                            # short brief; no name pools/foundation prose
+- save_chapter_outline(chapter_number=1, areas=[5-8], ...)
+- one grimorio-chapters subagent: opener + areas-1 + closing LAST after the
+  areas (inline NPCs, creatures, encounters, clues, treasure; closing has
+  resolution, consequences, rewards/XP and epilogue, >=100 words)
+- finalize_chapter(chapter_number=1, auto_fix=true)
+- check_oneshot(campaign)                                  # BLOCKING: ready=true
+- export_campaign(format="pdf"|"markdown"|"epub")
+```
+
+Skip for one-shots: introduction, setting guide, lore, prologue, chapters 2+,
+separate NPC/bestiary/encounter/quest/appendices/background files, art batch,
+maps/dividers, random tables, handouts, treasure tables, consolidation, health
+dashboard, session prep and flowchart.
+
+---
+
+## 2. Workflow (5 Macro-Phases, chapter-sequential — full campaigns)
 
 The campaign is built in 5 macro-phases. Each macro-phase has BLOCKING gates.
 Report progress to the user after each macro-phase.
@@ -94,6 +118,7 @@ resolve.
 
 ```
 - grimorio validate {name} --scope=all (BLOCKING CLI gate)
+- compliance_check(campaign="{name}") (BLOCKING SRD 5.2.1 legal gate)
 - export_campaign --format=pdf (default) | --format=markdown | --format=epub
 - generate_session_prep + generate_flowchart (optional)
 - Final report to user
@@ -108,9 +133,10 @@ resolve.
 | **Creation** | `create_campaign`, `generate_adventure_bible`, `generate_names` |
 | **Save** | `save_introduction`, `save_setting_guide`, `save_lore`, `save_chapter`, `save_npcs`, `save_bestiary`, `save_encounters`, `save_maps`, `save_quests`, `save_characters`, `save_appendices` |
 | **Assets** | `generate_image`, `generate_map`, `generate_divider`, `generate_flowchart`, `generate_random_tables`, `generate_handouts`, `generate_treasure`, `generate_session_prep` |
-| **Validation** | `validate_canon`, `check_consistency`, `process_consistency_gate`, `evaluate_consequences` |
+| **Validation** | `validate_canon`, `check_consistency`, `compliance_check`, `homebrew_validate`, `process_consistency_gate`, `evaluate_consequences` |
 | **State** | `update_narrative_state`, `update_faction_reputation`, `update_quest_status` |
-| **Quality (v5.0)** | `campaign_health_dashboard`, `export_campaign` |
+| **Quality (v5.0)** | `campaign_health_dashboard`, `export_campaign`, `check_oneshot` |
+| **Homebrew (legal)** | `generate_spell`, `generate_class`, `generate_creature`, `generate_weapon`, `generate_background`, `homebrew_list` |
 | **Compilation** | `compile_pdf` |
 
 ---
@@ -137,7 +163,7 @@ After all gates pass and export completes, report:
 **Validation:**
 - `grimorio validate --scope=all`: PASSED
 - Campaign Health: {X}/100
-- WotC: PASSED
+- SRD compliance: PASSED
 
 **Status:** ✅ Success
 ```

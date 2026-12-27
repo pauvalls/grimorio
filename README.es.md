@@ -3,7 +3,7 @@
 **Generador de campañas y one-shots de D&D 5e con IA para OpenCode.**
 
 Convierte una idea en un libro de aventuras listo para imprimir: trasfondo, NPCs, bestiario,
-encuentros, mapas, arte de portada y un PDF con estilo WotC. Funciona como servidor MCP, así que las
+encuentros, mapas, arte de portada y un PDF con estilo SRD. Funciona como servidor MCP, así que las
 mismas herramientas están disponibles desde cualquier agente que pueda llamar a MCP.
 
 **[English](README.md) · [Español](README.es.md)**
@@ -52,6 +52,13 @@ El arquitecto pregunta el idioma, luego seis cosas (nombre, one-shot o campaña,
 tono, duración) y genera la campaña capítulo por capítulo. Todo queda en
 `~/campaigns/<nombre-campaña>/` y termina en un PDF.
 
+**Modo one-shot** — si elegís one-shot en el intake, Grimorio cambia a un camino compacto para una
+sola sesión: un capítulo autocontenido (5-8 áreas, 1200-3500 palabras) con NPCs, criaturas,
+encuentros, pistas y tesoro inline, cierre después de las áreas con resolución/consecuencias/
+recompensas/epílogo (>=100 palabras), PJs pre-generados opcionales y un gate `check_oneshot` antes
+de exportar. Sin biblia del mundo, prólogo, capítulos extra, apéndices, batch de arte ni fase de
+consolidación. Ver el [Roadmap de Modo One-Shot](docs/oneshot-mode-roadmap.md).
+
 **Dirigir una sesión en vivo** — cambia al agente `grimorio-dm` dentro del directorio de la campaña.
 Carga canon, áreas, NPCs y bestiario, lleva el estado de la sesión, oculta HP/CA de los enemigos y
 mantiene la narración coherente entre sesiones. Narración por voz local opcional con Piper TTS.
@@ -59,7 +66,7 @@ mantiene la narración coherente entre sesiones. Narración por voz local opcion
 **Validar y exportar** — la validación es un comando CLI; el formato de salida es una tool MCP:
 
 ```bash
-grimorio validate sunken-city                  # consistencia + formato WotC + estructura
+grimorio validate sunken-city                  # consistencia + formato SRD + estructura
 grimorio validate sunken-city --json           # machine-readable, para CI
 grimorio campaign export sunken-city           # archivo tar.gz del directorio de campaña
 ```
@@ -121,6 +128,7 @@ con `sh -s -- --update`.
 | [Guía de desarrollo](docs/developer-guide.md) | Compilar, testear, lint, release |
 | [Migración v2 → v3](docs/migration-v2-to-v3.md) | Pasar campañas con `areas/` a `chapters/` |
 | [Changelog](CHANGELOG.md) | Historial de versiones |
+| [Roadmap de Cumplimiento SRD y Homebrew](docs/srd-compliance-roadmap.md) | Política legal SRD 5.2.1, check de cumplimiento, generadores homebrew y roadmap de juego de PC |
 
 ## Requisitos
 
@@ -162,5 +170,7 @@ Leer la [Guía de desarrollo](docs/developer-guide.md). Commits convencionales, 
 que verifican, y `make test` antes de abrir un PR.
 
 ## Licencia
+
+El contenido de reglas se limita al SRD 5.2.1 (CC-BY-4.0, <https://dndbeyond.com/srd>) y homebrew original; ver [NOTICE](NOTICE). El código está bajo [LICENSE](LICENSE).
 
 [LICENSE](LICENSE)

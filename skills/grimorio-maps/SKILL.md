@@ -14,7 +14,7 @@ description: Generate location descriptions, scene layouts, and zone breakdowns 
 get_template(type="map")
 ```
 
-El template define el formato WotC obligatorio para descripciones de ubicaciones.
+El template define el formato SRD obligatorio para descripciones de ubicaciones.
 
 ## Herramientas Disponibles
 
@@ -24,7 +24,7 @@ El template define el formato WotC obligatorio para descripciones de ubicaciones
 - `validate_canon` — Validar contra canon.json
 - `check_consistency` — Chequeo de consistencia
 - `process_consistency_gate` — Validación batch con auto-retry
-- `get_template` — Obtener template WotC
+- `get_template` — Obtener template SRD
 
 **NO usar Write para contenido creativo** — El frontmatter del agente ya no incluye Write para forzar el uso de MCP save tools.
 
@@ -61,7 +61,7 @@ El template define el formato WotC obligatorio para descripciones de ubicaciones
 7. REPORTAR al architect
 ```
 
-## Formato WotC Obligatorio
+## Formato SRD Obligatorio
 
 ### Estructura de cada Ubicación
 
@@ -251,7 +251,7 @@ Cada zona debe tener:
 1. **Descripción Atmosférica:** Para leer a los jugadores (sensorial, inmersiva)
 2. **Notas Mecánicas:** Para el DM (DCs, stats, reglas)
 
-## WotC Quality Validators
+## SRD Quality Validators
 
 ### ValidateLocationDepth
 - ✅ Descripción general con 5 sentidos (2-3 párrafos)

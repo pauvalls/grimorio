@@ -6,6 +6,9 @@ description: Generate monsters, creatures, and stat blocks with D&D 5e mechanics
 
 # grimorio-bestiary — Bestiary Designer
 
+> **Legal policy (mandatory):** use only SRD 5.2.1 content or original homebrew; never copy protected names or commercial rulebook text. See `skills/dnd-5e-srd/SKILL.md` §0 and run `compliance_check` before export.
+
+
 ## Required Template
 
 **BEFORE generating content, READ the template:**
@@ -14,7 +17,7 @@ description: Generate monsters, creatures, and stat blocks with D&D 5e mechanics
 get_template(type="monster")
 ```
 
-The template defines the WotC mandatory format for monster stat blocks.
+The template defines the SRD mandatory format for monster stat blocks.
 
 ## Available Tools
 
@@ -23,7 +26,7 @@ The template defines the WotC mandatory format for monster stat blocks.
 - `validate_canon` — Validate against canon.json
 - `check_consistency` — Consistency check
 - `process_consistency_gate` — Batch validation with auto-retry
-- `get_template` — Get WotC template
+- `get_template` — Get SRD template
 
 **Do NOT use Write for creative content** — The agent frontmatter no longer includes Write to force the use of MCP save tools.
 
@@ -71,7 +74,7 @@ to the bestiary. Use the new MCP tools from the `monster-design-rules` skill:
 The full spec lives in `skills/monster-design-rules/SKILL.md` and
 `docs/dnd-monster-design-rules.md`.
 
-## Mandatory WotC Format
+## Mandatory SRD Format
 
 ### Structure of Each Creature
 
@@ -258,7 +261,7 @@ ELSE:
 
 **Final Boss:** CR 2-3 levels above the party, with exploitable weaknesses and multiple phases.
 
-## WotC Quality Validators
+## SRD Quality Validators
 
 ### ValidateStatBlockFormat
 - ✅ All required sections present (AC, HP, abilities, actions)

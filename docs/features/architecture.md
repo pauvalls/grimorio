@@ -33,7 +33,7 @@ for deep dives see the linked docs.
 ├────────────────────────────────────────────────────────────────────┤
 │ internal/compiler/        Markdown → HTML → PDF pipeline            │
 │   v5.1.2: unique image dedup, advisory verify, no retry loop       │
-│ internal/validators/      WotC format validators (pure)             │
+│ internal/validators/      SRD format validators (pure)             │
 │ internal/cache/           LRU cache                                 │
 │ internal/tts/piper/       Piper TTS client                           │
 │ internal/raster/          Procedural PNG map/divider/flowchart renderer│
@@ -71,7 +71,7 @@ The MCP tools are documented in [MCP Tools](mcp-tools.md).
 ### `ValidationEngine`
 The single source of truth for campaign consistency. 17 rules across
 4 rule families: lore integrity, narrative-state parity, faction
-reputation, and WotC format.
+reputation, and SRD format.
 
 ### `ConsistencyReport`
 `json:"..."`-tagged report that doubles as the MCP `check_consistency`
@@ -123,7 +123,7 @@ Political Intrigue. Each preset defines tone, themes, level range,
 and suggested content structure.
 
 ### `BilingualValidators` (v5.1)
-All WotC format validators accept both Spanish and English markers.
+All SRD format validators accept both Spanish and English markers.
 `internal/validators/bilingual.go` provides `DetectLanguage()` and
 `BilingualPattern()` helpers. Regex patterns use `(ES|EN)` paired
 alternatives. Mixed-language detection rejects chapters that mix
@@ -166,7 +166,7 @@ the user leaves tone/themes empty.
 - Per-campaign files: `canon.json`, `narrative_state.json`,
   `areas/`, `npcs/`, `bestiary/`, `assets/`, `session-prep-*.md`.
 - The `examples/` directory contains a fully-fleshed reference
-  campaign (`la-hoja-de-vlad/`) used by the WotC consistency checks
+  campaign (`la-hoja-de-vlad/`) used by the SRD consistency checks
   and the [walkthroughs](../walkthroughs/la-hoja-de-vlad.md).
 
 ## Where to Read More
@@ -186,7 +186,7 @@ alternative at session start:
 - All skills, agents, and templates in `skills/`, `agents/`, and
   `internal/compiler/templates/` are written in English.
 - The `examples/la-hoja-de-vlad/` reference campaign stays in Spanish
-  on purpose — it's the WotC regression baseline.
+  on purpose — it's the SRD regression baseline.
 - The `grimorio-architect` agent prompts the user for language
   preference at the start of every campaign and passes the choice
   to all sub-agents via a `LANG:` preamble on each `delegate` call.

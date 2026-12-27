@@ -1,18 +1,40 @@
 ---
 name: D&D 5e Campaign Design & SRD
 version: "2.0.0"
-description: D&D 5e System Reference Document + official adventure design patterns, narrative coherence, encounter balance, and campaign structure for high-quality adventure generation.
+description: SRD 5.2.1 rules and original adventure design patterns, narrative coherence, encounter balance, and campaign structure for legal fifth-edition-compatible adventure generation.
 ---
 
 # D&D 5e Campaign Design Context
 
-## 1. Official Adventure Structure Patterns
+## 0. SRD-Only & Legal Content Policy (MANDATORY)
 
-Based on analysis of Wizards of the Coast official adventures (Waterdeep: Dragon Heist, Ghosts of Saltmarsh, Out of the Abyss, Curse of Strahd, Rise of Tiamat, Icewind Dale).
+Generate content ONLY from:
+
+1. **SRD 5.2.1** (<https://dndbeyond.com/srd>, CC-BY-4.0) — rules, classes, spells,
+   creatures, items, conditions and stat-block structure.
+2. **Original homebrew** created for this campaign via `generate_spell`,
+   `generate_class`, `generate_creature`, `generate_weapon`, `generate_background`
+   or original prose authored by the agent.
+
+Never use material outside the SRD: no product identity or trademarks from the
+publisher, no official adventure or campaign-setting names, no protected
+monsters or named villains excluded from the SRD, no text copied from
+commercial rulebooks or local copies of those books, and no protected
+trademark item or spell names. Mechanics may be labelled "compatible with
+fifth edition".
+
+Every generated campaign must pass `compliance_check` (or `grimorio validate
+--scope=srd`) before export. Exports must include the required attribution:
+
+This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+## 1. Adventure Structure Patterns (Original Design Guidance)
+
+These are generic structural patterns for original adventures compatible with the SRD 5.2.1. They describe craft structure only, not any published product.
 
 ### Pattern 1: Adventure Background (DM-Only)
 
-Every official campaign starts with a DM-only setup section BEFORE any player-facing content:
+A well-structured campaign starts with a DM-only setup section BEFORE any player-facing content:
 
 - **Timeline of Previous Events**: Chronological sequence explaining how the current situation came to be (last weeks/months/years)
 - **Storyline Summary**: 2-4 paragraphs for the DM showing the complete narrative arc from start to finish
@@ -62,9 +84,9 @@ This format is INVARIANT across adventures. Even in city adventures, when PCs ex
 
 Official campaigns don't treat NPCs as mere quest vectors. They build **NPC systems**:
 
-- **Companions** (OotA): 10+ pre-generated NPCs with personalities, hidden agendas, plot connections
-- **Faction Quest Chains** (WDH): 8 factions with tiered quests by level. Each faction has a contact, motivation, and 1 quest per tier
-- **Political Factions** (GoS): Traditionalists vs Loyalists with secret third faction. Agendas affect side quests and epilogue
+- **Companions**: 10+ pre-generated NPCs with personalities, hidden agendas and plot connections
+- **Faction Quest Chains**: several factions with tiered quests by level. Each faction has a contact, motivation and 1 quest per tier
+- **Political Factions**: rival blocs with a secret third faction whose agendas affect side quests and epilogue
 
 High-impact NPCs (villains, key allies) receive structured profiles: name, appearance, personality, motivation, secret, stats, roleplay notes.
 
@@ -74,16 +96,16 @@ Random tables aren't filler — they're **procedural content generators** the DM
 
 | Table Type | Example | Function |
 |---|---|---|
-| Travel Encounters | OotA: Random encounters by Underdark region | Sustain constant danger fantasy |
-| Rumors | GoS: Tavern rumor table | Give optional clues, red herrings |
-| Mood/Ambiance | GoS: Town mood table | Vary hub atmosphere |
-| Jobs/Quests | WDH: Faction missions | Provide between-chapter content |
-| Weather/Environment | OotA: Underdark travel conditions | Add mechanical variability |
+| Travel Encounters | Random encounters by region/biome | Sustain constant danger fantasy |
+| Rumors | Tavern/street rumor table | Give optional clues, red herrings |
+| Mood/Ambiance | Settlement mood table | Vary hub atmosphere |
+| Jobs/Quests | Faction missions | Provide between-chapter content |
+| Weather/Environment | Regional travel conditions | Add mechanical variability |
 | Treasure | All adventures: Treasure tables by CR | Standardize rewards |
 
 ### Pattern 6: Appendices as Asset Repositories
 
-20-30% of an official campaign lives in appendices:
+20-30% of a well-built campaign lives in appendices:
 
 - **New Magic Items**: Standard format with history, appearance, properties
 - **New Monsters**: Stat blocks with lore
@@ -413,19 +435,19 @@ Plant seeds for future plot points 2-3 sessions ahead. Every major revelation sh
 
 **Template updates are MANDATORY when:**
 - New content types are added (new markdown sections)
-- Official WotC format changes (e.g., new stat block layout)
+- Official SRD format changes (e.g., new stat block layout)
 - Coherence requirements demand new fields (e.g., "Prerequisites" in clues)
 - New game modes require new structures (e.g., "Downtime Activities")
 
 ---
 
-## 12. Key Lessons from Official Adventures
+## 12. Key Design Lessons (Original Guidance)
 
-| Adventure | What It Does Well | What Grimorio Should Copy |
+| Technique | What It Does Well | How Grimorio Applies It |
 |---|---|---|
-| **Curse of Strahd** | Coherent sandbox with omnipresent reactive villain | "Villain awareness" system tracking PC actions and generating responses |
-| **Out of the Abyss** | Madness escalation; random event tables affecting mood | Contextualized random tables matching campaign tone |
-| **Rise of Tiamat** | Faction scorecard with numerical loyalty tracking | `FactionReputation` domain model with change events |
-| **Waterdeep: Dragon Heist** | 4 villain variants, each changing the plot | "Seed" system that permutes campaign without breaking coherence |
-| **Icewind Dale: Rime of the Frostmaiden** | Chapter 0 with personalized PC hooks | `CharacterHook` generation connected to backgrounds |
-| **Candlekeep Mysteries** | Modular one-shots with self-contained consistency | One-shot template with narrative closure validation |
+| Reactive villain sandbox | Coherent sandbox with an omnipresent reactive villain | "Villain awareness" system tracking PC actions and generating responses |
+| Escalating tension tables | Madness/event tables that affect mood | Contextualized random tables matching campaign tone |
+| Faction scorecards | Numerical loyalty tracking | `FactionReputation` domain model with change events |
+| Villain variants | Permuting the plot without breaking coherence | "Seed" system that permutes the campaign |
+| Personalized hooks | Chapter 0 style hooks tied to PCs | `CharacterHook` generation connected to backgrounds |
+| Modular one-shots | Self-contained consistency | One-shot template with narrative closure validation |

@@ -174,6 +174,93 @@ func (h *HomebrewHandlers) HandleGenerateClass() server.ToolHandlerFunc {
 	}
 }
 
+// HandleGenerateCreature handles generate_creature.
+func (h *HomebrewHandlers) HandleGenerateCreature() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		cr := getFloatArg(args, "cr")
+		if cr == 0 {
+			cr = getFloatArg(args, "challenge_rating")
+		}
+		opts := services.CreatureGenOptions{
+			Name:       getStringArg(args, "name"),
+			Type:       getStringArg(args, "type"),
+			Size:       getStringArg(args, "size"),
+			Theme:      getStringArg(args, "theme"),
+			Concept:    getStringArg(args, "concept"),
+			DamageType: getStringArg(args, "damage_type"),
+			CR:         cr,
+		}
+		creature, err := h.hb.GenerateCreature(campaign, opts)
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(creature), nil
+	}
+}
+
+// HandleGenerateWeapon handles generate_weapon.
+func (h *HomebrewHandlers) HandleGenerateWeapon() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		opts := services.WeaponGenOptions{
+			Name:       getStringArg(args, "name"),
+			Category:   getStringArg(args, "category"),
+			Kind:       getStringArg(args, "kind"),
+			DamageDice: getStringArg(args, "damage_dice"),
+			DamageType: getStringArg(args, "damage_type"),
+			Theme:      getStringArg(args, "theme"),
+			Properties: getStringSliceArg(args, "properties"),
+			Mastery:    getStringArg(args, "mastery"),
+		}
+		weapon, err := h.hb.GenerateWeapon(campaign, opts)
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(weapon), nil
+	}
+}
+
+// HandleGenerateBackground handles generate_background.
+func (h *HomebrewHandlers) HandleGenerateBackground() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		opts := services.BackgroundGenOptions{
+			Name:    getStringArg(args, "name"),
+			Concept: getStringArg(args, "concept"),
+			Theme:   getStringArg(args, "theme"),
+			Skills:  getStringSliceArg(args, "skills"),
+			Tool:    getStringArg(args, "tool"),
+		}
+		bg, err := h.hb.GenerateBackground(campaign, opts)
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(bg), nil
+	}
+}
+
 // HandleHomebrewList handles homebrew_list.
 func (h *HomebrewHandlers) HandleHomebrewList() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {

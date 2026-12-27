@@ -2,9 +2,9 @@
 
 ## Overview / Descripción General
 
-Grimorio's PDF compiler converts your campaign markdown files into a professional, print-ready PDF with D&D-styled layouts inspired by Wizards of the Coast manuals.
+Grimorio's PDF compiler converts your campaign markdown files into a professional, print-ready PDF with fifth-edition-compatible layouts and print styling.
 
-El compilador PDF de Grimorio convierte tus archivos markdown de campaña en un PDF profesional, listo para imprimir, con diseños estilo D&D inspirados en los manuales de Wizards of the Coast.
+El compilador PDF de Grimorio convierte tus archivos markdown de campaña en un PDF profesional, listo para imprimir, con diseños y estilos compatibles con quinta edición.
 
 ---
 
@@ -15,7 +15,7 @@ El compilador PDF de Grimorio convierte tus archivos markdown de campaña en un 
 | Feature / Característica | Description / Descripción |
 |--------------------------|--------------------------|
 | **Two-Column Layout** | Professional D&D magazine-style layout / Diseño profesional tipo revista D&D |
-| **WotC-Style CSS** | Fonts (Cinzel, Lora), colors, borders inspired by official modules / Fuentes, colores, bordes inspirados en módulos oficiales |
+| **SRD-Style CSS** | Fonts (Cinzel, Lora), colors, borders inspired by official modules / Fuentes, colores, bordes inspirados en módulos oficiales |
 | **Table of Contents** | Hierarchical TOC with page references / TOC jerárquico con referencias de página |
 | **Cover Page** | Full-page cover with AI-generated art / Portada de página completa con arte de IA |
 | **Stat Blocks** | Professional monster/NPC stat block formatting / Formato profesional de estadísticas |
@@ -108,7 +108,7 @@ O con título personalizado:
 
 ## CSS Styles / Estilos CSS
 
-### WotC-Style Classes / Clases Estilo WotC
+### SRD-Style Classes / Clases Estilo SRD
 
 #### DM Sidebars / Barras Laterales de DM
 
@@ -354,7 +354,7 @@ ls /internal/compiler/templates/dnd-style.css
 
 **Output / Salida:**
 - `campaign.pdf` (2-5 MB, 50-150 pages) / (2-5 MB, 50-150 páginas)
-- Includes: Characters, Quests, Session Prep, WotC-style CSS / Incluye: Personajes, Misiones, Prep de Sesión, CSS estilo WotC
+- Includes: Characters, Quests, Session Prep, SRD-style CSS / Incluye: Personajes, Misiones, Prep de Sesión, CSS estilo SRD
 
 ### Example: One-Shot with Pre-Gens / Ejemplo: One-Shot con Pre-generados
 

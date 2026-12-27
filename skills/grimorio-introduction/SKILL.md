@@ -14,7 +14,7 @@ description: Generate campaign introduction/overview document that sets expectat
 get_template(type="introduction")
 ```
 
-The template defines the mandatory WotC format for the campaign introduction.
+The template defines the mandatory SRD format for the campaign introduction.
 
 ## Available Tools
 
@@ -55,7 +55,7 @@ The template defines the mandatory WotC format for the campaign introduction.
 6. REPORT to the architect
 ```
 
-## Mandatory WotC Format
+## Mandatory SRD Format
 
 ```markdown
 # Introduction: {Campaign Name}
@@ -242,7 +242,7 @@ Each event must have:
 **✅ RIGHT:**
 > 1. **The Archmage's Disappearance** — 50 years ago — Valdris locked himself in his tower and was never seen again. His disappearance triggered a war of succession.
 
-## WotC Quality Validators
+## SRD Quality Validators
 
 ### ValidateIntroductionStructure
 - ✅ Foreword present (1-2 paragraphs)

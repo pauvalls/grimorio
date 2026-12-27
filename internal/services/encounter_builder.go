@@ -41,7 +41,7 @@ func (s *CombatService) BuildEncounter(campaign string, opts EncounterBuildOptio
 	if target == "" {
 		target = "medium"
 	}
-	bandIndex := -1
+	bandIndex := 0
 	switch target {
 	case "easy":
 		bandIndex = 0

@@ -237,6 +237,10 @@ func (s *CampaignService) SaveChapterPart(campaignID string, chapterNum int, par
 	if !s.campaignRepo.Exists(campaignID) {
 		return nil, fmt.Errorf("campaign not found: %s", campaignID)
 	}
+	cfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
+	if cfg.Normalize().IsOneShot() && chapterNum != 1 {
+		return nil, fmt.Errorf("one-shot campaigns only support chapter 1 (got chapter %d)", chapterNum)
+	}
 	order, ok := partOrder[partName]
 	if !ok {
 		return nil, fmt.Errorf("invalid part name %q, valid names: %s", partName, strings.Join(validPartNames, ", "))
@@ -274,7 +278,6 @@ func (s *CampaignService) SaveChapterPart(campaignID string, chapterNum int, par
 	}
 	sort.SliceStable(partsList, func(i, j int) bool { return manifest.Parts[partsList[i]].Order < manifest.Parts[partsList[j]].Order })
 
-	cfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
 	issues := ValidateChapterPartContentWithConfig(partName, content, cfg)
 	valid := len(filterBlockingIssues(issues)) == 0
 	return &ChapterPartResult{
@@ -473,6 +476,10 @@ func (s *CampaignService) FinalizeChapterWithOptions(campaignID string, chapterN
 	if !s.campaignRepo.Exists(campaignID) {
 		return nil, fmt.Errorf("campaign not found: %s", campaignID)
 	}
+	guardCfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
+	if guardCfg.Normalize().IsOneShot() && chapterNum != 1 {
+		return nil, fmt.Errorf("one-shot campaigns only support chapter 1 (got chapter %d)", chapterNum)
+	}
 
 	draftDir := filepath.Join(s.baseDir, campaignID, "chapters", ".draft", fmt.Sprintf("chapter_%02d", chapterNum))
 
@@ -606,6 +613,10 @@ func (s *CampaignService) FinalizeChapterWithOptions(campaignID string, chapterN
 func (s *CampaignService) LintChapter(campaignID string, chapterNum int) (*ChapterLintResult, error) {
 	if !s.campaignRepo.Exists(campaignID) {
 		return nil, fmt.Errorf("campaign not found: %s", campaignID)
+	}
+	guardCfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
+	if guardCfg.Normalize().IsOneShot() && chapterNum != 1 {
+		return nil, fmt.Errorf("one-shot campaigns only support chapter 1 (got chapter %d)", chapterNum)
 	}
 	campaignDir := filepath.Join(s.baseDir, campaignID)
 	relFile := fmt.Sprintf("chapters/chapter_%02d.md", chapterNum)

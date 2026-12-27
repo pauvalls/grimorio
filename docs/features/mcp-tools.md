@@ -7,7 +7,8 @@ and in its handler file under `internal/mcp/handlers/`.
 ## Tool Categories
 
 ### Campaign Generation (`grimorio-architect`)
-- `grimorio_create_campaign` — initialize a new campaign directory
+- `grimorio_create_campaign` — initialize a new campaign directory; `mode="oneshot"` persists one-shot budgets (5-8 areas, 100-300 words/area, 1200-3500 words/chapter) and skips `session-zero.md`
+- `check_oneshot` — blocking one-shot readiness gate: oneshot mode, single finalized `chapters/chapter_01.md`, one-shot budget lint, required closing section after the last area (`## Closing` / `## Cierre`, >=100 words), and consistency errors/criticals; returns `{ready, issues, warnings, areas, word_count, budget}`
 - `grimorio_generate_adventure_bible` — canon + bible in one batch
 - `grimorio_save_lore`, `grimorio_save_npcs`, `grimorio_save_bestiary`,
   `grimorio_save_encounters`, `grimorio_save_introduction`,
@@ -32,7 +33,8 @@ and in its handler file under `internal/mcp/handlers/`.
 - `patch_chapter_part` — exact literal edits or section replacement on chapter draft parts
 - `metrics_record` / `metrics_summary` — per-phase timing/issues/outcome telemetry in `state/run_metrics.jsonl`
 - `save_chapter_outline` / `get_chapter_outline` / `lint_chapter` — outline plan gate, outline readback and read-only chapter lint
-- `architect_config_get` / `architect_config_set` — per-campaign word/area/subtrait budgets and phase model profiles
+- `architect_config_get` / `architect_config_set` — per-campaign mode (`campaign` | `oneshot`), word/area/subtrait budgets and phase model profiles; switching mode resets unspecified budgets to that mode's defaults
+- `check_oneshot` — one-shot readiness gate (see Campaign Generation); one-shots also skip campaign-wide consolidation analyzers in `check_consistency`
 - `patch_chapter_part` — literal edits or section replacement on chapter draft parts; `finalize_chapter(auto_fix=true)` mechanical fixes
 - `grimorio_process_consistency_gate` — proposal-level gate
 - `grimorio_validate_canon` — `domain.ValidationReport`
@@ -72,7 +74,8 @@ damage application and state change is journaled.
 
 **Character creation, spells & homebrew**
 - `create_character_lore` (accepts `background_id` for campaign backgrounds), `class_info`, `spell_lookup`, `spell_add`, `prepare_spells`, `subclass_select`, `cast_spell`
-- `generate_spell`, `generate_class`, `homebrew_list`, `homebrew_validate`
+- `generate_spell`, `generate_class`, `generate_creature`, `generate_weapon`, `generate_background`, `homebrew_list`, `homebrew_validate`
+- `compliance_check` — deterministic SRD 5.2.1 policy check (protected terms, original-homebrew provenance, attribution)
 - `feat_lookup`, `feat_select`, `multiclass_add`, `milestone_level_up`
 
 **Campaign backgrounds & playable prologue** (see [Backgrounds & Prologue Roadmap](../backgrounds-prologue-roadmap.md))
@@ -161,7 +164,8 @@ internal/mcp/handlers/
   spell.go         →  cast_spell / prepare_spells / subclass_select
   content.go       →  item_lookup / shop_buy / shop_sell / loot_distribute / feat_lookup
   dmg.go           →  weather_roll / chase_complication / time_advance / travel_day / downtime / chase_start|round|end
-  homebrew.go      →  generate_spell / generate_class / homebrew_list / homebrew_validate
+  homebrew.go      →  generate_spell / generate_class / generate_creature / generate_weapon / generate_background / homebrew_list / homebrew_validate
+  compliance.go    →  compliance_check
   state_tools.go   →  state_health / session_briefing / session_summarize / journal_export
   character_lore.go → create_character_lore / npc_* / relationship_* / canon_check / lore_*
 ```
