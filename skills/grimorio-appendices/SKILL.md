@@ -14,7 +14,7 @@ description: Consolidate campaign reference material — magic items, stat block
 get_template(type="appendix")
 ```
 
-The template defines the WotC mandatory format for campaign appendices.
+The template defines the SRD mandatory format for campaign appendices.
 
 ## Available Tools
 
@@ -57,7 +57,7 @@ The template defines the WotC mandatory format for campaign appendices.
 6. REPORT to the architect
 ```
 
-## Mandatory WotC Format
+## Mandatory SRD Format
 
 ```markdown
 # Appendices: {Campaign Name}
@@ -297,7 +297,7 @@ Handouts MUST be:
 "Dear brother, if you are reading this, I have been captured. They are holding me in the cellars of the villa. Look for the key under..."
 ```
 
-## WotC Quality Validators
+## SRD Quality Validators
 
 ### ValidateAppendixStructure
 - ✅ 5 appendices present (A-E)

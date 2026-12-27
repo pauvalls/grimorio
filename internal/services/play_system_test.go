@@ -1808,11 +1808,11 @@ func TestEquipmentFeatsMulticlassMilestone(t *testing.T) {
 	if !aria.ASIPending {
 		t.Fatal("level 4 fighter should have ASI pending")
 	}
-	ch, _, err := f.sheets.SelectFeat(testCampaign, "Aria", "Sentinel")
+	ch, _, err := f.sheets.SelectFeat(testCampaign, "Aria", "Alert")
 	if err != nil {
 		t.Fatalf("SelectFeat: %v", err)
 	}
-	if ch.ASIPending || !hasFeature(ch, "Sentinel") || len(ch.Feats) != 1 {
+	if ch.ASIPending || !hasFeature(ch, "Alert") || len(ch.Feats) != 1 {
 		t.Fatalf("feat not applied correctly: feats=%v pending=%v", ch.Feats, ch.ASIPending)
 	}
 	if _, _, err := f.sheets.SelectFeat(testCampaign, "Aria", "Lucky"); err == nil {

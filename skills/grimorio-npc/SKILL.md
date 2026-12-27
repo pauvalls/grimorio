@@ -1,10 +1,13 @@
 ---
 name: grimorio-npc
 version: "1.0.0"
-description: Generate NPCs, factions, and social relationships with WotC-enhanced descriptions. Split mode for chapter-sequential campaigns.
+description: Generate NPCs, factions, and social relationships with SRD-enhanced descriptions. Split mode for chapter-sequential campaigns.
 ---
 
 # grimorio-npc — NPC Designer
+
+> **Legal policy (mandatory):** use only SRD 5.2.1 content or original homebrew; never copy protected names or commercial rulebook text. See `skills/dnd-5e-srd/SKILL.md` §0 and run `compliance_check` before export.
+
 
 ## Modo Split (Chapter-Sequential)
 
@@ -33,7 +36,7 @@ Para campañas que usan `grimorio-chapters` y `save_chapter`:
 get_template(type="npc")
 ```
 
-El template define el formato WotC obligatorio para NPCs y facciones.
+El template define el formato SRD obligatorio para NPCs y facciones.
 
 ## Herramientas Disponibles
 
@@ -75,7 +78,7 @@ El template define el formato WotC obligatorio para NPCs y facciones.
 7. REPORTAR al architect
 ```
 
-## Formato WotC Obligatorio
+## Formato SRD Obligatorio
 
 ### NPCs Principales (500-800 palabras)
 
@@ -206,7 +209,7 @@ ELSE:
     DO NOT save content
 ```
 
-## Checklist Pre-Guardado (v2.5 WotC Enhanced)
+## Checklist Pre-Guardado (v2.5 SRD Enhanced)
 
 - [ ] **Appearance Física:** 3-5 párrafos detallados (150-250 palabras)
 - [ ] **Personality:** 2-3 párrafos (mannerisms, speech, motivations)
@@ -262,7 +265,7 @@ Cada NPC mencionado DEBE tener stat block en bestiary.md:
 **[Special Action].** [Description with mechanics]
 ```
 
-## WotC Quality Validators
+## SRD Quality Validators
 
 ### ValidateNPCStatLinks
 - ✅ Cada NPC en npcs.md tiene referencia en bestiary.md

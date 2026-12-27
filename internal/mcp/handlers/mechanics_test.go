@@ -44,7 +44,7 @@ func TestPlayToolsEconomyProgressionWorldAndMemoryHandlers(t *testing.T) {
 	}
 
 	// feat_lookup + feat_select after reaching level 4 (pending ASI).
-	feats := toJSONMap(t, invokePlay(t, f.content.HandleFeatLookup(), "feat_lookup", map[string]any{"query": "Sentinel"}))
+	feats := toJSONMap(t, invokePlay(t, f.content.HandleFeatLookup(), "feat_lookup", map[string]any{"query": "Alert"}))
 	if feats["count"].(float64) < 1 {
 		t.Fatalf("feat_lookup empty: %+v", feats)
 	}
@@ -52,7 +52,7 @@ func TestPlayToolsEconomyProgressionWorldAndMemoryHandlers(t *testing.T) {
 		"campaign": c, "name": "Aria", "target_level": float64(4),
 	})
 	feat := toJSONMap(t, invokePlay(t, f.play.HandleFeatSelect(), "feat_select", map[string]any{
-		"campaign": c, "name": "Aria", "feat": "Sentinel",
+		"campaign": c, "name": "Aria", "feat": "Alert",
 	}))
 	if feat["feat"] == nil {
 		t.Fatalf("feat_select missing feat: %+v", feat)

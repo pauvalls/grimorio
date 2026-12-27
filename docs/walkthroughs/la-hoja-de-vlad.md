@@ -19,7 +19,7 @@ lang: en/es
 
 
 > A real-world end-to-end example of generating a Grimorio campaign —
-> from a one-sentence idea to a print-ready WotC-style PDF.
+> from a one-sentence idea to a print-ready SRD-style PDF.
 
 `examples/la-hoja-de-vlad/` is a fully-fleshed reference campaign
 embedded in this repository. It is the single best way to learn what
@@ -99,7 +99,7 @@ contradicts a fact in `canon.json`.
 NPCs come in two flavors:
 
 1. **Canon entities** in `canon.json` (the source of truth).
-2. **Stat blocks** in `npcs/npcs_and_factions.md` (the WotC-styled
+2. **Stat blocks** in `npcs/npcs_and_factions.md` (the SRD-styled
    format the DM prints).
 
 For *La Hoja de Vlad* the architect generated 12 NPCs. The Arzobispo
@@ -112,7 +112,7 @@ Custom stat blocks live in `bestiary/bestiary.md`. The campaign
 includes a `vampiro_noble` template (CR 5) and a `sombra_cultista`
 minion (CR 1/2) — both are reused across the three chapters.
 
-The grimorio-bestiary skill enforces the WotC 5e stat block format:
+The grimorio-bestiary skill enforces the SRD 5e stat block format:
 AC, HP, speed, six ability scores, saves, skills, damage
 resistances/immunities, senses, languages, challenge, then
 traits and actions.
@@ -121,7 +121,7 @@ traits and actions.
 
 This is where the bulk of the work happens. The architect invokes
 `grimorio_save_chapter` for each act, which writes a single markdown
-file with **10–15 numbered areas** following the WotC format.
+file with **10–15 numbered areas** following the SRD format.
 
 Excerpt from `chapter_01_sombras_en_la_corte.md` (Área 1, El
 Vestíbulo de los Ancestros):
@@ -129,13 +129,13 @@ Vestíbulo de los Ancestros):
 ```markdown
 > **Read-Aloud:** *Las puertas de roble se abren ante vosotros,
 > revelando un vestíbulo iluminado por candelabros de plata...*
-<!-- WOTC: boxed_text — 89 words; second person present tense;
+<!-- SRD: boxed_text — 89 words; second person present tense;
      sensory details only. -->
 
 **Ganchos de Personaje:**
 - **Katarina (noble):** Reconocés el escudo Voronova en un tapiz.
 - **Ivan (religioso):** Los símbolos son marcas contra no-muertos.
-<!-- WOTC: character_hook — 2 hooks, each tied to a discoverable
+<!-- SRD: character_hook — 2 hooks, each tied to a discoverable
      detail in the room. -->
 
 **Desarrollos:**
@@ -143,11 +143,11 @@ Vestíbulo de los Ancestros):
    *Recuperación:* el Conde les muestra el retrato más tarde.
 2. **SI encuentran el pergamino:** lista de víctimas del culto.
 3. **SI ignoran el vestíbulo:** pierden ventaja en el banquete.
-<!-- WOTC: development_branch — 3 IF-THEN with Consecuencia +
+<!-- SRD: development_branch — 3 IF-THEN with Consecuencia +
      Recuperación. -->
 ```
 
-Notice the `<!-- WOTC: ... -->` annotations. They are author-side
+Notice the `<!-- SRD: ... -->` annotations. They are author-side
 notes for future re-readers; the compiler strips them before
 rendering the PDF so they never appear in print.
 
@@ -158,7 +158,7 @@ The cartographer skill generates two kinds of visual assets:
 - **Battle maps** (`assets/map_*.svg`) — procedurally drawn grids
   with room labels, secret doors, and light sources.
 - **Decorative dividers** (`assets/divider_*.svg`) — chapter
-  separators in the WotC style.
+  separators in the SRD style.
 
 Handouts are player-facing documents: invitations, letters, sketches.
 The `grimorio_generate_handouts` tool produces them in
@@ -201,7 +201,7 @@ grimorio compile_pdf la-hoja-de-vlad
 ```
 
 The compiler turns each markdown file into HTML, applies the
-WotC CSS theme, then shells out to Chromium to print to PDF.
+SRD CSS theme, then shells out to Chromium to print to PDF.
 The output is `~/campaigns/la-hoja-de-vlad/campaign.pdf`.
 
 ## Annotated Excerpts
@@ -277,7 +277,7 @@ AI Dungeon Master so it can react to player decisions.
 - **Desafío** 1 (200 PX)
 ```
 
-This is the WotC 5e format the grimorio-bestiary skill enforces.
+This is the SRD 5e format the grimorio-bestiary skill enforces.
 The compiler renders it as a `<div class="stat-block">` in the PDF.
 
 ## Lessons Learned
@@ -291,7 +291,7 @@ The compiler renders it as a `<div class="stat-block">` in the PDF.
    setting guide, the introduction, and the handouts ship in
    both languages. Players pick a side; DMs read both.
 
-3. **`<!-- WOTC: ... -->` annotations are gold.** They are how the
+3. **`<!-- SRD: ... -->` annotations are gold.** They are how the
    author explains to future-self (or a co-author) why a section
    exists. The compiler strips them, so they never appear in the
    PDF but stay in the source.
@@ -321,7 +321,7 @@ The compiler renders it as a `<div class="stat-block">` in the PDF.
 # Walkthrough: La Hoja de Vlad
 
 > Un ejemplo end-to-end de cómo generar una campaña de Grimorio —
-> desde una idea de una línea hasta un PDF estilo WotC listo para
+> desde una idea de una línea hasta un PDF estilo SRD listo para
 > imprimir.
 
 `examples/la-hoja-de-vlad/` es una campaña de referencia totalmente
@@ -407,7 +407,7 @@ Los NPCs vienen en dos sabores:
 
 1. **Canon entities** en `canon.json` (la fuente de verdad).
 2. **Stat blocks** en `npcs/npcs_and_factions.md` (el formato
-   estilo WotC que el DM imprime).
+   estilo SRD que el DM imprime).
 
 Para *La Hoja de Vlad* el architect generó 12 NPCs. El Arzobispo
 Sergei es el villano principal; su stat block tiene el rol
@@ -420,7 +420,7 @@ incluye un template `vampiro_noble` (CR 5) y un minion
 `sombra_cultista` (CR 1/2) — ambos se reutilizan a lo largo de
 los tres capítulos.
 
-La skill grimorio-bestiary enforce el formato WotC 5e: AC, HP,
+La skill grimorio-bestiary enforce el formato SRD 5e: AC, HP,
 velocidad, seis ability scores, saves, skills, damage
 resistances/immunities, senses, languages, challenge, y luego
 traits y actions.
@@ -430,7 +430,7 @@ traits y actions.
 Acá es donde va la mayor parte del trabajo. El architect invoca
 `grimorio_save_chapter` para cada acto, que escribe un único
 archivo markdown con **10–15 áreas numeradas** siguiendo el
-formato WotC.
+formato SRD.
 
 Excerpt de `chapter_01_sombras_en_la_corte.md` (Área 1, El
 Vestíbulo de los Ancestros):
@@ -439,13 +439,13 @@ Vestíbulo de los Ancestros):
 > **Para Leer en Voz Alta:** *Las puertas de roble se abren ante
 > vosotros, revelando un vestíbulo iluminado por candelabros de
 > plata...*
-<!-- WOTC: boxed_text — 89 palabras; segunda persona presente;
+<!-- SRD: boxed_text — 89 palabras; segunda persona presente;
      detalles sensoriales únicamente. -->
 
 **Ganchos de Personaje:**
 - **Katarina (noble):** Reconocés el escudo Voronova en un tapiz.
 - **Ivan (religioso):** Los símbolos son marcas contra no-muertos.
-<!-- WOTC: character_hook — 2 ganchos, cada uno atado a un detalle
+<!-- SRD: character_hook — 2 ganchos, cada uno atado a un detalle
      descubrible en la sala. -->
 
 **Desarrollos:**
@@ -453,11 +453,11 @@ Vestíbulo de los Ancestros):
    *Recuperación:* el Conde les muestra el retrato más tarde.
 2. **SI encuentran el pergamino:** lista de víctimas del culto.
 3. **SI ignoran el vestíbulo:** pierden ventaja en el banquete.
-<!-- WOTC: development_branch — 3 IF-THEN con Consecuencia +
+<!-- SRD: development_branch — 3 IF-THEN con Consecuencia +
      Recuperación. -->
 ```
 
-Notá las anotaciones `<!-- WOTC: ... -->`. Son notas del autor
+Notá las anotaciones `<!-- SRD: ... -->`. Son notas del autor
 para futuros re-readers; el compiler las strippea antes de
 renderizar el PDF así que nunca aparecen en la versión
 impresa.
@@ -469,7 +469,7 @@ La skill cartographer genera dos tipos de assets visuales:
 - **Mapas de batalla** (`assets/map_*.svg`) — grillas dibujadas
   proceduralmente con room labels, secret doors, y light sources.
 - **Divisores decorativos** (`assets/divider_*.svg`) —
-  separadores de capítulo al estilo WotC.
+  separadores de capítulo al estilo SRD.
 
 Los handouts son documentos para los jugadores: invitaciones,
 cartas, sketches. La herramienta `grimorio_generate_handouts` los
@@ -513,7 +513,7 @@ grimorio compile_pdf la-hoja-de-vlad
 ```
 
 El compiler convierte cada archivo markdown a HTML, aplica el
-tema CSS WotC, y delega a Chromium para imprimir a PDF. El output
+tema CSS SRD, y delega a Chromium para imprimir a PDF. El output
 es `~/campaigns/la-hoja-de-vlad/campaign.pdf`.
 
 ## Excerpts Anotados
@@ -592,7 +592,7 @@ decisiones de los jugadores.
 - **Desafío** 1 (200 PX)
 ```
 
-Este es el formato WotC 5e que la skill grimorio-bestiary
+Este es el formato SRD 5e que la skill grimorio-bestiary
 enforce. El compiler lo renderiza como un
 `<div class="stat-block">` en el PDF.
 
@@ -608,7 +608,7 @@ enforce. El compiler lo renderiza como un
    guide, la introduction y los handouts se entregan en ambos
    idiomas. Los jugadores eligen un lado; los DMs leen ambos.
 
-3. **Las anotaciones `<!-- WOTC: ... -->` son oro.** Son cómo el
+3. **Las anotaciones `<!-- SRD: ... -->` son oro.** Son cómo el
    autor le explica al futuro-self (o a un co-autor) por qué
    existe una sección. El compiler las strippea, así que nunca
    aparecen en el PDF pero quedan en la fuente.

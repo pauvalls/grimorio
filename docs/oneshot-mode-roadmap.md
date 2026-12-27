@@ -116,7 +116,7 @@ heading, so the closing is not counted in any area's word budget.
 - `ValidateChapterContentWithConfig` applies one-shot budgets automatically
   through the stored config (no new validator).
 - `CheckConsistency` skips campaign-only consolidation analyzers for one-shot
-  campaigns; WotC/area checks and core canon checks still run.
+  campaigns; SRD/area checks and core canon checks still run.
 - New `check_oneshot` MCP tool (and `CampaignService.CheckOneShot`) is the
   single final gate: reports mode, finalized chapter, areas, word count,
   budget, blocking `issues` and non-blocking `warnings`, plus consistency

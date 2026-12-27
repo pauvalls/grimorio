@@ -18,7 +18,7 @@ description: DEPRECATED — Use grimorio-chapters for new campaigns. Generate co
 get_template(type="encounter")
 ```
 
-El template define el formato WotC obligatorio para encuentros.
+El template define el formato SRD obligatorio para encuentros.
 
 ## Herramientas Disponibles
 
@@ -27,7 +27,7 @@ El template define el formato WotC obligatorio para encuentros.
 - `validate_canon` — Validar contra canon.json
 - `check_consistency` — Chequeo de consistencia
 - `process_consistency_gate` — Validación batch con auto-retry
-- `get_template` — Obtener template WotC
+- `get_template` — Obtener template SRD
 
 **NO usar Write para contenido creativo** — El frontmatter del agente ya no incluye Write para forzar el uso de MCP save tools.
 
@@ -74,7 +74,7 @@ Si alguna criatura es `severity=major`, regenerar el encuentro.
 
 Ver `skills/monster-design-rules/SKILL.md` para la spec completa.
 
-## Formato WotC Obligatorio
+## Formato SRD Obligatorio
 
 ### Estructura de cada Encuentro
 
@@ -314,7 +314,7 @@ ELSE:
 - Obstáculos progresivos
 - Consecuencias de éxito/fracaso claras
 
-## WotC Quality Validators
+## SRD Quality Validators
 
 ### ValidateMultipleSolutions
 - ✅ Mínimo 2 paths diferentes (stealth/social/combat)

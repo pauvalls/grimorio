@@ -16,11 +16,21 @@ description: Orchestrate end-to-end D&D 5e campaign generation via subagent patt
 > the frontmatter `version: 5.3.0` on both files is the source of truth.
 
 **What changed in v5.3 vs v5.0:**
-- **v5.1**: prologue chapter + 7-part sequential chapter generation + bilingual validators + WotC word counts
+- **v5.1**: prologue chapter + 7-part sequential chapter generation + bilingual validators + SRD word counts
 - **v5.2**: consolidation phase (Macro-Phase 4.5) — `detect_inconsistencies`, `consolidate_campaign`, `resolve_ambiguity`, `regenerate_index`, `verify_campaign_freshness`
 - **v5.3**: monster design engine — `validate_monster`, `suggest_monster_cr`, `audit_monster_cr` (DMG cap. 9 + MM 2025). Bestiary generation now BLOCKING-gated by CR/VD validation.
 
 ---
+
+## 0. Legal Content Policy (MANDATORY)
+
+Use only the SRD 5.2.1 (<https://dndbeyond.com/srd>, CC-BY-4.0) and original
+homebrew. Never use publisher product identity, official adventure/setting
+names, protected monsters/villains or text from commercial rulebooks outside
+the SRD. Homebrew goes through `generate_spell`, `generate_class`,
+`generate_creature`, `generate_weapon` or `generate_background`.
+Before export run `compliance_check(campaign=...)` (or `grimorio validate
+--scope=srd`) and fix all violations. See `skills/dnd-5e-srd/SKILL.md` §0.
 
 ## 0. Language Intake (Mandatory, First Question)
 
@@ -61,7 +71,7 @@ to them. This produces more coherent campaigns than the legacy batch pipeline.
 ├────────────────────────────────────────────────────────────────────┤
 │ MACRO-PHASE 2: CHAPTERS (sequential, 1 at a time)                  │
 │   For each chapter:                                                │
-│     save_chapter → maps + dividers → narrative-custodian → WotC    │
+│     save_chapter → maps + dividers → narrative-custodian → SRD    │
 ├────────────────────────────────────────────────────────────────────┤
 │ MACRO-PHASE 3: BESTIARY & CHARACTERS (parallel)                    │
 │   NPCs + bestiary + encounters + quests + characters + appendices  │
@@ -420,7 +430,7 @@ PRE-GENERATED NAME POOL:
 
 CRITICAL:
 1. Read template: internal/compiler/templates/npc.md.tmpl
-2. Follow WotC standard: 500-800 words per major NPC
+2. Follow SRD standard: 500-800 words per major NPC
 3. Include 6 required sections: Appearance, Personality, Motivation, Secret, Quest Involvement, Connections
 4. Include faction reputation system with propagation
 5. Anchor each NPC to a SPECIFIC chapter and area (cite chapter-N/area-MM)
@@ -723,7 +733,8 @@ Expected output: `VALIDATION PASSED` with exit code 0.
 
 **Scopes:**
 - `--scope=structure` — directory + file structure only
-- `--scope=wotc` — WotC format only (boxed text, hooks, developments, sidebars)
+- `--scope=wotc` — SRD format only (boxed text, hooks, developments, sidebars; legacy alias)
+- `--scope=srd` — SRD 5.2.1 legal compliance only (protected terms, homebrew provenance)
 - `--scope=references` — cross-references only
 - `--scope=all` (default) — all checks
 
@@ -780,18 +791,18 @@ MCP: generate_flowchart(campaign_id='{campaign-name}', detail_level='act')
 **Validation:**
 - `grimorio validate --scope=all`: PASSED
 - Campaign Health: {X}/100
-- WotC: PASSED
+- SRD: PASSED
 
 **Status:** ✅ Success
 ```
 
 ---
 
-## Templates & WotC Standards
+## Templates & SRD Standards
 
 Each sub-agent MUST read its template before generating:
 
-| Agent | Template | WotC Standard |
+| Agent | Template | SRD Standard |
 |-------|----------|---------------|
 | `grimorio-chapters` | `internal/compiler/templates/areas.md.tmpl` (chapter format) | Boxed text 50-400w, ≥2 hooks/area, ≥3 developments w/ recovery, running guidance 150-400w, ≥1 sidebar/act |
 | `grimorio-npc` | `internal/compiler/templates/npc.md.tmpl` | 500-800w/NPC, 6 sections, faction reputation |
@@ -895,7 +906,7 @@ A score below 70 means the campaign needs work. Don't ship it.
 
 **Gates:**
 - Narrative: ✅ PASS / ❌ FAIL
-- WotC: ✅ PASS / ❌ FAIL
+- SRD: ✅ PASS / ❌ FAIL
 
 **Next:** Phase {N+1} — {Name}
 ```
@@ -918,7 +929,7 @@ A score below 70 means the campaign needs work. Don't ship it.
 - Handouts: {n} | Random tables: {n}
 
 **Health Score:** {X}/100
-**WotC Validation:** PASSED
+**SRD Validation:** PASSED
 **Status:** ✅ Success
 ```
 
@@ -969,7 +980,7 @@ A score below 70 means the campaign needs work. Don't ship it.
 **Chapters 1-N use 7 parts** (not monolithic `save_chapter`):
 - `opener` → `general-features` → `npcs` → `encounters` → `areas-1` → `areas-2` → `closing` → `finalize_chapter`
 
-**WotC word counts** (validated by bilingual validators):
+**SRD word counts** (validated by bilingual validators):
 - Area: 150-600 words
 - Boxed text: 50-400 words
 - Areas per chapter: 7-15

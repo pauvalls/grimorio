@@ -558,7 +558,7 @@ Sesión 25: [detalle]
    → Asegurar 0 CRITICAL findings
 
 2. check_consistency (scope=full)
-   → Validación completa de formato WotC
+   → Validación completa de formato SRD
 
 3. Si hay errores:
    → Fixear manualmente o rollback_to_session

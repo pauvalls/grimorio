@@ -48,9 +48,10 @@ type SRDArmor struct {
 	StealthDisadvantage any    `json:"stealth_disadvantage"`
 }
 
-// SRDFeat is a feat entry (SRD/PHB-adapted catalog).
+// SRDFeat is a feat entry from the SRD 5.2.1 feat catalog (CC-BY-4.0).
 type SRDFeat struct {
 	Name         string `json:"name"`
+	Category     string `json:"category,omitempty"`
 	Prerequisite string `json:"prerequisite"`
 	Description  string `json:"description"`
 }

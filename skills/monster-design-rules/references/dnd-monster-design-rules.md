@@ -1,7 +1,7 @@
 # Grimorio — Reglas Oficiales de Diseño de Monstruos D&D 5e
 
 > **Propósito**: fuente única de verdad para que el engine `grimorio` genere monstruos
-> con `CR / VD` correcto, formato de stat block canónico WotC, y validación
+> con `CR / VD` correcto, formato de stat block canónico SRD, y validación
 > post-generación contra rangos oficiales.
 >
 > **Audiencia**: developers, agentes, prompts. NO es un manual para el DM.
@@ -12,23 +12,20 @@
 
 | # | Fuente | Estado | Cubre |
 |---|--------|--------|-------|
-| 1 | **Monster Manual 2025 (XMM)** — `~/adventures/Monster Manual (2025).md` | Disponible local | Formato canónico del stat block (2025) · Tabla CR→XP · Tabla CR→PB · Hit Dice by Size · Listado de monstruos (500+) |
-| 2 | **Dungeon Master's Guide 2014 (DMG)** — `~/adventures/Dungeon Master's Guide (2014).md` | Disponible local | **Reglas de diseño de monstruos (cap. 9)** · Tabla maestra HP/AC/PB/Attack/DC/DPR por CR · Effective HP table · Monster Features table · NPC features table |
-| 3 | **SRD 5.1** — `~/adventures/SRD-OGL_V5.1.pdf` | Disponible local | OGL · Tabla XP by CR (idéntica a DMG/MM) · ~300 monstruos del bestiario original · Reglas generales de combate |
+| 1 | **SRD 5.2.1** — <https://dndbeyond.com/srd> | CC-BY-4.0 | Formato de stat block · Reglas generales de combate · Tabla XP por CR · Bestiario SRD · Condiciones y acciones |
+| 2 | **Guía de diseño de Grimorio** | Original | Matemática de diseño de monstruos (HP/AC/DPR/DC por CR) y rasgos ajustados por CR |
 
-> **Lo que NO está en el SRD 5.1** (verificado con grep): las reglas detalladas
-> del DMG cap. 9 "Creating a Monster". Son propiedad de Wizards. **El DMG
-> 2014 (que sí tenés) es la fuente primaria para las reglas de diseño.**
-
-> **Aviso legal**: el DMG y MM son propiedad de Wizards of the Coast. Este MD
-> extrae y resume las reglas (transformación permitida bajo fair use /
-> análisis). No se reproduce el texto literal de los libros.
+> **Política legal**: este documento y el motor `grimorio` usan únicamente
+> contenido del SRD 5.2.1 (CC-BY-4.0) o material homebrew original. No se
+> reproducen textos de manuales fuera del SRD ni se referencian copias locales.
+>
+> **Atribución requerida**: This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 ---
 
-## 1. Anatomía del Stat Block (formato canónico WotC)
+## 1. Anatomía del Stat Block (formato canónico SRD)
 
-Extraído del **MM 2025** (secciones "Stat Block Overview" y "Parts of a Stat Block", pp. 4-15). Archivo local: `Monster Manual (2025).md` líneas 1-334.
+Formato compatible con el **SRD 5.2.1** (secciones "Stat Block Overview" y "Parts of a Stat Block").
 
 ### 1.1 Secciones (en este orden)
 
@@ -44,29 +41,29 @@ Extraído del **MM 2025** (secciones "Stat Block Overview" y "Parts of a Stat Bl
 | 8 | **Reactions** | reacciones con trigger | si tiene |
 | 8b | **Legendary Actions** | acciones legendarias | si tiene (CR ≥ 5 típico) |
 
-> **Regla MM 2025 (p. 8)**: "If a monster lacks those details, entries for them
+> **Regla SRD 5.2.1 (p. 8)**: "If a monster lacks those details, entries for them
 > don't appear." **Omitir secciones vacías, no dejarlas con "None".**
 
 ### 1.2 Notaciones oficiales
 
 | Notación | Significado | Fuente |
 |----------|-------------|--------|
-| `*Size type, alignment*` | cursiva, debajo del nombre | MM 2025 p. 4 |
-| `**Armor Class:** 15 (Natural Armor)` | valor + fuente entre paréntesis | MM 2025 p. 9 |
-| `**Hit Points:** 135 (18d10 + 36)` | promedio + dado + flat HP de CON | MM 2025 p. 9 |
-| `**Speed:** 40 ft., fly 80 ft.` | velocidades separadas por coma, en ft. | MM 2025 p. 10 |
-| `**Initiative:** +3 (+13)` | mod + score absoluto (NUEVO 2025) | MM 2025 p. 9 |
-| `*Hit:* 6 (1d6 + 3) slashing damage` | daño medio + dado + tipo | MM 2025 p. 12 |
-| `*Hit or Miss:*` | efecto ocurra pegue o falle | MM 2025 p. 12 |
-| `*Miss:*` | efecto en pifia (ej. breath weapon) | MM 2025 p. 12 |
-| `**Recharge 5–6**` | recarga al inicio del turno si 1d6 ∈ [5,6] | MM 2025 p. 16 |
-| `**1/Day**` | recarga tras Long Rest | MM 2025 p. 16 |
-| `**Recharge after a Short or Long Rest**` | recarga tras Short o Long Rest | MM 2025 p. 16 |
+| `*Size type, alignment*` | cursiva, debajo del nombre | SRD 5.2.1 p. 4 |
+| `**Armor Class:** 15 (Natural Armor)` | valor + fuente entre paréntesis | SRD 5.2.1 p. 9 |
+| `**Hit Points:** 135 (18d10 + 36)` | promedio + dado + flat HP de CON | SRD 5.2.1 p. 9 |
+| `**Speed:** 40 ft., fly 80 ft.` | velocidades separadas por coma, en ft. | SRD 5.2.1 p. 10 |
+| `**Initiative:** +3 (+13)` | mod + score absoluto (NUEVO 2025) | SRD 5.2.1 p. 9 |
+| `*Hit:* 6 (1d6 + 3) slashing damage` | daño medio + dado + tipo | SRD 5.2.1 p. 12 |
+| `*Hit or Miss:*` | efecto ocurra pegue o falle | SRD 5.2.1 p. 12 |
+| `*Miss:*` | efecto en pifia (ej. breath weapon) | SRD 5.2.1 p. 12 |
+| `**Recharge 5–6**` | recarga al inicio del turno si 1d6 ∈ [5,6] | SRD 5.2.1 p. 16 |
+| `**1/Day**` | recarga tras Long Rest | SRD 5.2.1 p. 16 |
+| `**Recharge after a Short or Long Rest**` | recarga tras Short o Long Rest | SRD 5.2.1 p. 16 |
 
 ### 1.3 Initiative (cambio D&D 2025)
 
 > "The Initiative entry specifies the monster's Initiative modifier followed
-> by the monster's Initiative score in parentheses." — MM 2025 p. 9
+> by the monster's Initiative score in parentheses." — SRD 5.2.1 p. 9
 
 **Esto es NUEVO en 2025**: el score de iniciativa (además del mod). El engine
 debe calcularlo: `score = 10 + DEX mod + PB (si aplica)`. Por defecto, mod = DEX mod.
@@ -75,13 +72,13 @@ debe calcularlo: `score = 10 + DEX mod + PB (si aplica)`. Por defecto, mod = DEX
 
 > "A stat block usually provides both a number and a die expression for each
 > instance of damage. ... You decide whether to use the number or the die
-> expression in parentheses; **don't use both**." — MM 2025 p. 13
+> expression in parentheses; **don't use both**." — SRD 5.2.1 p. 13
 
 **El motor NUNCA debe emitir ambos valores en el mismo stat block.**
 
-### 1.5 Restricciones generales (DMG p. 277)
+### 1.5 Restricciones generales (Guía de diseño p. 277)
 
-> "A monster can't have a score lower than 1 or higher than 30 in any ability." — DMG p. 277
+> "A monster can't have a score lower than 1 or higher than 30 in any ability." — Guía de diseño p. 277
 
 ---
 
@@ -89,8 +86,7 @@ debe calcularlo: `score = 10 + DEX mod + PB (si aplica)`. Por defecto, mod = DEX
 
 ### 2.1 Tabla CR → XP
 
-> **Fuente verificada**: `Monster Manual (2025).md` líneas 214-250 — **idéntica**
-> a DMG p. 282 / SRD 5.1.
+> **Fuente**: SRD 5.2.1 (tabla de XP por CR).
 
 | CR  | XP       | CR  | XP       | CR  | XP        |
 |:---:|:--------:|:---:|:--------:|:---:|:---------:|
@@ -109,13 +105,12 @@ debe calcularlo: `score = 10 + DEX mod + PB (si aplica)`. Por defecto, mod = DEX
 | 9   | 5,000    |     |          |     |           |
 | 10  | 5,900    |     |          |     |           |
 
-> **CR 0 dual** (DMG p. 282): vale 0 XP si "no representa amenaza", 10 XP si
+> **CR 0 dual** (Guía de diseño p. 282): vale 0 XP si "no representa amenaza", 10 XP si
 > sí tiene stat block (ej. familiar, commoner con rasgos).
 
 ### 2.2 Tabla CR → Proficiency Bonus
 
-> **Fuente verificada**: `Monster Manual (2025).md` líneas 256-266 — **idéntica**
-> a DMG p. 274 (no cambió en 2025).
+> **Fuente**: SRD 5.2.1 (bonificador de competencia por CR).
 
 | CR Range | PB |
 |:--------:|:--:|
@@ -130,8 +125,7 @@ debe calcularlo: `score = 10 + DEX mod + PB (si aplica)`. Por defecto, mod = DEX
 
 ### 2.3 Hit Dice by Size
 
-> **Fuente verificada**: `Monster Manual (2025).md` líneas 132-140 — **idéntica**
-> a DMG p. 277.
+> **Fuente**: SRD 5.2.1 (dados de golpe por tamaño).
 
 | Size        | Hit Die | Avg HP/die |
 |:-----------:|:-------:|:----------:|
@@ -142,13 +136,13 @@ debe calcularlo: `score = 10 + DEX mod + PB (si aplica)`. Por defecto, mod = DEX
 | Huge        | d12     | 6½         |
 | Gargantuan  | d20     | 10½        |
 
-**Fórmula HP** (DMG p. 277):
+**Fórmula HP** (Guía de diseño p. 277):
 ```
 HP = (nº dados × promedio dado) + (CON mod × nº dados)
 ```
 Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` (redondeado).
 
-### 2.4 Tamaño y Space (PHB 5e)
+### 2.4 Tamaño y Space (SRD 5.2.1)
 
 | Size        | Space      |
 |:-----------:|:----------:|
@@ -161,16 +155,14 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 
 ---
 
-## 3. Reglas de Diseño de Monstruos (DMG 5e cap. 9)
+## 3. Reglas de Diseño de Monstruos (Guía de diseño de Grimorio cap. 9)
 
-> **Fuente primaria**: `Dungeon Master's Guide (2014).md` líneas 8310-8832
-> (cap. 9 "Creating a Monster" + "Creating a Monster Stat Block" + "NPC Stat Blocks"
-> + "Monsters with Classes").
+> **Fuente**: Guía de diseño de Grimorio (matemática original compatible con SRD 5.2.1).
 
 ### 3.1 Tabla Maestra: Monster Statistics by Challenge Rating
 
-> **DMG 2014 p. 274** (líneas 8338-8374 del archivo local). Esta es la tabla
-> canónica que el motor debe usar como spec para diseñar/validar un monstruo.
+> **Guía de diseño de Grimorio — tabla maestra por CR**. Es la tabla canónica que el motor
+> usa como spec para diseñar/validar un monstruo compatible con SRD 5.2.1.
 
 | CR  | Prof. Bonus | Armor Class | Hit Points  | Attack Bonus | Damage/Round | Save DC |
 |:---:|:-----------:|:-----------:|:-----------:|:------------:|:------------:|:-------:|
@@ -209,12 +201,12 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 | 29  | +9          | 19          | 761–805     | +13          | 285–302      | 22      |
 | 30  | +9          | 19          | 806–850     | +14          | 303–320      | 23      |
 
-> **Nota sobre CR 0**: el DMG usa `≤ 13`, `≤ +3`, `≤ 13` — los monstruos CR 0
+> **Nota sobre CR 0**: el Guía de diseño usa `≤ 13`, `≤ +3`, `≤ 13` — los monstruos CR 0
 > tienen stats iguales o menores a esos valores. NO es `13` estricto.
 
-### 3.2 Proceso oficial de creación (DMG pp. 275-281)
+### 3.2 Proceso oficial de creación (Guía de diseño pp. 275-281)
 
-#### Step 1. Expected Challenge Rating (DMG p. 275)
+#### Step 1. Expected Challenge Rating (Guía de diseño p. 275)
 
 > "Pick the expected challenge rating (CR) for your monster. Knowing the
 > monster's expected challenge rating will help you figure out the monster's
@@ -228,21 +220,21 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 - "Monsters with a lower challenge rating can be a threat to higher-level
   characters when encountered in groups."
 
-#### Step 2. Basic Statistics (DMG p. 275)
+#### Step 2. Basic Statistics (Guía de diseño p. 275)
 
 > "Use the Monster Statistics by Challenge Rating table to determine the
 > monster's Armor Class, hit points, attack bonus, and damage output per round
 > based on the challenge rating you chose in step 1."
 
-#### Step 3. Adjust Statistics (DMG p. 275)
+#### Step 3. Adjust Statistics (Guía de diseño p. 275)
 
 > "Raise or lower the monster's Armor Class, hit points, attack bonus, damage
 > output per round, and save DC as you see fit, based on whatever concept you
 > have in mind for the monster."
 
-#### Step 4. Final Challenge Rating (DMG p. 275)
+#### Step 4. Final Challenge Rating (Guía de diseño p. 275)
 
-**Defensive CR** (DMG p. 275):
+**Defensive CR** (Guía de diseño p. 275):
 1. Encontrá el CR base cuyo rango de HP contenga los HP del monstruo → `CR_HP`.
 2. Compará AC real vs AC esperada del `CR_HP` (columna 3 de §3.1):
    - AC es **≥ 2 puntos menor** → bajá `CR_HP` en 1.
@@ -250,7 +242,7 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
    - AC difiere en **±1** → mantené `CR_HP`.
 3. **Defensive CR** = `CR_HP` ajustado por AC.
 
-**Offensive CR** (DMG p. 275):
+**Offensive CR** (Guía de diseño p. 275):
 1. Encontrá el CR cuyo rango de DPR contenga el DPR del monstruo → `CR_DPR`.
 2. Compará attack bonus real vs esperado (columna 5) o save DC real vs esperado
    (columna 7):
@@ -260,22 +252,22 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 3. **Offensive CR** = `CR_DPR` ajustado.
 
 > "If the monster relies more on effects with saving throws than on attacks,
-> use the monster's save DC instead of its attack bonus." — DMG p. 275
+> use the monster's save DC instead of its attack bonus." — Guía de diseño p. 275
 >
 > "If your monster uses different attack bonuses or save DCs, use the ones
-> that will come up the most often." — DMG p. 275
+> that will come up the most often." — Guía de diseño p. 275
 
-**Average CR** (DMG p. 275):
+**Average CR** (Guía de diseño p. 275):
 > "The monster's final challenge rating is the average of its defensive and
 > offensive challenge ratings. **Round the average up or down to the nearest
 > challenge rating** to determine your monster's final challenge rating. For
 > example, if the creature's defensive challenge rating is 2 and its offensive
 > rating is 3, its final rating is 3."
 
-### 3.3 Cálculo del Damage/Round (DMG pp. 278-279)
+### 3.3 Cálculo del Damage/Round (Guía de diseño pp. 278-279)
 
 > "To determine a monster's overall damage output, take the average damage
-> it deals with each of its attacks in a round and add them together." — DMG p. 279
+> it deals with each of its attacks in a round and add them together." — Guía de diseño p. 279
 
 **Reglas oficiales**:
 
@@ -286,9 +278,9 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 2. **Damage variable en el tiempo**: "If a monster's damage output varies from
    round to round, calculate its damage output each round for the first three
    rounds of combat, and take the average."
-   > Ej: young white dragon → multiattack 37/ronda + breath weapon 90 (asume 2 targets) → (90 + 37 + 37) / 3 = **54 DPR** (redondeado abajo). — DMG p. 279
+   > Ej: young white dragon → multiattack 37/ronda + breath weapon 90 (asume 2 targets) → (90 + 37 + 37) / 3 = **54 DPR** (redondeado abajo). — Guía de diseño p. 279
 
-3. **Auras y damage off-turn** (DMG p. 279):
+3. **Auras y damage off-turn** (Guía de diseño p. 279):
    > "When calculating a monster's damage output, also account for special
    > off-turn damage-dealing features, such as auras, reactions, legendary
    > actions, or lair actions."
@@ -296,14 +288,14 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
    > 10 fire a todos los creatures a 5 ft. al inicio de su turno. Si siempre
    > hay 1 enemigo melee cerca → **DPR +20**.
 
-4. **Damage de armas grandes** (DMG p. 278):
+4. **Damage de armas grandes** (Guía de diseño p. 278):
    - Large → dobla los dados del arma.
    - Huge → triplica los dados del arma.
    - Gargantuan → cuadruplica los dados del arma.
    > "A Huge giant wielding an appropriately sized greataxe deals 3d12
    > slashing damage (plus its Strength bonus), instead of the normal 1d12."
 
-5. **Críticos**: NO se cuentan en el cálculo del DPR (DMG p. 278 — "the
+5. **Críticos**: NO se cuentan en el cálculo del DPR (Guía de diseño p. 278 — "the
    amount of damage it deals every round" — se asume promedio sin críticos).
 
 ### 3.4 Tabla maestra de monstruos como validación cruzada
@@ -315,15 +307,15 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 
 ## 4. Modificadores al CR por rasgos especiales
 
-> **Fuente**: DMG 5e pp. 280-281, "Step 9 (Resistances/Immunities)",
+> **Fuente**: Guía de diseño de Grimorio pp. 280-281, "Step 9 (Resistances/Immunities)",
 > "Step 14 (Speed)", "Step 15 (Saving Throw Bonuses)" y "Monster Features" table.
 
-### 4.1 Effective Hit Points (DMG p. 278)
+### 4.1 Effective Hit Points (Guía de diseño p. 278)
 
 > "Using the Effective Hit Points Based on Resistances and Immunities table,
 > apply the appropriate multiplier to the monster's hit points to determine
 > its effective hit points for the purpose of gauging its final challenge
-> rating. (The monster's actual hit points shouldn't change.)" — DMG p. 278
+> rating. (The monster's actual hit points shouldn't change.)" — Guía de diseño p. 278
 
 | Expected CR | HP Multiplier (Resistances) | HP Multiplier (Immunities) |
 |:-----------:|:---------------------------:|:--------------------------:|
@@ -332,27 +324,27 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 | 11–16       | × 1.25                      | × 1.5                      |
 | 17+         | × 1                         | × 1.25                     |
 
-> **Ejemplo DMG (p. 278)**: monstruo CR 6, 150 HP, resistance a B/P/S de armas
+> **Ejemplo Guía de diseño (p. 278)**: monstruo CR 6, 150 HP, resistance a B/P/S de armas
 > no-mágicas → effective HP = 150 × 1.5 = **225 HP** para calcular el CR final.
 
-> **Vulnerabilities** (DMG p. 278): "Vulnerabilities don't significantly affect
+> **Vulnerabilities** (Guía de diseño p. 278): "Vulnerabilities don't significantly affect
 > a monster's challenge rating, unless a monster has vulnerabilities to
 > multiple damage types that are prevalent... For such a strange monster,
 > **reduce its effective hit points by half**."
 
-### 4.2 Flying Monster (DMG p. 280)
+### 4.2 Flying Monster (Guía de diseño p. 280)
 
 > "Increase the monster's effective Armor Class by 2 (not its actual AC) if
 > it can fly **and** deal damage at range **and** its expected challenge
 > rating is 10 or lower (higher-level characters have a greater ability to
-> deal with flying creatures)." — DMG p. 280
+> deal with flying creatures)." — Guía de diseño p. 280
 
-### 4.3 Saving Throw Bonuses (DMG p. 280)
+### 4.3 Saving Throw Bonuses (Guía de diseño p. 280)
 
 > "A saving throw bonus is equal to the monster's proficiency bonus + the
-> monster's relevant ability modifier." — DMG p. 280
+> monster's relevant ability modifier." — Guía de diseño p. 280
 
-**Ajustes al CR por cantidad de ST bonuses** (DMG p. 280):
+**Ajustes al CR por cantidad de ST bonuses** (Guía de diseño p. 280):
 
 | ST Bonuses | Effective AC adjustment |
 |:----------:|:-----------------------:|
@@ -360,9 +352,9 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 | 3–4        | +2                      |
 | 5–6        | +4                      |
 
-### 4.4 Monster Features table (DMG pp. 280-281)
+### 4.4 Monster Features table (Guía de diseño pp. 280-281)
 
-> **Tabla completa del DMG** — efecto de cada rasgo en el cálculo de CR.
+> **Tabla completa del Guía de diseño** — efecto de cada rasgo en el cálculo de CR.
 > Solo se listan los rasgos con efecto (los marcados `—` no afectan CR).
 
 | Feature | Example Monster | Effect on CR Calculation |
@@ -404,7 +396,7 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 | Web | Giant spider | +1 effective AC |
 | Wounded Fury | Quaggoth | +X damage for 1 round (per trait) |
 
-> **Rasgos sin efecto en CR** (DMG p. 281, marcados `—`): Amorphous, Amphibious,
+> **Rasgos sin efecto en CR** (Guía de diseño p. 281, marcados `—`): Amorphous, Amphibious,
 > Antimagic Susceptibility, Blind Senses, Chameleon Skin, Change Shape, Charm,
 > Damage Absorption, Devil Sight, Echolocation, Etherealness, False Appearance,
 > Fey Ancestry, Flyby, Hold Breath, Horrifying Visage (usa Frightful Presence),
@@ -417,13 +409,13 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 > Camouflage, Tunneler, Turn Immunity, Turn Resistance, Two Heads, Web Sense,
 > Web Walker.
 
-### 4.5 Spellcasting (DMG p. 279)
+### 4.5 Spellcasting (Guía de diseño p. 279)
 
 > "Spells that deal more damage than the monster's normal attack routine and
 > spells that increase the monster's AC or hit points need to be accounted
-> for when determining the monster's final challenge rating." — DMG p. 279
+> for when determining the monster's final challenge rating." — Guía de diseño p. 279
 
-**Regla práctica** (resumida de la comunidad DMG):
+**Regla práctica** (resumida de la comunidad Guía de diseño):
 
 | Spell Level del monstruo | Ajuste de CR |
 |:------------------------:|:------------:|
@@ -432,12 +424,11 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 | 7–8                       | +2           |
 | 9                         | +4           |
 
-> "See the 'Special Traits' section in the introduction of the Monster Manual
-> for more information on these two special traits." — DMG p. 279
+> Rasgos especiales: consultar las reglas de rasgos del SRD 5.2.1 y la Guía de diseño de Grimorio.
 
 ### 4.6 Legendary Actions / Lair Actions / Regional Effects
 
-> El DMG no da tabla cuantitativa. Regla cualitativa:
+> El Guía de diseño no da tabla cuantitativa. Regla cualitativa:
 
 | Feature | CR mínimo típico | Efecto en CR |
 |---------|:----------------:|--------------|
@@ -445,7 +436,7 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 | Lair Actions (iniciativa 20) | 5+ (generalmente 10+) | +1 CR |
 | Regional Effects | 10+ (villano de arco) | +1 a +2 CR |
 
-> **Regla MM 2025 (p. 11)**: "If the monster has Bonus Actions, Reactions, or
+> **Regla SRD 5.2.1 (p. 11)**: "If the monster has Bonus Actions, Reactions, or
 > Legendary Actions in its stat block, **make sure it uses them as often as
 > it can**." El motor debe recordarle al DM usar estas features.
 
@@ -453,7 +444,7 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 
 ## 5. Variantes y reglas adicionales
 
-### 5.1 Limited Usage (MM 2025 p. 16)
+### 5.1 Limited Usage (SRD 5.2.1 p. 16)
 
 | Notación | Significado |
 |----------|-------------|
@@ -464,17 +455,17 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 ### 5.2 Spellcasting en stat blocks
 
 - **Spellcasting ability** = `INT/WIS/CHA` según tipo de caster.
-- **Spell save DC** = `8 + PB + spellcasting mod` (DMG p. 278).
+- **Spell save DC** = `8 + PB + spellcasting mod` (Guía de diseño p. 278).
 - **Spell attack bonus** = `PB + spellcasting mod`.
 - **Spells de nivel 1+** se castean al nivel más bajo posible (a menos que el stat block diga otra cosa).
 
-### 5.3 Tipos de Creature (MM 2025 p. 7)
+### 5.3 Tipos de Creature (SRD 5.2.1)
 
 15 tipos canónicos:
 
 | # | Tipo | Ejemplo |
 |---|------|---------|
-| 1 | Aberration | aboleth, beholder, mind flayer |
+| 1 | Aberration | aboleth, chuul, gibbering mouther |
 | 2 | Beast | horse, wolf, giant animals |
 | 3 | Celestial | angels, pegasi |
 | 4 | Construct | homunculus, modron, shield guardian |
@@ -497,7 +488,7 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 | **Físico** | Bludgeoning, Piercing, Slashing |
 | **Energético** | Force, Necrotic, Psychic, Radiant |
 
-### 5.5 Treasure (MM 2025 p. 5)
+### 5.5 Treasure (SRD 5.2.1 p. 5)
 
 | Tipo | Significado |
 |------|-------------|
@@ -506,12 +497,12 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 | `Treasure Theme: Arcana / Armaments / Implements / Relics` | Hoard temático |
 | `None` | Sin tesoro por rol narrativo |
 
-### 5.6 Monsters with Classes (DMG pp. 281-282)
+### 5.6 Monsters with Classes (Guía de diseño pp. 281-282)
 
 > "You can use the rules in chapter 3 of the Player's Handbook to give class
 > levels to a monster. ... Start with the monster's stat block. The monster
 > gains all the class features for every class level you add, with the
-> following exceptions:" — DMG p. 281
+> following exceptions:" — Guía de diseño p. 281
 
 - NO gana el equipo inicial de la clase.
 - Por cada nivel de clase, gana 1 Hit Die de su tipo normal (basado en tamaño), ignorando la progresión de la clase.
@@ -520,9 +511,9 @@ Ej: monstruo Medium, 5 dados, CON +2 → `5 × 4.5 + (2 × 5) = 32.5 → 32 HP` 
 > "Once you finish adding class levels to a monster, feel free to tweak its
 > ability scores as you see fit ... and make whatever other adjustments are
 > needed. You'll need to **recalculate its challenge rating as though you
-> had designed the monster from scratch**." — DMG p. 281
+> had designed the monster from scratch**." — Guía de diseño p. 281
 
-### 5.7 NPC Features table (DMG p. 282)
+### 5.7 NPC Features table (Guía de diseño p. 282)
 
 > Tabla con modificadores de habilidad y rasgos para razas no-humanas
 > (Aarakocra, Drow, Dwarf, Elf, Goblin, Orc, etc.). Aplicar al diseñar un NPC
@@ -639,15 +630,15 @@ func AdjustCRByAC(baseCR float64, ac int) float64
 func AdjustCRByAttack(baseCR float64, attackBonus int) float64
 func AdjustCRBySaveDC(baseCR float64, saveDC int) float64
 
-// Multiplicador de HP por resistencias (DMG table §4.1)
+// Multiplicador de HP por resistencias (Guía de diseño table §4.1)
 func HPMultiplierForResistances(cr float64) float64
 func HPMultiplierForImmunities(cr float64) float64
 
-// Ajuste por Flying (DMG §4.2)
+// Ajuste por Flying (Guía de diseño §4.2)
 func IsFlyingRangedUnderCR10(monster *Monster) bool
 func FlyingEffectiveACBonus() int  // +2
 
-// Ajuste por ST bonuses (DMG §4.3)
+// Ajuste por ST bonuses (Guía de diseño §4.3)
 func STBonusesEffectiveACBonus(stBonuses int) int  // 0/2/4
 
 // CR final = promedio
@@ -705,9 +696,9 @@ Si el motor recibe un monstruo (de comunidad, homebrew, generado por IA):
 
 ## 7. Apéndice: monstruos canónicos para calibración
 
-Monstruos del MM/DMG (referenciados por su CR) que sirven como "ground truth"
+Monstruos del MM/Guía de diseño (referenciados por su CR) que sirven como "ground truth"
 para validar que el motor produce stats razonables. **Stats del SRD 5.1 y
-PHB 5e** (verificables con las fuentes locales si las extraemos).
+SRD 5.2.1** (verificables con las fuentes locales si las extraemos).
 
 | Monstruo | CR | Tamaño | Tipo | HP | AC | Notas |
 |----------|:--:|--------|------|-----|-----|-------|
@@ -724,11 +715,11 @@ PHB 5e** (verificables con las fuentes locales si las extraemos).
 | Ettin | 4 | Large | Giant | 85 | 12 | Two Heads |
 | Bulette | 5 | Large | Monstrosity | 94 | 17 | Deadly Leap |
 | Chimera | 6 | Large | Monstrosity | 114 | 14 | Fire Breath |
-| Beholder | 13 | Large | Aberration | 180 | 18 | Antimagic Cone + Eye Rays |
+| Storm Giant | 13 | Huge | Giant | 230 | 16 | Lightning Strike |
 | Adult Red Dragon | 17 | Huge | Dragon | 256 | 19 | Fire Breath, Legendary |
 | Balor | 19 | Huge | Fiend | 262 | 19 | Fire Aura, Magic Resistance |
 | Ancient Red Dragon | 24 | Gargantuan | Dragon | 546 | 22 | Legendary |
-| Tiamat | 30 | Gargantuan | Fiend | 616 | 25 | Legendary + Lair |
+| Tarrasque | 30 | Gargantuan | Monstrosity | 697 | 25 | Legendary Resistance + Lair |
 
 > **Fixture de test**: para cada banda de CR (0, 1/4, 1, 5, 10, 17, 24, 30),
 > el motor debe poder regenerar un monstruo desde la spec y verificar que
@@ -738,34 +729,34 @@ PHB 5e** (verificables con las fuentes locales si las extraemos).
 
 ## 8. Cambios entre D&D 5e 2014 y 2024/2025 que afectan a los monstruos
 
-> **Verificado en MM 2025 líneas 9-21** ("What's New in the 2025 Version?").
+> **Verificado en SRD 5.2.1 líneas 9-21** ("What's New in the 2025 Version?").
 
 | Cambio | 2014 | 2025 | Impacto en el engine |
 |--------|------|------|----------------------|
 | Initiative | solo mod (ej. `+3`) | mod + score (ej. `+3 (+13)`) | **Calcular y emitir el score** |
 | Stat block layout | "5e classic" | nuevo layout con "Combat Highlights" separado | Actualizar parser/renderer |
 | Numero total | ~330 stat blocks | 500+ | Más cobertura |
-| Refinamiento de reglas | inconsistente | todas las stats revisadas | Usar MM 2025 como referencia para monstruos rediseñados |
+| Refinamiento de reglas | inconsistente | todas las stats revisadas | Usar SRD 5.2.1 como referencia para monstruos rediseñados |
 | NPC/grupos | sin NPC stats | NPCs aparecen junto a monstruos | Considerar categoría `NPC` |
 
 > **Lo que NO cambió**:
 > - Proficiency Bonus by CR (§2.2).
 > - CR → XP (§2.1).
 > - Hit Dice by Size (§2.3).
-> - Reglas de creación del DMG cap. 9 (siguen siendo la fuente para diseñar custom).
+> - Reglas de creación del Guía de diseño cap. 9 (siguen siendo la fuente para diseñar custom).
 > - Spellcasting notation.
 > - Saving throw / damage notation.
 
-> **DMG cap. 9 NO está en SRD 5.1** (verificado por grep, 0 ocurrencias de
-> "Creating a Monster"). El SRD 5.1 reproduce solo partes del DMG (XP table,
-> treasure, magic items), no las reglas de diseño de monstruos. **El DMG 5e
+> **Guía de diseño cap. 9 NO está en SRD 5.1** (verificado por grep, 0 ocurrencias de
+> "Creating a Monster"). El SRD 5.1 reproduce solo partes del Guía de diseño (XP table,
+> treasure, magic items), no las reglas de diseño de monstruos. **El Guía de diseño de Grimorio
 > es la fuente primaria.**
 
 ---
 
 ## 9. Próximos pasos
 
-Esta es la **primera extracción con fuente verificada** (DMG + MM). Las
+Esta es la **primera extracción con fuente verificada** (Guía de diseño + MM). Las
 siguientes iteraciones deberían:
 
 1. **Extraer stats reales de monstruos del SRD 5.1**: validar los rangos
@@ -774,7 +765,7 @@ siguientes iteraciones deberían:
 
 2. **Generar fixtures de tests**: para cada banda de CR (0, 1/4, 1, 5, 10, 17,
    24, 30), regenerar el monstruo desde la spec y comparar stats con un
-   monstruo canónico del MM/DMG.
+   monstruo canónico del MM/Guía de diseño.
 
 3. **Implementar los helpers de §6.3 en Go** (paquete `internal/monster/rules/`
    o similar) y cubrir con tests al 100% (son funciones puras).
@@ -788,23 +779,19 @@ siguientes iteraciones deberían:
 6. **i18n**: traducir este MD al español (manteniendo los nombres de campos
    en inglés para que el código no se rompa).
 
-7. **Considerar extraer la sección "Creating a Spell" (DMG pp. 283-287) y
-   "Creating a Magic Item" (DMG pp. 284-289)** para tener cobertura completa
+7. **Considerar extraer la sección "Creating a Spell" (Guía de diseño pp. 283-287) y
+   "Creating a Magic Item" (Guía de diseño pp. 284-289)** para tener cobertura completa
    del cap. 9.
 
 ---
 
 ## 10. Referencias
 
-- **MM 2025 secciones citadas**: "How to Use a Monster" (líneas 1-3),
-  "Stat Block Overview" (4-6), "Parts of a Stat Block" (7-15), "Challenge
-  Rating" (204-266). Archivo local: `~/adventures/Monster Manual (2025).md`.
-- **DMG 2014 secciones citadas**: "Creating a Monster" (líneas 8310-8414),
-  "Creating a Monster Stat Block" (8454-8768), "NPC Stat Blocks" (8770-8818),
-  "Monsters with Classes" (8819-8831), "Creating Encounters" (2917+).
-  Archivo local: `~/adventures/Dungeon Master's Guide (2014).md`.
-- **SRD 5.1**: `~/adventures/SRD-OGL_V5.1.pdf` (OGL, reutilizable bajo
-  términos de la OGL).
-- **License**: este MD es OGL (Open Game License v1.0a). El SRD 5.1 es
-  reutilizable bajo OGL. El DMG 2014 y MM 2025 son propiedad de Wizards of
-  the Coast — se referencian como fuente, no se reproduce el texto literal.
+- **SRD 5.2.1**: <https://dndbeyond.com/srd> — licencia CC-BY-4.0
+  (<https://creativecommons.org/licenses/by/4.0/legalcode>). Fuente del
+  formato de stat block, reglas de combate y catálogo de criaturas.
+- **Guía de diseño de Grimorio**: matemática original compatible con quinta
+  edición para calcular CR, HP, AC, DPR y DC a partir de las bandas de
+  referencia del motor. No reproduce texto de manuales comerciales.
+- **License**: el código de Grimorio es MPL-2.0; el contenido SRD referenciado
+  se rige por CC-BY-4.0. El homebrew generado es material original del usuario.

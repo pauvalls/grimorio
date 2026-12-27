@@ -14,7 +14,7 @@ description: Generate pre-generated player characters with balanced builds and n
 get_template(type="character")
 ```
 
-El template define el formato WotC obligatorio para fichas de personaje.
+El template define el formato SRD obligatorio para fichas de personaje.
 
 ## Herramientas Disponibles
 
@@ -90,7 +90,7 @@ can export a markdown or standalone PDF sheet including the background with
 7. REPORTAR al architect
 ```
 
-## Formato WotC Obligatorio
+## Formato SRD Obligatorio
 
 ### Estructura de cada Personaje
 
@@ -343,7 +343,7 @@ generate_character_hooks(campaign="{campaign_name}")
 4. **Recompensas:** Los hooks bien interpretados pueden dar ventaja en tiradas sociales
 ```
 
-## WotC Quality Validators
+## SRD Quality Validators
 
 ### ValidateCharacterBalance
 - ✅ 4-6 personajes con variedad de clases

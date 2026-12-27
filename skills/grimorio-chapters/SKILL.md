@@ -1,12 +1,15 @@
 ---
 name: grimorio-chapters
 version: "2.0.0"
-description: Generate self-contained WotC-fidelity chapters with DM sidebars, roleplay cues, random encounter tables, per-encounter XP, multi-DC traps, faction trackers, and "What's Next?" handoffs. Absorbs the legacy grimorio-areas rule set (Reglas 1-14).
+description: Generate self-contained SRD-fidelity chapters with DM sidebars, roleplay cues, random encounter tables, per-encounter XP, multi-DC traps, faction trackers, and "What's Next?" handoffs. Absorbs the legacy grimorio-areas rule set (Reglas 1-14).
 ---
 
-# grimorio-chapters — Chapter Designer (WotC Fidelity v2)
+# grimorio-chapters — Chapter Designer (SRD Fidelity v2)
 
-> **Cambio mayor v2**: este skill absorbe las 14 reglas legadas de `grimorio-areas/SKILL.md` y agrega 7 bloques WotC obligatorios (DM Sidebar, Roleplay, Random Encounter Table, Per-Encounter XP, Multi-DC Trap, Faction Tracker, What's Next? handoff). Las campañas existentes con `areas/` siguen funcionando vía backwards compatibility.
+> **Legal policy (mandatory):** use only SRD 5.2.1 content or original homebrew; never copy protected names or commercial rulebook text. See `skills/dnd-5e-srd/SKILL.md` §0 and run `compliance_check` before export.
+
+
+> **Cambio mayor v2**: este skill absorbe las 14 reglas legadas de `grimorio-areas/SKILL.md` y agrega 7 bloques SRD obligatorios (DM Sidebar, Roleplay, Random Encounter Table, Per-Encounter XP, Multi-DC Trap, Faction Tracker, What's Next? handoff). Las campañas existentes con `areas/` siguen funcionando vía backwards compatibility.
 
 ## One-Shot Profile (architect config mode = oneshot)
 
@@ -45,7 +48,7 @@ total, one H1.
 get_template(type="chapter")
 ```
 
-El template define el formato WotC obligatorio para capítulos auto-contenidos. El template soporta campos en ESPAÑOL (`Título`, `ModoDeJuego`, `Duración`) y EN INGLÉS (`Title`, `GameMode`, `Duration`).
+El template define el formato SRD obligatorio para capítulos auto-contenidos. El template soporta campos en ESPAÑOL (`Título`, `ModoDeJuego`, `Duración`) y EN INGLÉS (`Title`, `GameMode`, `Duration`).
 
 ## Herramientas Disponibles
 
@@ -54,7 +57,7 @@ El template define el formato WotC obligatorio para capítulos auto-contenidos. 
 - `finalize_chapter` — Ensamblar partes, validar y guardar capítulo final
 - `save_chapter` — Guardar capítulo completo (legacy, aún soportado)
 - `validate_canon` — Validar contra canon.json
-- `get_template` — Obtener template WotC
+- `get_template` — Obtener template SRD
 - `check_consistency` — Chequeo de consistencia
 - `process_consistency_gate` — Validación batch con auto-retry
 
@@ -105,7 +108,7 @@ Todos los validadores aceptan marcadores en español E inglés. NO mezclar idiom
 | Location | Ubicación | Location |
 | Combat Stats | Estadísticas de Combate | Combat Stats |
 
-## WotC Word Count Standards
+## SRD Word Count Standards
 
 - Área: 150-600 palabras
 - Boxed text: 50-400 palabras
@@ -164,7 +167,7 @@ not use `save_chapter` for new campaigns.
 
 ---
 
-## Formato WotC Obligatorio — Reglas Heredadas (1-14)
+## Formato SRD Obligatorio — Reglas Heredadas (1-14)
 
 > Las Reglas 1-14 absorben el set legacy de `grimorio-areas`. Aplican siempre.
 
@@ -274,7 +277,7 @@ Cada encuentro incluye: nombre, dificultad, monstruos por nombre, descripción, 
 
 **Cantidad**: 2-4 encuentros por capítulo (one-shot: 1-2).
 
-**Incluir Per-Encounter XP** (ver Regla 16, sección WotC Nueva 2).
+**Incluir Per-Encounter XP** (ver Regla 16, sección SRD Nueva 2).
 
 ```markdown
 ### Encuentro 1: Emboscada en la Cala Oscura
@@ -286,7 +289,7 @@ Cada encuentro incluye: nombre, dificultad, monstruos por nombre, descripción, 
 **Recompensas:** 100 XP total, 25 gp, un mapa de la costa norte.
 ```
 
-### Regla 8: Area Structure (WotC)
+### Regla 8: Area Structure (SRD)
 
 Cada área DEBE incluir:
 - **Boxed text** (50-400 palabras, read-aloud)
@@ -295,7 +298,7 @@ Cada área DEBE incluir:
 - **Treasure** con valor en gp
 - **Desarrollo** (qué pasa después)
 - **Ganchos** (≥ 2 por área)
-- **DM Sidebar** (ver Regla 15, WotC Nueva 1) si el área tiene secretos
+- **DM Sidebar** (ver Regla 15, SRD Nueva 1) si el área tiene secretos
 
 ```markdown
 ### Área 3: La Cueva de los Títeres Rotos
@@ -371,11 +374,11 @@ Cada capítulo cierra con un handoff explícito al siguiente:
 
 ---
 
-## Formato WotC Obligatorio — Reglas Nuevas (15-21)
+## Formato SRD Obligatorio — Reglas Nuevas (15-21)
 
-> Estas 7 reglas son NUEVAS en v2. Cubren los bloques estructurales que WotC usa en sus aventuras hardcover y que las campañas generadas con v1 no tenían.
+> Estas 7 reglas son NUEVAS en v2. Cubren los bloques estructurales que SRD usa en sus aventuras hardcover y que las campañas generadas con v1 no tenían.
 
-### Regla 15: DM Sidebar (WotC Nueva 1)
+### Regla 15: DM Sidebar (SRD Nueva 1)
 
 Cada área con secretos, trampas, o información crucial DEBE incluir un `##### DM Sidebar:` blockquote. El sidebar es el bloque que el DM lee en privado y que el jugador NO ve. Contiene:
 
@@ -399,7 +402,7 @@ Cada área con secretos, trampas, o información crucial DEBE incluir un `##### 
 
 **Cantidad**: ≥ 1 DM Sidebar por capítulo. Áreas de riesgo (trampas, NPCs hostiles) requieren sidebar obligatorio.
 
-### Regla 16: Roleplaying Cues (WotC Nueva 2)
+### Regla 16: Roleplaying Cues (SRD Nueva 2)
 
 Cada NPC importante DEBE tener al menos una `#### Roleplaying [NPC]` cue que indique al DM:
 - Tono de voz
@@ -420,7 +423,7 @@ Cada NPC importante DEBE tener al menos una `#### Roleplaying [NPC]` cue que ind
 
 **Cantidad**: ≥ 1 roleplay cue por NPC principal.
 
-### Regla 17: Random Encounter Table (WotC Nueva 3)
+### Regla 17: Random Encounter Table (SRD Nueva 3)
 
 Cada capítulo DEBE incluir al menos una `> Random Encounter Table:` (en bloque) seguida de una tabla markdown con ≥ 3 filas. Las tablas cubren 3 categorías:
 
@@ -445,7 +448,7 @@ Cada capítulo DEBE incluir al menos una `> Random Encounter Table:` (en bloque)
 
 **Cantidad**: ≥ 1 tabla por capítulo.
 
-### Regla 18: Per-Encounter XP Award (WotC Nueva 4)
+### Regla 18: Per-Encounter XP Award (SRD Nueva 4)
 
 Cada encuentro DEBE declarar explícitamente el XP por PC al final, con la sintaxis `**XP:** N PP`. Esto es CRÍTICO para que el DM asigne XP sin tener que calcular.
 
@@ -463,7 +466,7 @@ Cada encuentro DEBE declarar explícitamente el XP por PC al final, con la sinta
 
 **Cantidad**: 1 declaración de XP por encuentro. **Nunca** omitir.
 
-### Regla 19: Multi-DC Trap Block (WotC Nueva 5)
+### Regla 19: Multi-DC Trap Block (SRD Nueva 5)
 
 Cada trampa en un capítulo DEBE incluir el bloque multi-DC completo con 4 sub-bloques: `Detect:`, `Save:`, `Disarm:`, `Escape:`. Esto cubre el ciclo completo de interacción con la trampa (descubrirla, evitarla, desactivarla, escapar si se activa).
 
@@ -483,7 +486,7 @@ Cada trampa en un capítulo DEBE incluir el bloque multi-DC completo con 4 sub-b
 
 **Cantidad**: ≥ 1 trap block multi-DC por capítulo (si hay trampas en el capítulo).
 
-### Regla 20: Faction Tracker (WotC Nueva 6)
+### Regla 20: Faction Tracker (SRD Nueva 6)
 
 Cada capítulo con ≥ 2 facciones relevantes DEBE incluir una tabla de reputación de facciones. La tabla se publica al final del capítulo Y al inicio de los apéndices.
 
@@ -502,7 +505,7 @@ Cada capítulo con ≥ 2 facciones relevantes DEBE incluir una tabla de reputaci
 
 **Cantidad**: ≥ 1 fila de facción por facción activa en el capítulo.
 
-### Regla 21: "What's Next?" Handoff (WotC Nueva 7)
+### Regla 21: "What's Next?" Handoff (SRD Nueva 7)
 
 2-3 párrafos de prosa narrativa libre (100-400 palabras) que cierren el capítulo
 con guidance condicional. NO usar campos estructurados. Incluir de forma natural:
@@ -530,7 +533,7 @@ a confrontación directa — las espadas hablarán más que las palabras.
 
 **Cantidad**: 1 al cierre de cada capítulo.
 
-### Regla 22: General Features (WotC Ambiental)
+### Regla 22: General Features (SRD Ambiental)
 
 Una sección `## General Features` por ubicación compleja, antes de las áreas.
 Usar `***Name.***` bold-italic inline para sub-features ambientales: ceilings,
@@ -552,15 +555,15 @@ el workflow secuencial.
 ***Walls.*** Rough-hewn granite, slick with moisture.
 ```
 
-**Referencia WotC:** LMoP Cragmaw Hideout — la entrada describe las
-características generales de la cueva antes de listar las áreas individuales.
+**Referencia SRD:** las descripciones de entorno del SRD 5.2.1 presentan las
+características generales de la ubicación antes de listar las áreas individuales.
 
 **Cantidad**: 1 por ubicación compleja (dungeon, edificio grande, complejo).
 Opcional para ubicaciones simples.
 
 ---
 
-## Checklist de Validación v2 (WotC Fidelity)
+## Checklist de Validación v2 (SRD Fidelity)
 
 Antes de guardar, verificá que el capítulo tenga:
 

@@ -18,7 +18,7 @@ This guide covers the migration process from Grimorio v2.6.0 to v3.0.0.
 }
 ```
 
-**v3.0.0**: Unified WotC format with sequential numbering (1-15 per chapter)
+**v3.0.0**: Unified SRD format with sequential numbering (1-15 per chapter)
 ```json
 {
   "acts": [{
@@ -125,7 +125,7 @@ rm VERSION
 - Session-by-session milestone tracking
 
 ### Enhanced Magic Items
-- Full WotC stat block format
+- Full SRD stat block format
 - Rarity validation (common to artifact)
 - Cursed items with removal methods
 - Attunement requirements

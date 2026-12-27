@@ -51,7 +51,7 @@ The `grimorio-architect` agent will first ask you to pick your language (English
 
 Then it generates everything automatically:
 - Lore, NPCs, bestiary, encounters, maps
-- Acts with numbered areas (WotC format)
+- Acts with numbered areas (SRD format)
 - AI-generated cover art and illustrations (cached automatically)
 - Procedural battle maps (detailed PNG rendered in Go)
 - Professional PDF (D&D-styled layout)
@@ -115,12 +115,16 @@ grimorio validate --scope=all my-campaign
 ```
 
 The CLI runs 17 rules (lore integrity, narrative-state parity, faction
-reputation, WotC format) and prints a PASS/WARN/FAIL summary. Exit
+reputation, SRD format) and prints a PASS/WARN/FAIL summary. Exit
 code is 0 when clean, 1 when there are errors, 2 on usage problems.
 
 ```bash
-# Just the WotC rules
+# Just the SRD format rules (legacy alias)
 grimorio validate --scope=wotc my-campaign
+
+# SRD 5.2.1 legal compliance only
+grimorio validate --scope=srd my-campaign
+grimorio compliance my-campaign      # full compliance report (protected terms + attribution)
 
 # Machine-readable output for CI / scripts
 grimorio validate --scope=all --json my-campaign > report.json
@@ -155,7 +159,7 @@ The dashboard measures:
 | **Canon Completeness** | Are all referenced entities defined? |
 | **Narrative Coherence** | Are timeline + decisions consistent? |
 | **Faction Balance** | Are factions distributed sensibly? |
-| **WotC Compliance** | Do areas/hooks/box text meet WotC format? |
+| **SRD Compliance** | Do areas/hooks/box text meet SRD format? |
 | **Hook Coverage** | Are there enough character hooks per area? |
 
 ## Image Generation Cache
@@ -229,7 +233,7 @@ El agente `grimorio-architect` primero te preguntará el idioma (inglés o espa�
 
 Luego genera todo automáticamente:
 - Trasfondo, NPCs, bestiario, encuentros, mapas
-- Actos con áreas numeradas (formato WotC)
+- Actos con áreas numeradas (formato SRD)
 - Portada e ilustraciones generadas por IA (cacheadas automáticamente)
 - Mapas de batalla procedimentales (PNG detallados renderizados en Go)
 - PDF profesional (estilo D&D)
@@ -293,13 +297,17 @@ grimorio validate --scope=all mi-campana
 ```
 
 El CLI corre 17 reglas (lore integrity, narrative-state parity, faction
-reputation, formato WotC) e imprime un resumen PASS/WARN/FAIL. El exit
+reputation, formato SRD) e imprime un resumen PASS/WARN/FAIL. El exit
 code es 0 cuando está limpio, 1 cuando hay errores, 2 en problemas de
 uso.
 
 ```bash
-# Solo las reglas WotC
+# Solo reglas de formato SRD (alias legado)
 grimorio validate --scope=wotc mi-campana
+
+# Solo cumplimiento legal SRD 5.2.1
+grimorio validate --scope=srd mi-campana
+grimorio compliance mi-campana       # reporte completo (términos protegidos + atribución)
 
 # Output machine-readable para CI / scripts
 grimorio validate --scope=all --json mi-campana > report.json
@@ -334,7 +342,7 @@ El dashboard mide:
 | **Canon Completeness** | ¿Están definidas todas las entidades referenciadas? |
 | **Narrative Coherence** | ¿Son consistentes timeline + decisiones? |
 | **Faction Balance** | ¿Están las facciones distribuidas razonablemente? |
-| **WotC Compliance** | ¿Cumplen las áreas/hooks/box text el formato WotC? |
+| **SRD Compliance** | ¿Cumplen las áreas/hooks/box text el formato SRD? |
 | **Hook Coverage** | ¿Hay suficientes hooks de personaje por área? |
 
 ## Caché de Generación de Imágenes

@@ -14,7 +14,7 @@ description: Generate DM-only campaign setting guide with spoilers, geography, h
 get_template(type="setting")
 ```
 
-El template define el formato WotC obligatorio para la guía de setting (DM-only).
+El template define el formato SRD obligatorio para la guía de setting (DM-only).
 
 ## Herramientas Disponibles
 
@@ -57,7 +57,7 @@ El template define el formato WotC obligatorio para la guía de setting (DM-only
 6. REPORTAR al architect
 ```
 
-## Formato WotC Obligatorio
+## Formato SRD Obligatorio
 
 ```markdown
 # Setting Guide: {Campaign Name}
@@ -317,7 +317,7 @@ Cada facción debe tener:
 - **Resources:** Qué tienen (dinero, conexiones, ejércitos, información)
 - **Secret:** Qué ocultan (algo que, si se revela, cambiaría la percepción)
 
-## WotC Quality Validators
+## SRD Quality Validators
 
 ### ValidateSettingDepth
 - ✅ Geography con locations detalladas (type, population, government)

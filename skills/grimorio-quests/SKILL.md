@@ -14,7 +14,7 @@ description: Generate personal quests, side missions, and character-specific nar
 get_template(type="quest")
 ```
 
-El template define el formato WotC obligatorio para quests y misiones.
+El template define el formato SRD obligatorio para quests y misiones.
 
 ## Herramientas Disponibles
 
@@ -60,7 +60,7 @@ El template define el formato WotC obligatorio para quests y misiones.
 7. REPORTAR al architect
 ```
 
-## Formato WotC Obligatorio
+## Formato SRD Obligatorio
 
 ### Estructura de cada Quest
 
@@ -278,7 +278,7 @@ generate_character_hooks(campaign="{campaign_name}")
 4. **Recompensas:** Los hooks bien interpretados pueden dar ventaja en tiradas sociales
 ```
 
-## WotC Quality Validators
+## SRD Quality Validators
 
 ### ValidateQuestStructure
 - ✅ Hook claro (1-2 párrafos)

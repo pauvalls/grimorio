@@ -3,7 +3,7 @@
 **Generador de campañas y one-shots de D&D 5e con IA para OpenCode.**
 
 Convierte una idea en un libro de aventuras listo para imprimir: trasfondo, NPCs, bestiario,
-encuentros, mapas, arte de portada y un PDF con estilo WotC. Funciona como servidor MCP, así que las
+encuentros, mapas, arte de portada y un PDF con estilo SRD. Funciona como servidor MCP, así que las
 mismas herramientas están disponibles desde cualquier agente que pueda llamar a MCP.
 
 **[English](README.md) · [Español](README.es.md)**
@@ -66,7 +66,7 @@ mantiene la narración coherente entre sesiones. Narración por voz local opcion
 **Validar y exportar** — la validación es un comando CLI; el formato de salida es una tool MCP:
 
 ```bash
-grimorio validate sunken-city                  # consistencia + formato WotC + estructura
+grimorio validate sunken-city                  # consistencia + formato SRD + estructura
 grimorio validate sunken-city --json           # machine-readable, para CI
 grimorio campaign export sunken-city           # archivo tar.gz del directorio de campaña
 ```
@@ -128,6 +128,7 @@ con `sh -s -- --update`.
 | [Guía de desarrollo](docs/developer-guide.md) | Compilar, testear, lint, release |
 | [Migración v2 → v3](docs/migration-v2-to-v3.md) | Pasar campañas con `areas/` a `chapters/` |
 | [Changelog](CHANGELOG.md) | Historial de versiones |
+| [Roadmap de Cumplimiento SRD y Homebrew](docs/srd-compliance-roadmap.md) | Política legal SRD 5.2.1, check de cumplimiento, generadores homebrew y roadmap de juego de PC |
 
 ## Requisitos
 
@@ -169,5 +170,7 @@ Leer la [Guía de desarrollo](docs/developer-guide.md). Commits convencionales, 
 que verifican, y `make test` antes de abrir un PR.
 
 ## Licencia
+
+El contenido de reglas se limita al SRD 5.2.1 (CC-BY-4.0, <https://dndbeyond.com/srd>) y homebrew original; ver [NOTICE](NOTICE). El código está bajo [LICENSE](LICENSE).
 
 [LICENSE](LICENSE)

@@ -4,7 +4,7 @@
 **AI-powered D&D 5e campaign and one-shot generator for OpenCode.**
 
 Turn one idea into a print-ready adventure book: lore, NPCs, bestiary, encounters, maps, cover art
-and a WotC-styled PDF. It runs as an MCP server, so the same tools work from any agent that can call
+and a SRD-styled PDF. It runs as an MCP server, so the same tools work from any agent that can call
 MCP.
 
 **[English](README.md) · [Español](README.es.md)**
@@ -67,7 +67,7 @@ consistent across sessions. Optional local voice narration with Piper TTS.
 **Validate and export** — validation is a CLI command; output format is an MCP tool:
 
 ```bash
-grimorio validate sunken-city                  # consistency + WotC format + structure
+grimorio validate sunken-city                  # consistency + SRD format + structure
 grimorio validate sunken-city --json           # machine-readable, for CI
 grimorio campaign export sunken-city           # tar.gz archive of the campaign directory
 ```
@@ -128,6 +128,7 @@ that is not theirs. Re-run the installer with `sh -s -- --update` if an update e
 | [Developer Guide](docs/developer-guide.md) | Build, test, lint, release |
 | [Migration v2 → v3](docs/migration-v2-to-v3.md) | Move legacy `areas/` campaigns to `chapters/` |
 | [Changelog](CHANGELOG.md) | Release history |
+| [SRD Compliance & Homebrew Roadmap](docs/srd-compliance-roadmap.md) | Legal SRD 5.2.1 policy, compliance gate, homebrew generators and PC-game roadmap |
 
 ## Requirements
 
@@ -168,5 +169,7 @@ Read the [Developer Guide](docs/developer-guide.md). Conventional commits, tests
 verify, and `make test` before opening a PR.
 
 ## License
+
+Rules content is limited to the SRD 5.2.1 (CC-BY-4.0, <https://dndbeyond.com/srd>) and original homebrew; see [NOTICE](NOTICE). Code is under [LICENSE](LICENSE).
 
 [LICENSE](LICENSE)
