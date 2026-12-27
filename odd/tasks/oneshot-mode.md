@@ -45,7 +45,19 @@ was saved before `## Áreas` because `parseAreas` counted everything after the
 last area as area content, and neither finalize nor `check_oneshot` required a
 closing section. See `docs/oneshot-mode-roadmap.md` §7.
 
-- [ ] T7 — Fix area parsing boundary (`##` ends an area); enforce one-shot
+- [x] T7 — Fix area parsing boundary (`##` ends an area); enforce one-shot
   closing after last area (`oneshot_closing_missing` /
   `oneshot_closing_too_short`); update prompts/docs. Tests.
-- [ ] T8 — Full verification, merge to main and changelog (`v5.11.1`).
+- [x] T8 — Full verification, merge to main and changelog (`v5.11.1`).
+
+### Follow-up verification (2026-12-27)
+- `go test ./... -count=1 -timeout 540s` → all packages `ok`.
+- `go test -race ./internal/validators ./internal/services ./internal/mcp/handlers -count=1` → all `ok`.
+- `go vet ./...` clean; `sh -n install.sh` OK; `go build ./...` OK.
+- New tests: `internal/validators/oneshot_test.go` (closing validation,
+  area boundary), `internal/services/oneshot_test.go`
+  (`TestOneShotClosingEnforcedAfterAreas`, `TestOneShotClosingTooShortFailsLint`),
+  handler export closing-order assertion.
+- Existing `vesper-hollow` run now correctly fails `lint_chapter` with
+  `oneshot_closing_missing` (closing before `## Áreas`).
+- Merged `fix/oneshot-closing` into `main` (`631c2e6`); CHANGELOG v5.11.1.
