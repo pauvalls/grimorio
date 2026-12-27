@@ -33,9 +33,10 @@ and **original homebrew**. Never use publisher product identity, official
 adventure/setting names, protected monsters or named villains excluded from the
 SRD, or text copied from commercial rulebooks or local copies of them. Use
 `generate_spell`, `generate_class`, `generate_creature`, `generate_weapon` and
-`generate_background` for homebrew. Before `export_campaign`, call
-`compliance_check(campaign=...)` (or `grimorio validate --scope=srd`) and fix
-every violation; exports include the required SRD 5.2.1 attribution.
+`generate_background` for homebrew. Before `export_campaign`, load `skills/grimorio-srd-compliance/SKILL.md` and run
+the full final gate (`compliance_check`, `validate --scope=srd`, `homebrew_validate`,
+export attribution check). Fix every violation; exports include both the SRD 5.2.1
+and SRD 5.1 attributions.
 
 ## 0. Language Intake (Mandatory, First Question)
 
@@ -189,7 +190,7 @@ The campaign is built in **5 macro-phases**. Each macro-phase has gates that BLO
 │  ├── save_npcs (anchored to chapters)                                │
 │  │   └── npc_knowledge_seed(campaign, mode="auto")                   │
 │  ├── save_bestiary (creatures tied to chapter habitats)              │
-│  │   └── validate_monster per creature (CR/VD vs DMG cap. 9 + MM 2025)│
+│  │   └── validate_monster per creature (CR/VD vs Grimorio design guide + SRD 5.2.1)│
 │  │   └── audit_monster_cr(campaign) → whole-campaign bestiary audit   │
 │  ├── save_encounters (per chapter, anchored to areas)               │
 │  ├── save_quests + create_personal_quest (per PC)                   │
@@ -232,7 +233,7 @@ Three layers of validation run at every gate:
 | Layer | Tool | When | Blocks? |
 |-------|------|------|---------|
 | **Narrative** | `validate_canon` with `mode="files"` (file scan + analyzers; returns structured issues with `code/file/line/suggested_fix`) | After each macro-phase | Yes |
-| **SRD format** | `check_consistency scope=wotc` | After chapters, after final | Yes |
+| **SRD format** | `check_consistency scope=format` | After chapters, after final | Yes |
 | **SRD legal compliance** | `compliance_check` | Before export | Yes |
 | **Pre-PDF** | `grimorio validate {name} --scope=all` | Before `compile_pdf` | Yes (exit code) |
 
@@ -280,11 +281,11 @@ failure to the user. Record phase timings with `metrics_record` and read
 - `verify_campaign_freshness` — compares `campaign.md` against source files and reports staleness.
 - **GATE**: `consolidation_report.clean` — no critical issues, no open questions, otherwise the export phase blocks.
 
-## 4.3. v5.3 Additions: Monster Design Engine (DMG cap. 9 + MM 2025)
+## 4.3. v5.3 Additions: Monster Design Engine (Grimorio design guide + SRD 5.2.1)
 
 Three new MCP tools implement the official D&D 5e monster design rules as an engine-level guard, so generated bestiaries are CR-correct by construction:
 
-- **`validate_monster(markdown|monster_name, campaign?)`** — full validation of a single monster stat block: CR, proficiency bonus, ability scores, hit points, damage output, defensive CR, and stat block format (MM 2025). Use after generating each creature, before saving to the bestiary.
+- **`validate_monster(markdown|monster_name, campaign?)`** — full validation of a single monster stat block: CR, proficiency bonus, ability scores, hit points, damage output, defensive CR, and stat block format (SRD 5.2.1). Use after generating each creature, before saving to the bestiary.
 - **`suggest_monster_cr(target_cr, concept?)`** — returns a balanced stat-block skeleton for a given target CR. Use during planning to seed the bestiary; the orchestrator can hand the skeleton to the bestiary agent as a starting point.
 - **`audit_monster_cr(campaign)`** — scans the entire campaign bestiary and returns a per-monster validation report plus a summary. Use as the **Macro-Phase 3.2 final gate** before proceeding to Art & Living World.
 
@@ -316,7 +317,7 @@ Three new MCP tools implement the official D&D 5e monster design rules as an eng
   - Faction Tracker rows must satisfy `Delta = Current - Starting` and match Trend
     arrows; sub-trait minimum is enforced from config (default 1).
 
-The `monster-design-rules` skill (in this session's available skills) is authoritative for the underlying rules (CR calculation tables, Hit Dice by Size, CR→XP, CR→PB, damage/防御 formulas from DMG cap. 9).
+The `monster-design-rules` skill (in this session's available skills) is authoritative for the underlying rules (CR calculation tables, Hit Dice by Size, CR→XP, CR→PB, damage/防御 formulas from Grimorio design guide).
 
 ## 4.5. Campaign Backgrounds & Playable Prologue (v5.9)
 

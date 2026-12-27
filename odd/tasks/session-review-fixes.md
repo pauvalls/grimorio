@@ -11,10 +11,10 @@ a new tagged release.
 
 The session's validation and PDF output reported several misleading failures:
 
-1. `wotc_boxed_text` flagged almost every boxed text. `extractBoxedText`
+1. `format_boxed_text` flagged almost every boxed text. `extractBoxedText`
    consumed all following prose until the next heading, and
    `containsMechanics` matched `AC`/`CR`/`XP` inside Spanish words.
-2. `wotc_multiple_solutions` only recognized `CD N Skill` order and missed the
+2. `format_multiple_solutions` only recognized `CD N Skill` order and missed the
    common Spanish `Skill CD N` order.
 3. `consolidation_entity_uniqueness` treated headings and bold labels from
    chapters, generated tables, handouts, maps and cache files as entity names,
@@ -99,8 +99,8 @@ campaign regeneration.
 - `go vet ./...` — passed.
 - `go test -count=1 ./internal/compiler -run TestCompilePDFLayoutStructure -v` — passed.
 - Session campaign regenerated: PDF 294 pages / ~18 MB; no blank pages; 0 `table-page` markers; 0 backticks in extracted PDF text; 92 embedded images.
-- `grimorio validate misterios-del-mar --scope=all --json` — 0 errors, 0 criticals, 16 warnings (13 NPC word-count advisories, entity-isolation rollup, 2 prologue WotC advisory warnings).
-- `campaign_health_dashboard` equivalent: OverallHealth 72, CanonCompleteness 68, NarrativeCoherence 100, FactionBalance 100, WotCCompliance 25, HookCoverage 100, status good.
+- `grimorio validate misterios-del-mar --scope=all --json` — 0 errors, 0 criticals, 16 warnings (13 NPC word-count advisories, entity-isolation rollup, 2 prologue SRD advisory warnings).
+- `campaign_health_dashboard` equivalent: OverallHealth 72, CanonCompleteness 68, NarrativeCoherence 100, FactionBalance 100, FormatCompliance 25, HookCoverage 100, status good.
 - Campaign maps index rewritten to explicit full-size image blocks; residual diagnostic PDF page images removed from /tmp/opencode.
 
 - Map regeneration (56 files) verified at 1600x1200 PNG, 0 blank pages, PDF 289 pages / ~30 MB; raster painterly texture test added.

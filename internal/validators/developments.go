@@ -175,7 +175,7 @@ func ValidateMultipleSolutions(md string) ValidationResult {
 	return result
 }
 
-// ValidateBoxedText checks that boxed text follows WotC standards
+// ValidateBoxedText checks that boxed text follows SRD standards
 func ValidateBoxedText(md string) ValidationResult {
 	result := ValidationResult{Valid: true}
 
@@ -207,7 +207,7 @@ func ValidateBoxedText(md string) ValidationResult {
 	for i, text := range boxedTextSections {
 		wordCount := CountWords(text)
 
-		// Check 2: Word count 50-400 (WotC calibrated)
+		// Check 2: Word count 50-400 (SRD calibrated)
 		if wordCount < 50 {
 			result.Errors = append(result.Errors, ValidationError{
 				Field:   "boxed_text_length",
@@ -416,7 +416,7 @@ func ValidateNPCStatLinks(npcsMD, bestiaryMD string) ValidationResult {
 	return result
 }
 
-// ValidateNPCWordCount checks that NPCs meet WotC word count standards
+// ValidateNPCWordCount checks that NPCs meet SRD word count standards
 func ValidateNPCWordCount(npcsMD string) ValidationResult {
 	result := ValidationResult{Valid: true}
 

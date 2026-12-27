@@ -11,7 +11,7 @@ func TestCampaignHealthReport_StructFields(t *testing.T) {
 		CanonCompleteness:  90,
 		NarrativeCoherence: 80,
 		FactionBalance:     75,
-		WotCCompliance:     95,
+		FormatCompliance:   95,
 		HookCoverage:       70,
 		Status:             "healthy",
 	}
@@ -28,8 +28,8 @@ func TestCampaignHealthReport_StructFields(t *testing.T) {
 	if report.FactionBalance != 75 {
 		t.Errorf("expected FactionBalance 75, got %d", report.FactionBalance)
 	}
-	if report.WotCCompliance != 95 {
-		t.Errorf("expected WotCCompliance 95, got %d", report.WotCCompliance)
+	if report.FormatCompliance != 95 {
+		t.Errorf("expected FormatCompliance 95, got %d", report.FormatCompliance)
 	}
 	if report.HookCoverage != 70 {
 		t.Errorf("expected HookCoverage 70, got %d", report.HookCoverage)
@@ -45,7 +45,7 @@ func TestCampaignHealthReport_JSONRoundTrip(t *testing.T) {
 		CanonCompleteness:  55,
 		NarrativeCoherence: 65,
 		FactionBalance:     70,
-		WotCCompliance:     50,
+		FormatCompliance:   50,
 		HookCoverage:       60,
 		Status:             "fair",
 	}

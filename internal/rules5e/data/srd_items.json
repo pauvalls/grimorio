@@ -2480,36 +2480,6 @@
    "weight": "",
    "strength_requirement": null,
    "stealth_disadvantage": false
-  },
-  {
-   "name": "Unarmored",
-   "category": "No Armor",
-   "cost": "5 gp",
-   "base_ac": 10,
-   "ac_string": "10 + Dex modifier",
-   "weight": "",
-   "strength_requirement": null,
-   "stealth_disadvantage": false
-  },
-  {
-   "name": "Unarmored Defense (Barbarian)",
-   "category": "Class Feature",
-   "cost": "0 gp",
-   "base_ac": 10,
-   "ac_string": "10 + Dex modifier + Con modifier",
-   "weight": "",
-   "strength_requirement": null,
-   "stealth_disadvantage": false
-  },
-  {
-   "name": "Unarmored Defense (Monk)",
-   "category": "Class Feature",
-   "cost": "0 gp",
-   "base_ac": 10,
-   "ac_string": "10 + Dex modifier + Wis modifier",
-   "weight": "",
-   "strength_requirement": null,
-   "stealth_disadvantage": false
   }
  ]
 }

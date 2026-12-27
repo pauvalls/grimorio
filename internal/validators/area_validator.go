@@ -5,7 +5,7 @@ import (
 	"github.com/pauvalls/grimorio/internal/domain"
 )
 
-// AreaValidator validates area content according to WotC standards.
+// AreaValidator validates area content according to SRD standards.
 type AreaValidator struct{}
 
 // NewAreaValidator creates a new AreaValidator.
@@ -40,7 +40,7 @@ func (v *AreaValidator) ValidateCRAppropriate(cr float64, levelRange domain.Leve
 	// Simple validation: CR should be within level range ±2
 	minCR := float64(levelRange.Min) - 2
 	maxCR := float64(levelRange.Max) + 2
-	
+
 	if cr < minCR || cr > maxCR {
 		return fmt.Errorf("CR %.1f not appropriate for level range %d-%d", cr, levelRange.Min, levelRange.Max)
 	}

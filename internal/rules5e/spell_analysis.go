@@ -33,35 +33,35 @@ type SpellCondition struct {
 }
 
 var spellConditionOverrides = map[string][]SpellCondition{
-	"hold person":              {{Name: "paralyzed", On: "fail"}},
-	"hold monster":             {{Name: "paralyzed", On: "fail"}},
-	"charm person":             {{Name: "charmed", On: "fail"}},
-	"charm monster":            {{Name: "charmed", On: "fail"}},
-	"fear":                     {{Name: "frightened", On: "fail"}},
-	"blindness/deafness":       {{Name: "blinded", On: "fail"}},
-	"web":                      {{Name: "restrained", On: "fail"}},
-	"entangle":                 {{Name: "restrained", On: "fail"}},
-	"grease":                   {{Name: "prone", On: "fail"}},
-	"command":                  {{Name: "prone", On: "fail"}},
-	"tasha's hideous laughter": {{Name: "prone", On: "fail"}, {Name: "incapacitated", On: "fail"}},
-	"sleep":                    {{Name: "unconscious", On: "any"}},
-	"bane":                     {{Name: "bane", On: "fail"}},
-	"bless":                    {{Name: "blessed", On: "any"}},
-	"faerie fire":              {{Name: "faerie fire", On: "fail"}},
-	"guiding bolt":             {{Name: "guiding bolt", On: "hit"}},
-	"vicious mockery":          {{Name: "vicious mockery", On: "fail"}},
-	"slow":                     {{Name: "slowed", On: "fail"}},
-	"haste":                    {{Name: "hasted", On: "any"}},
-	"invisibility":             {{Name: "invisible", On: "any"}},
-	"fly":                      {{Name: "flying", On: "any"}},
-	"color spray":              {{Name: "blinded", On: "fail"}},
-	"stinking cloud":           {{Name: "poisoned", On: "fail"}},
-	"confusion":                {{Name: "confused", On: "fail"}},
-	"dominate person":          {{Name: "charmed", On: "fail"}},
-	"dominate monster":         {{Name: "charmed", On: "fail"}},
-	"flesh to stone":           {{Name: "restrained", On: "fail"}},
-	"banishment":               {{Name: "banished", On: "fail"}},
-	"eyebite":                  {{Name: "frightened", On: "fail"}},
+	"hold person":        {{Name: "paralyzed", On: "fail"}},
+	"hold monster":       {{Name: "paralyzed", On: "fail"}},
+	"charm person":       {{Name: "charmed", On: "fail"}},
+	"charm monster":      {{Name: "charmed", On: "fail"}},
+	"fear":               {{Name: "frightened", On: "fail"}},
+	"blindness/deafness": {{Name: "blinded", On: "fail"}},
+	"web":                {{Name: "restrained", On: "fail"}},
+	"entangle":           {{Name: "restrained", On: "fail"}},
+	"grease":             {{Name: "prone", On: "fail"}},
+	"command":            {{Name: "prone", On: "fail"}},
+	"hideous laughter":   {{Name: "prone", On: "fail"}, {Name: "incapacitated", On: "fail"}},
+	"sleep":              {{Name: "unconscious", On: "any"}},
+	"bane":               {{Name: "bane", On: "fail"}},
+	"bless":              {{Name: "blessed", On: "any"}},
+	"faerie fire":        {{Name: "faerie fire", On: "fail"}},
+	"guiding bolt":       {{Name: "guiding bolt", On: "hit"}},
+	"vicious mockery":    {{Name: "vicious mockery", On: "fail"}},
+	"slow":               {{Name: "slowed", On: "fail"}},
+	"haste":              {{Name: "hasted", On: "any"}},
+	"invisibility":       {{Name: "invisible", On: "any"}},
+	"fly":                {{Name: "flying", On: "any"}},
+	"color spray":        {{Name: "blinded", On: "fail"}},
+	"stinking cloud":     {{Name: "poisoned", On: "fail"}},
+	"confusion":          {{Name: "confused", On: "fail"}},
+	"dominate person":    {{Name: "charmed", On: "fail"}},
+	"dominate monster":   {{Name: "charmed", On: "fail"}},
+	"flesh to stone":     {{Name: "restrained", On: "fail"}},
+	"banishment":         {{Name: "banished", On: "fail"}},
+	"eyebite":            {{Name: "frightened", On: "fail"}},
 }
 
 var spellSelfOverrides = map[string][]string{
@@ -333,17 +333,17 @@ func AnalyzeSpell(sp SRDSpell, slotLevel, casterLevel int) SpellResolution {
 	return res
 }
 
-// IsPreparedCaster reports whether the class must prepare spells (PHB).
+// IsPreparedCaster reports whether the class must prepare spells (SRD 5e).
 func IsPreparedCaster(class string) bool {
 	switch NormalizeClass(class) {
-	case "mago", "clerigo", "druida", "paladin", "artifice":
+	case "mago", "clerigo", "druida", "paladin":
 		return true
 	}
 	return false
 }
 
 // CasterLevelContribution returns the effective caster level contributed by
-// class levels for multiclass spell slots (PHB multiclassing rules).
+// class levels for multiclass spell slots (SRD 5e multiclassing rules).
 func CasterLevelContribution(class string, classLevel int) int {
 	if classLevel <= 0 {
 		return 0
@@ -353,8 +353,6 @@ func CasterLevelContribution(class string, classLevel int) int {
 		return classLevel
 	case "paladin", "ranger":
 		return classLevel / 2
-	case "artifice":
-		return (classLevel + 1) / 2
 	}
 	return 0
 }

@@ -1,7 +1,7 @@
 package rules
 
 // GetStatsForCR returns the canonical stats (PB, AC, HP range, Attack bonus,
-// DPR range, Save DC) for the given CR, per DMG p. 274.
+// DPR range, Save DC) for the given CR, per Grimorio design table.
 //
 // Returns ErrCROutOfRange when cr is < 0 or > 30.
 func GetStatsForCR(cr float64) (CRStats, error) {
@@ -21,7 +21,7 @@ func GetStatsForCR(cr float64) (CRStats, error) {
 }
 
 // roundToValidCR snaps a CR to the nearest valid CR value, rounding UP
-// on ties (e.g. 2.5 → CR 3). This matches the DMG p. 275 example
+// on ties (e.g. 2.5 → CR 3). This matches the Grimorio design table example
 // FinalCR(2, 3) = 3.
 func roundToValidCR(cr float64) float64 {
 	best := validCRsList[0]
@@ -44,7 +44,7 @@ func absFloat(f float64) float64 {
 	return f
 }
 
-// XPForCR returns the XP value for a given CR per DMG p. 282.
+// XPForCR returns the XP value for a given CR per Grimorio design table.
 // Returns 0 for CRs outside the supported range.
 func XPForCR(cr float64) int {
 	if cr < 0 || cr > 30 {
@@ -57,7 +57,7 @@ func XPForCR(cr float64) int {
 	return xp
 }
 
-// PBForCR returns the Proficiency Bonus for a given CR per DMG p. 274.
+// PBForCR returns the Proficiency Bonus for a given CR per Grimorio design table.
 func PBForCR(cr float64) int {
 	if cr < 0 || cr > 30 {
 		return 2 // minimum PB
@@ -66,7 +66,7 @@ func PBForCR(cr float64) int {
 }
 
 // DefensiveCRFromHP finds the base CR whose HP range contains the given
-// HP value (DMG p. 275 step 1).
+// HP value ( Grimorio design table step 1).
 func DefensiveCRFromHP(hp int) float64 {
 	if hp < 0 {
 		return 0
@@ -88,14 +88,14 @@ func DefensiveCRFromHP(hp int) float64 {
 }
 
 // DefensiveCR computes the Defensive CR by mapping HP→CR then adjusting ±1
-// when |realAC − expectedAC| ≥ 2 (DMG p. 275).
+// when |realAC − expectedAC| ≥ 2 (Grimorio design table).
 func DefensiveCR(hp, ac int) float64 {
 	base := DefensiveCRFromHP(hp)
 	return AdjustCRByAC(base, ac)
 }
 
 // AdjustCRByAC shifts a CR by ±1 when the actual AC differs from the
-// expected AC by ≥ 2 (DMG p. 275).
+// expected AC by ≥ 2 (Grimorio design table).
 //
 //   - AC is ≥ 2 lower than expected → CR - 1
 //   - AC is ≥ 2 higher than expected → CR + 1
@@ -116,7 +116,7 @@ func AdjustCRByAC(baseCR float64, ac int) float64 {
 }
 
 // OffensiveCRFromDPR finds the base CR whose DPR range contains the given
-// DPR value (DMG p. 275 step 2).
+// DPR value ( Grimorio design table step 2).
 func OffensiveCRFromDPR(dpr float64) float64 {
 	if dpr < 0 {
 		return 0
@@ -150,7 +150,7 @@ func OffensiveCRFromDC(dpr float64, saveDC int) float64 {
 }
 
 // AdjustCRByAttack shifts a CR by ±1 when the actual attack bonus differs
-// from the expected attack bonus by ≥ 2 (DMG p. 275).
+// from the expected attack bonus by ≥ 2 (Grimorio design table).
 func AdjustCRByAttack(baseCR float64, attackBonus int) float64 {
 	stats, err := GetStatsForCR(baseCR)
 	if err != nil {
@@ -167,7 +167,7 @@ func AdjustCRByAttack(baseCR float64, attackBonus int) float64 {
 }
 
 // AdjustCRBySaveDC shifts a CR by ±1 when the actual save DC differs from
-// the expected save DC by ≥ 2 (DMG p. 275).
+// the expected save DC by ≥ 2 (Grimorio design table).
 func AdjustCRBySaveDC(baseCR float64, saveDC int) float64 {
 	stats, err := GetStatsForCR(baseCR)
 	if err != nil {
@@ -184,10 +184,10 @@ func AdjustCRBySaveDC(baseCR float64, saveDC int) float64 {
 }
 
 // FinalCR averages the defensive and offensive CRs and rounds to the
-// nearest valid CR per DMG p. 275. On a tie, rounds UP
-// (DMG p. 275 literal example: FinalCR(2, 3) = 3).
+// nearest valid CR per Grimorio design table. On a tie, rounds UP
+// ( Grimorio design table literal example: FinalCR(2, 3) = 3).
 //
-//   - FinalCR(2, 3) == 3   (DMG p. 275 literal example)
+//   - FinalCR(2, 3) == 3   ( Grimorio design table literal example)
 //   - FinalCR(4, 4) == 4
 //   - FinalCR(1, 1.5) == 1 (1.25 rounds down to 1)
 func FinalCR(defensive, offensive float64) float64 {

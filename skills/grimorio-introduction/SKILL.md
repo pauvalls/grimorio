@@ -98,8 +98,8 @@ The template defines the mandatory SRD format for the campaign introduction.
 | **PCs** | Player Characters |
 | **DM** | Dungeon Master |
 | **NPC** | Non-Player Character |
-| **PHB** | Player's Handbook |
-| **DMG** | Dungeon Master's Guide |
+| **SRD 5e** | SRD 5e |
+| **optional rules** | Grimorio optional rules |
 
 ### Read-Aloud Text
 

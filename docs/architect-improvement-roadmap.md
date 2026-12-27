@@ -50,7 +50,7 @@ volume and parallelize where safe.
 | F1 | `validate_canon` validates only caller-supplied `content`, `EntityReferences` and keyword rules; it does not scan campaign files or run consolidation analyzers | `internal/mcp/handlers/canon.go:145-181`; `internal/services/canon_service.go:274-352,457-469` | GATE 1 can approve contradictory documents; contradictions surface later as rewrites |
 | F2 | Deep analyzers only run in `CheckConsistency(scope=full)`; `LoreCoherence`, `EntityResolver`, `EventCanonizer`, etc. are invoked one at a time | `internal/services/validation_engine.go:160-232,1066-1080`; `internal/services/consolidation_adapter.go:64-110` | Early gates are weak; full checks are slower than needed |
 | F3 | Each `validateX` helper calls `RunAnalyzer`, which re-loads every campaign markdown file | `internal/services/consolidation_adapter.go:64-77`; `internal/services/validation_engine.go:1113-1125` and sibling helpers | O(analyzers × files) I/O per `check_consistency full` call |
-| F4 | `scope=wotc` is advertised in prompt/skill/server schema but `ConsistencyScope` only defines `full` and `lore_only`; `CheckConsistency` silently skips the SRD branch for unknown scopes | `agents/grimorio-architect.md:152`; `skills/grimorio-architect/SKILL.md:332`; `internal/domain/canon.go:239-244`; `internal/services/validation_engine.go:160`; `internal/mcp/server.go:502-505` | Check reports are misleading; SRD checks can be skipped |
+| F4 | `scope=format` is advertised in prompt/skill/server schema but `ConsistencyScope` only defines `full` and `lore_only`; `CheckConsistency` silently skips the SRD branch for unknown scopes | `agents/grimorio-architect.md:152`; `skills/grimorio-architect/SKILL.md:332`; `internal/domain/canon.go:239-244`; `internal/services/validation_engine.go:160`; `internal/mcp/server.go:502-505` | Check reports are misleading; SRD checks can be skipped |
 | F5 | `SaveChapterPart` rewrites a part, then re-reads all parts to compute stats and context; `FinalizeChapter` re-assembles everything | `internal/services/chapter_parts.go:69-100,198-264` | O(parts²) work per chapter; every micro-fix pays full draft cost |
 | F6 | `FinalizeChapter` only runs `ValidateAreaMarkdown`; no deterministic checks for H1s, links, spoilers, dates, sub-traits or Faction Tracker consistency | `internal/services/chapter_parts.go:104-140`; `internal/validators/area.go:46-167` | Mechanical errors reach the LLM gate and cause extra rounds |
 | F7 | No patch/replace-section tool; fixing one line resends the whole part; all `save_*` tools accept full `content` inline | `internal/mcp/handlers/chapter_parts.go:24-56`; `internal/mcp/server.go:260-280`; `internal/mcp/handlers/campaign.go:111-292` | Slow model output and tool payloads; invites shell surgery |
@@ -139,9 +139,9 @@ state path `<campaign>/state/run_metrics.jsonl`, docs.
 
 **Tasks:**
 
-1. **Scopes:** add `ConsistencyScopeWotc` and implement `wotc` branch, or remove the
+1. **Scopes:** add `ConsistencyScopeFormat` and implement `format` branch, or remove the
    scope from prompt/skill/schema and map SRD checks under `full`. Prefer adding the
-   enum and validating unknown scopes with a clear error; `wotc` runs chapter/SRD
+   enum and validating unknown scopes with a clear error; `format` runs chapter/SRD
    format checks only, `full` runs everything.
 2. **Prologue flag:** thread `is_prologue` (or infer `chapter_number == 0` as the
    existing code does) through handler -> service -> validation; document one
@@ -153,7 +153,7 @@ state path `<campaign>/state/run_metrics.jsonl`, docs.
 4. **Schema truth:** tool schemas must match handlers (e.g. `finalize_chapter` accepts
    `is_prologue` only if supported; `save_chapter_part` description says 7 parts not 6).
 5. **Prompt tests:** extend `architect_i18n_test.go` / add prompt contract tests to
-   assert no stale `save_chapter` monolithic flow, no `scope=wotc` if unimplemented,
+   assert no stale `save_chapter` monolithic flow, no `scope=format` if unimplemented,
    and required new tool names.
 
 **Acceptance:** no stale references; unknown scope returns a validation error; retries
@@ -380,7 +380,7 @@ and canon brief for date/name fixes; M3 depends on M2 patch/validation; M4 wraps
 ### M0
 
 - [ ] Add metrics storage + recording points + `metrics_summary`/`metrics_record` tools (`internal/services/metrics_service.go`, `internal/mcp/handlers/*`, `internal/mcp/server.go`).
-- [ ] Add `ConsistencyScopeWotc` (or remove `wotc` everywhere) and validate scopes (`internal/domain/canon.go`, `internal/services/validation_engine.go`, `internal/mcp/server.go`, prompts/skills).
+- [ ] Add `ConsistencyScopeFormat` (or remove `format` everywhere) and validate scopes (`internal/domain/canon.go`, `internal/services/validation_engine.go`, `internal/mcp/server.go`, prompts/skills).
 - [ ] Wire `is_prologue` through finalize handler/service and align docs (`internal/mcp/handlers/chapter_parts.go`, `internal/services/chapter_parts.go`, `agents/grimorio-architect.md`).
 - [ ] Enforce retry exhaustion in `ConsistencyGateService.ProcessBatch` with terminal status and tests (`internal/domain/gate.go`, `internal/services/consistency_gate.go`).
 - [ ] Add batch intake to architect prompt/skill and update `architect_i18n_test.go`.
@@ -414,7 +414,7 @@ and canon brief for date/name fixes; M3 depends on M2 patch/validation; M4 wraps
 ### M4
 
 - [ ] Golden pipeline fixture + read-count/latency assertions.
-- [ ] Update docs (`docs/features/mcp-tools.md`, `docs/dmg-phb-mechanics-reference.md` if affected, prompt docs) and `odd/tasks` log.
+- [ ] Update docs (`docs/features/mcp-tools.md`, `docs/rules-reference.md` if affected, prompt docs) and `odd/tasks` log.
 - [ ] Run full tests, race on new packages, lint, CI verification.
 
 ## 8. API and data contracts
@@ -489,7 +489,7 @@ Output includes `changed`, `bytes`, `hash`, `validation`, `issues`.
 | Scope | Behavior |
 |---|---|
 | `lore_only` | Lore/timeline/entity text checks on loaded files |
-| `wotc` | Chapter/SRD format checks on loaded chapter files |
+| `format` | Chapter/SRD format checks on loaded chapter files |
 | `full` | All checks above + integration + consolidation analyzers, each loading the campaign files once |
 
 ## 9. Metrics, baseline and targets
@@ -522,7 +522,7 @@ Measure before and after (M0 records baseline):
 
 ## 11. Open decisions (defaults proposed)
 
-1. **SRD scope:** default proposal is add `ConsistencyScopeWotc`; fallback is map SRD
+1. **SRD scope:** default proposal is add `ConsistencyScopeFormat`; fallback is map SRD
    checks under `full` and remove the scope from prompts. Pick one before M0 coding.
 2. **Area word budget:** current docs conflict (50-400 vs 150-600). Default proposal:
    choose 50-400 for chapter parts and keep prologue rules separate; update all prompts/tests.
@@ -553,7 +553,7 @@ Implemented:
 - **WS1 Metrics:** `internal/services/metrics_service.go`, `metrics_record`/`metrics_summary`, JSONL at
   `<campaign>/state/run_metrics.jsonl`, instrumentation on validate_canon/check_consistency/chapter
   save/patch/finalize.
-- **WS2 Contracts:** `ConsistencyScopeWotc` + scope validation, `is_prologue` wired through
+- **WS2 Contracts:** `ConsistencyScopeFormat` + scope validation, `is_prologue` wired through
   `finalize_chapter`, terminal `retry_exhausted` handling in `ConsistencyGateService`, batch intake
   and prompt/schema updates.
 - **WS3 Real gate:** `campaign_brief` + cached `CanonBrief`; `validate_canon` files mode with

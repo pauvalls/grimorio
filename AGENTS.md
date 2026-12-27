@@ -30,7 +30,7 @@ go build -ldflags "-s -w -X main.version=dev -X main.commit=abc123 -X main.date=
   - `internal/domain/` — Domain models
   - `internal/repository/` — Filesystem persistence
 - **Agent prompts**: `agents/` — Filesystem source of truth for AI agent instructions
-- **Skills**: `skills/` — Domain-specific skill definitions (WotC format, etc.)
+- **Skills**: `skills/` — Domain-specific skill definitions (SRD format, etc.)
 
 ## PDF Compiler — Critical Context
 
@@ -62,7 +62,7 @@ go build -ldflags "-s -w -X main.version=dev -X main.commit=abc123 -X main.date=
 - **Testing**: Table-driven tests preferred. Mock repositories via interfaces.
 - **Error handling**: Wrap with `fmt.Errorf("...: %w", err)` consistently
 - **Markdown processing**: Custom parser in `compiler.go` (not a library). Supports:
-  - WotC-style CSS classes (`.dm-sidebar`, `.stat-block-v2`, etc.)
+  - SRD-style CSS classes (`.dm-sidebar`, `.stat-block-v2`, etc.)
   - Scene placeholders `[SCENE: ...]`
   - Code asset refs `` `assets/file.png` ``
   - Auto-closing unclosed `<div>` tags

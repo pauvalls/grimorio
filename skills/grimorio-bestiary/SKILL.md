@@ -48,7 +48,7 @@ The template defines the SRD mandatory format for monster stat blocks.
 4. VALIDATE before saving:
    - validate_canon() with entity_references
    - process_consistency_gate() for batch validation
-   - **validate_monster(markdown=<each creature>)** — CR check vs DMG cap. 9
+   - **validate_monster(markdown=<each creature>)** — CR check vs Grimorio design guide
    - Maximum 3 retries on failure
 
 5. SAVE only if validation passes:
@@ -59,7 +59,7 @@ The template defines the SRD mandatory format for monster stat blocks.
 
 ## Validate before saving (CR — mandatory)
 
-Every monster MUST be validated against the DMG cap. 9 rules before being saved
+Every monster MUST be validated against the Grimorio design guide rules before being saved
 to the bestiary. Use the new MCP tools from the `monster-design-rules` skill:
 
 1. **Plan**: pick a target CR based on the encounter level.
@@ -305,7 +305,7 @@ If validation fails:
 **Creatures:**
 - Total: {count} creatures
 - Unique: {count} (custom for this campaign)
-- From MM: {count} (Monster Manual reference)
+- From MM: {count} (SRD bestiary reference)
 
 **CR Distribution:**
 - CR 1/8-2: {count} (minions, early encounters)

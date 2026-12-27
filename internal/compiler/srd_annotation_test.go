@@ -2,11 +2,11 @@ package compiler
 
 import "testing"
 
-// TestMarkdownToHTML_StripsWotCAnnotation verifies the compiler drops
-// <!-- WOTC: ... --> annotations and the literal "WOTC:" token does
+// TestMarkdownToHTML_StripsSRDAnnotation verifies the compiler drops
+// <!-- SRD: ... --> annotations and the literal "SRD:" token does
 // not leak into the rendered HTML. Annotations are author-side notes
 // that should not appear in the final PDF.
-func TestMarkdownToHTML_StripsWotCAnnotation(t *testing.T) {
+func TestMarkdownToHTML_StripsSRDAnnotation(t *testing.T) {
 	tests := []struct {
 		name  string
 		input string
@@ -16,7 +16,7 @@ func TestMarkdownToHTML_StripsWotCAnnotation(t *testing.T) {
 			input: `## La Mansión Dragomir
 
 > **Read-Aloud:** *Las puertas se abren...*
-<!-- WOTC: boxed_text — 142 words, second person present tense, sensory details. -->
+<!-- SRD: boxed_text — 142 words, second person present tense, sensory details. -->
 
 Continuación del capítulo.`,
 		},
@@ -24,7 +24,7 @@ Continuación del capítulo.`,
 			name: "character hook annotation",
 			input: `**Ganchos de Personaje:**
 - **Katarina:** Reconoce el escudo Voronova.
-<!-- WOTC: character_hook — noble background, secret allegiance. -->
+<!-- SRD: character_hook — noble background, secret allegiance. -->
 
 Siguiente hook.`,
 		},
@@ -32,7 +32,7 @@ Siguiente hook.`,
 			name: "development branch annotation",
 			input: `**Desarrollos:**
 1. **Los PJs examinan los retratos:** Descubren ancestro del culto.
-<!-- WOTC: development_branch — 3 IF-THEN with Consecuencia + Recuperación. -->
+<!-- SRD: development_branch — 3 IF-THEN with Consecuencia + Recuperación. -->
 `,
 		},
 		{
@@ -42,7 +42,7 @@ Siguiente hook.`,
 Texto previo.
 
 <!--
-WOTC: read_aloud
+SRD: read_aloud
 - second_person: yes
 - present_tense: yes
 - word_count: 142
@@ -56,8 +56,8 @@ Texto posterior.`,
 		t.Run(tt.name, func(t *testing.T) {
 			result := markdownToHTML(tt.input, "")
 
-			if got := containsLiteral(result, "WOTC:"); got {
-				t.Errorf("WOTC: literal leaked into HTML: %s", result)
+			if got := containsLiteral(result, "SRD:"); got {
+				t.Errorf("SRD: literal leaked into HTML: %s", result)
 			}
 			if got := containsLiteral(result, "<!--"); got {
 				t.Errorf("HTML comment marker leaked into HTML: %s", result)

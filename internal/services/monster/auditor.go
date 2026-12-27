@@ -12,9 +12,9 @@ import (
 
 // AuditReport summarizes the CR drift for an entire campaign.
 type AuditReport struct {
-	CampaignID string             `json:"campaign_id"`
+	CampaignID string              `json:"campaign_id"`
 	Monsters   []*ValidationResult `json:"monsters"`
-	Summary    AuditSummary       `json:"summary"`
+	Summary    AuditSummary        `json:"summary"`
 }
 
 // AuditSummary counts the monsters in each severity bucket.
@@ -65,7 +65,7 @@ func (a *MonsterAuditor) AuditCampaign(campaignID string) (*AuditReport, error) 
 	for _, blk := range monsters {
 		m, perr := parser.ParseStatBlock(blk)
 		if perr != nil {
-			// Skip unparseable sections — they aren't strict WotC stat
+			// Skip unparseable sections — they aren't strict SRD stat
 			// blocks. Count them as Major findings to keep the audit
 			// informative.
 			report.Summary.Major++

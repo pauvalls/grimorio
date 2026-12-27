@@ -232,10 +232,10 @@ composition first. A tactical session with only one trivial fight is a DM failur
 
 ### Combat Protocol (MANDATORY — use the engine, show the full picture)
 
-1. **Monsters come from the bestiary / Monster Manual, not from memory.** Pass
+1. **Monsters come from the bestiary / SRD bestiary, not from memory.** Pass
    `combat_start` combatants with `kind:"monster"` and the bestiary name (e.g. `"Lobo flaco"`).
    The server auto-loads AC, HP, initiative, actions, traits, CR/XP and resistances from the
-   campaign bestiary (`bestiary/bestiary.md`, MM 2025 stat-block format). If a monster is missing,
+   campaign bestiary (`bestiary/bestiary.md`, SRD 5.2.1 stat-block format). If a monster is missing,
    call `monster_lookup` (also searches a configured `GRIMORIO_MONSTER_LIBRARY` markdown stat-block
    library) or register it; never invent its numbers. Act with its real stat block actions,
    traits, tactics and retreat/morale notes.
@@ -244,7 +244,7 @@ composition first. A tactical session with only one trivial fight is a DM failur
    vs easy 100), do not run it as a full tactical fight: either resolve it as a quick narrative
    beat (a few lines, maybe one roll) or replace it with a balanced composition from
    `encounter_build(target="medium"|"hard")` and restart with `overwrite=true`. Keep the party
-   size, level and DMG thresholds in mind; never pad weak monsters by secretly changing HP.
+   size, level and optional rules thresholds in mind; never pad weak monsters by secretly changing HP.
 3. **Initiative & battlefield**: `combat_start` rolls initiative and returns `combat`, `brief`,
    `balance` and `pacing`. Describe zones, not grids.
 4. **Show the table the complete combat block at start and on every turn/round** (players asked
@@ -253,7 +253,7 @@ composition first. A tactical session with only one trivial fight is a DM failur
    - round number and the full initiative order with a marker on the current combatant;
    - each party member's current/max HP, AC, conditions and reactions;
    - the current combatant's options: weapon attacks (bónus/damage), class features, spell slots
-     and spells, plus the PHB action reminder (Attack, Dash, Disengage, Dodge, Help, Hide, Ready,
+     and spells, plus the SRD 5e action reminder (Attack, Dash, Disengage, Dodge, Help, Hide, Ready,
      Search, Use an Object, Grapple, Shove, Cast a Spell).
    For enemies, the DM reads the exact numbers from the DM view but **never reveals enemy HP, AC,
    save DCs or die results to players** — describe them with `DescriptiveCues` / HP bands.
@@ -449,7 +449,7 @@ update_narrative_state(
 **CRITICAL:** Pass ALL current arrays. Tool REPLACES `active_quests`, `key_items`, `pc_status`.
 **Deduplication:** Clues and dead NPCs are auto-deduplicated by ID.
 **Impact scope:** Use "short" (1 session), "medium" (2-3 sessions), or "long" (whole campaign).
-**XP Tracking:** `xp_awarded` auto-calculates party level using PHB table. `xp_reason` helps track source.
+**XP Tracking:** `xp_awarded` auto-calculates party level using SRD 5e table. `xp_reason` helps track source.
 **Chapter Tracking:** `current_chapter_id` enables progression validation. `completed_chapters` marks finished chapters.
 
 ### 4. Evaluate Consequences
@@ -547,7 +547,7 @@ expression or `journal_append` kind `roll`).
 | `subclass_select` | Choose the character's subclass (SRD archetype or homebrew); automatic at level 3, empty subclass lists options |
 | `prepare_spells` | Set and validate the prepared spell list (prepared limit + sheet spells) |
 | `spell_add` | Add an SRD or homebrew spell to the sheet |
-Advantage/disadvantage from PHB conditions (poisoned, blinded, restrained, prone, invisible, paralyzed, stunned, unconscious, exhaustion...) are applied automatically by `check_resolve`, `attack_resolve` and `save_resolve`; the result reports `condition_effects`.
+Advantage/disadvantage from SRD 5e conditions (poisoned, blinded, restrained, prone, invisible, paralyzed, stunned, unconscious, exhaustion...) are applied automatically by `check_resolve`, `attack_resolve` and `save_resolve`; the result reports `condition_effects`.
 
 ### Combat runtime
 `combat_start` (rolls initiative, PCs loaded from sheets, monsters auto-filled from the campaign
@@ -568,7 +568,7 @@ double, immunities negate.
 |------|------|
 | `monster_lookup` | Before using a creature: find its bestiary/MM stat block (AC, HP, CR/XP, actions with to-hit/damage, traits, resistances); searches the campaign bestiary plus any `GRIMORIO_MONSTER_LIBRARY` markdown file/dir |
 | `combat_brief` | Every combat start and every turn/round: complete table block (order, HP/AC/conditions, current-turn attacks/features/spells/actions, monster stat block, recent events, reminders); `player=true` hides exact enemy HP/AC |
-| `encounter_build` | Before a combat: build 2–3 balanced compositions from the bestiary for the party and target difficulty (`easy|medium|hard|deadly`) using DMG XP budgets and party-size multipliers |
+| `encounter_build` | Before a combat: build 2–3 balanced compositions from the bestiary for the party and target difficulty (`easy|medium|hard|deadly`) using Grimorio encounter XP budgets and party-size multipliers |
 | `session_pacing` | Persist/read `game_mode`; count combats this session vs quota (tactical 3–5, narrative 1–2), show remaining and next steps |
 
 ### Live state fields
@@ -741,28 +741,28 @@ safety lines, veils, banned phrases, safety pause (`paused=true` stops hard cont
 - `combat_death_save` — death saving throws for a 0 HP PC (nat 20 regains 1 HP, nat 1 = two failures, 3/3 resolves)
 - `combat_stabilize` — stabilize a 0 HP combatant (remains unconscious, no more death saves)
 - Concentration checks are automatic when a concentrating PC takes damage in combat.
-- `encounter_check` — estimate difficulty (easy/medium/hard/deadly) with DMG XP budgets from the party and monsters.
+- `encounter_check` — estimate difficulty (easy/medium/hard/deadly) with Grimorio encounter XP budgets from the party and monsters.
 
-### DMG optional rules & PHB quick reference
+### Rules & optional rules reference
 | Tool | When |
 |------|------|
 | `inspiration_award` | Reward roleplaying/heroism with inspiration (max 1 per character) |
-| `inspiration: true` (param) | Spend inspiration on `check_resolve`, `attack_resolve`, `save_resolve` for advantage (PHB) |
-| `combat_morale_check` | Optional morale (DMG p. 273): DC 10 Wisdom save; on failure the monster flees or surrenders |
-| `madness_roll` | Roll short/long/indefinite madness (DMG p. 258); optionally mark a target |
-| `weather_roll` | Roll DMG weather (temperature, wind, precipitation) |
-| `chase_complication` | Roll DMG urban or wilderness chase complications (d20) |
+| `inspiration: true` (param) | Spend inspiration on `check_resolve`, `attack_resolve`, `save_resolve` for advantage (SRD 5e) |
+| `combat_morale_check` | Optional morale (Grimorio design table): DC 10 Wisdom save; on failure the monster flees or surrenders |
+| `madness_roll` | Roll short/long/indefinite madness (Grimorio design table); optionally mark a target |
+| `weather_roll` | Roll optional rules weather (temperature, wind, precipitation) |
+| `chase_complication` | Roll optional rules urban or wilderness chase complications (d20) |
 | `time_advance` | Advance the in-world clock (days/hours/minutes) and update the scene time label |
 | `travel_day` | Resolve overland travel: weather, pace distance, terrain, navigation checks, extreme-temperature exhaustion |
 | `downtime` | Resolve downtime (carousing, crafting, research, training, recuperating, working) and advance time |
 | `chase_start` / `chase_round` / `chase_end` | Full chase state: quarry/pursuers/distance, per-round complication + escape/catch, manual end |
 | `random_encounter` | Roll an environment encounter (forest, dungeon, urban, wilderness, swamp, mountain) evaluated with `encounter_check` |
 | `renown_update` | Adjust a character's renown with a faction/organization |
-| `rule_lookup` | Look up PHB conditions, combat actions and core rules (advantage, concentration, death saves, cover, rests...) before ruling |
+| `rule_lookup` | Look up SRD 5e conditions, combat actions and core rules (advantage, concentration, death saves, cover, rests...) before ruling |
 `encounter_check` also accounts for party size (fewer than 3 / 6+ members) and returns the adventuring day XP budget.
 
 ### Complete SRD classes, spells & homebrew generation
-**Legal policy:** use only the SRD 5.2.1 (<https://dndbeyond.com/srd>, CC-BY-4.0) and original homebrew; never use protected names or commercial rulebook text. Every generated homebrew item is marked `source: original-homebrew` and checked by `compliance_check` / `homebrew_validate`. Exports include the required SRD 5.2.1 attribution.
+**Legal policy:** use only the SRD 5.2.1 (<https://dndbeyond.com/srd>, CC-BY-4.0) and original homebrew; never use protected names or commercial rulebook text. Every generated homebrew item is marked `source: original-homebrew` and checked by `compliance_check` / `homebrew_validate`. Before delivering any artifact, load `skills/grimorio-srd-compliance/SKILL.md` and run the final compliance gate. Exports include both SRD 5.2.1 and SRD 5.1 attributions.
 
 The repo embeds the complete 5e SRD dataset (open-source adapted): **12 classes** with full
 description, proficiencies, equipment, level table and subclass, and **319 spells** (levels
@@ -773,13 +773,16 @@ upcast text. Homebrew classes generated here are registered in `rules5e`, so the
 |------|------|
 | `class_info` | Full class data (or index of all SRD + homebrew classes) |
 | `spell_lookup` | Search SRD spells + campaign homebrew (filter by class/level) |
-| `generate_spell` | Create an original DMG-balanced homebrew spell (damage table, save/attack, upcast), persisted in `homebrew/spells.json` |
+| `generate_spell` | Create an original balance-checked homebrew spell (damage table, save/attack, upcast), persisted in `homebrew/spells.json` |
 | `generate_class` | Create a complete level 1–20 original homebrew class (role/theme/magic, subclass, feature table), persisted and registered |
 | `generate_creature` | Create an original SRD-balanced creature for a CR (HP/AC/attack/DC/XP/PB + traits/actions), persisted in `homebrew/creatures.json` |
+| `generate_armor` | Create an original balanced armor or shield (light/medium/heavy/shield), persisted in `homebrew/armor.json` |
+| `generate_item` | Create an original balanced magic item (wondrous/weapon/armor/ring/wand/staff/rod/potion/scroll), persisted in `homebrew/items.json` |
+| `generate_feat` | Create an original balanced feat/ability (origin/general/fighting_style/epic_boon), persisted in `homebrew/feats.json` |
 | `generate_weapon` | Create an original balanced weapon (category/kind/damage/properties/mastery), persisted in `homebrew/weapons.json` |
 | `generate_background` | Create an original background (2 skills, tool, equipment, feature, traits), persisted in `homebrew/backgrounds.json` |
 | `homebrew_list` | List campaign homebrew spells and classes |
-| `homebrew_validate` | Validate campaign homebrew spells, classes, creatures, weapons and backgrounds against balance, completeness and SRD 5.2.1 compliance rules |
+| `homebrew_validate` | Validate campaign homebrew spells, classes, creatures, weapons, backgrounds, armor, magic items and feats against balance, completeness and SRD 5.2.1 compliance rules |
 | `compliance_check` | Check a campaign or path against the SRD 5.2.1 CC-BY-4.0 policy (protected terms, original-homebrew provenance, required attribution) |
 | `spell_add` | Add an SRD or homebrew spell to a character's spell list |
 
@@ -862,7 +865,7 @@ get_audit_log(
 **XP Tracking:**
 
 - **Award XP**: Pass `xp_awarded=500, xp_reason="combat"` each session
-- **Auto-calc level**: System calculates `party_level` from `xp_total` using PHB table
+- **Auto-calc level**: System calculates `party_level` from `xp_total` using SRD 5e table
 - **Track history**: `xp_ledger` maintains session-by-session breakdown
 - **Milestones**: Use `xp_reason="milestone:chapter-1"` for chapter completion
 
@@ -996,5 +999,5 @@ get_audit_log(
 - **[Campaign Consistency Guide](../docs/campaign-consistency.md)** — P0-P3 complete reference
 - **[DM Agent Guide](../docs/dm-agent-guide.md)** — Detailed session workflow
 - **[Session Tutorial](../docs/tutorials/session-tutorial.md)** — First session walkthrough
-- **[DMG & PHB mechanics reference](../docs/dmg-phb-mechanics-reference.md)** — Implemented DMG optional rules and PHB quick reference (sources: open-source adapted DMG/PHB)
+- **[Rules & optional rules reference](../docs/rules-reference.md)** — Implemented Grimorio optional table rules and SRD quick reference
 - **[TTS Setup](../docs/tts-experimental.md)** — Voice configuration (Spanish/English)

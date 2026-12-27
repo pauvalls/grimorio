@@ -13,7 +13,7 @@ import (
 )
 
 // makeTestCampaignBestiary creates a campaign directory with a
-// bestiary/bestiary.md file containing a single WotC stat block
+// bestiary/bestiary.md file containing a single SRD stat block
 // (a Goblin). The base directory is the campaigns root; the campaign
 // is created at <baseDir>/<campaignID>/bestiary/bestiary.md.
 func makeTestCampaignBestiary(t *testing.T, baseDir, campaignID, body string) {

@@ -3,6 +3,7 @@ package commands
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,7 +36,7 @@ func TestComplianceCommand_CampaignCleanAndJSON(t *testing.T) {
 	if err := os.MkdirAll(campaignDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	content := "# Chapter\n\n" + compliance.SRDAttribution + "\n\nA goblin camp.\n"
+	content := "# Chapter\n\n" + compliance.FullAttribution() + "\n\nA goblin camp.\n"
 	if err := os.WriteFile(filepath.Join(campaignDir, "chapter_01.md"), []byte(content), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +64,8 @@ func TestComplianceCommand_CampaignViolationExit1(t *testing.T) {
 	if err := os.MkdirAll(campaignDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(campaignDir, "chapter_01.md"), []byte("A beholder appears.\n"), 0644); err != nil {
+	term := compliance.ProtectedTerms()[0].Term
+	if err := os.WriteFile(filepath.Join(campaignDir, "chapter_01.md"), []byte(fmt.Sprintf("A %s appears.\n", term)), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -75,7 +77,7 @@ func TestComplianceCommand_CampaignViolationExit1(t *testing.T) {
 	if ec := exitCodeFrom(err); ec != 1 {
 		t.Fatalf("exit code = %d, want 1", ec)
 	}
-	if !strings.Contains(stdout, "beholder") || !strings.Contains(stdout, "FAIL") {
+	if !strings.Contains(strings.ToLower(stdout), term) || !strings.Contains(stdout, "FAIL") {
 		t.Fatalf("expected violation in output, got: %s", stdout)
 	}
 }

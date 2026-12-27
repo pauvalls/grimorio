@@ -20,7 +20,7 @@ type QuestJSON struct {
 // ValidateQuestCompleteness checks that quest JSON has all required fields
 func ValidateQuestCompleteness(jsonStr string) ValidationResult {
 	result := ValidationResult{Valid: true}
-	
+
 	// Check 1: Valid JSON
 	var quest QuestJSON
 	if err := json.Unmarshal([]byte(jsonStr), &quest); err != nil {
@@ -30,7 +30,7 @@ func ValidateQuestCompleteness(jsonStr string) ValidationResult {
 		})
 		return result
 	}
-	
+
 	// Check 2: Description present and substantial
 	if quest.Description == "" {
 		result.Errors = append(result.Errors, ValidationError{
@@ -43,7 +43,7 @@ func ValidateQuestCompleteness(jsonStr string) ValidationResult {
 			Message: "quest description must be at least 20 characters, got " + itoa(len(quest.Description)),
 		})
 	}
-	
+
 	// Check 3: Objectives present (2-4 items)
 	if len(quest.Objectives) == 0 {
 		result.Errors = append(result.Errors, ValidationError{
@@ -53,7 +53,7 @@ func ValidateQuestCompleteness(jsonStr string) ValidationResult {
 	} else if len(quest.Objectives) < 2 {
 		result.Errors = append(result.Errors, ValidationError{
 			Field:   "objectives_count",
-			Message: "quest should have 2-4 objectives for WotC standard, found " + itoa(len(quest.Objectives)),
+			Message: "quest should have 2-4 objectives for SRD standard, found " + itoa(len(quest.Objectives)),
 		})
 	} else if len(quest.Objectives) > 4 {
 		result.Errors = append(result.Errors, ValidationError{
@@ -61,7 +61,7 @@ func ValidateQuestCompleteness(jsonStr string) ValidationResult {
 			Message: "quest has too many objectives (" + itoa(len(quest.Objectives)) + "), maximum recommended is 4",
 		})
 	}
-	
+
 	// Check 4: Each objective is substantial
 	for i, obj := range quest.Objectives {
 		if len(strings.TrimSpace(obj)) < 5 {
@@ -71,7 +71,7 @@ func ValidateQuestCompleteness(jsonStr string) ValidationResult {
 			})
 		}
 	}
-	
+
 	// Check 5: Reward type present
 	if quest.Reward.Type == "" {
 		result.Errors = append(result.Errors, ValidationError{
@@ -79,7 +79,7 @@ func ValidateQuestCompleteness(jsonStr string) ValidationResult {
 			Message: "reward type is required (gold, item, xp, reputation, magic_item)",
 		})
 	}
-	
+
 	// Check 6: Reward description present
 	if quest.Reward.Description == "" {
 		result.Errors = append(result.Errors, ValidationError{
@@ -87,7 +87,7 @@ func ValidateQuestCompleteness(jsonStr string) ValidationResult {
 			Message: "reward description is required",
 		})
 	}
-	
+
 	// Check 7: Reward value present
 	if quest.Reward.Value == "" {
 		result.Errors = append(result.Errors, ValidationError{
@@ -95,14 +95,14 @@ func ValidateQuestCompleteness(jsonStr string) ValidationResult {
 			Message: "reward value is required (e.g., '500 gp', '+2 reputation', '1200 XP')",
 		})
 	}
-	
-	// Check 8: XP reward present (WotC standard)
+
+	// Check 8: XP reward present (SRD standard)
 	xpPattern := regexp.MustCompile(`(?i)(xp|experience)`)
 	hasXP := xpPattern.MatchString(jsonStr)
 	if !hasXP {
-		result.Warnings = append(result.Warnings, "quest does not specify XP reward - WotC standards recommend including XP")
+		result.Warnings = append(result.Warnings, "quest does not specify XP reward - SRD standards recommend including XP")
 	}
-	
+
 	result.Valid = len(result.Errors) == 0
 	return result
 }
@@ -110,9 +110,9 @@ func ValidateQuestCompleteness(jsonStr string) ValidationResult {
 // ValidateQuestObjectives checks that objectives are actionable and measurable
 func ValidateQuestObjectives(objectives []string) ValidationResult {
 	result := ValidationResult{Valid: true}
-	
+
 	actionVerbs := regexp.MustCompile(`(?i)(recuper|derrot|investig|habl|encuentr|explor|derrot|rescat|proteg|destru|cre|llev|consig|obten|derrot|ven|supera)`)
-	
+
 	for i, obj := range objectives {
 		// Check each objective has an action verb
 		if !actionVerbs.MatchString(obj) {
@@ -121,7 +121,7 @@ func ValidateQuestObjectives(objectives []string) ValidationResult {
 				Message: "objective " + itoa(i+1) + " should start with an action verb (recuperar, derrotar, investigar, etc.)",
 			})
 		}
-		
+
 		// Check objective is specific (not vague)
 		vaguePatterns := []string{"algo", "cosas", "varios", "algunos", "maybe", "perhaps"}
 		for _, vague := range vaguePatterns {
@@ -133,21 +133,21 @@ func ValidateQuestObjectives(objectives []string) ValidationResult {
 			}
 		}
 	}
-	
+
 	result.Valid = len(result.Errors) == 0
 	return result
 }
 
-// ValidateRewardStructure checks that rewards follow WotC standards
+// ValidateRewardStructure checks that rewards follow SRD standards
 func ValidateRewardStructure(rewardJSON string) ValidationResult {
 	result := ValidationResult{Valid: true}
-	
+
 	var reward struct {
 		Type        string `json:"type"`
 		Description string `json:"description"`
 		Value       string `json:"value"`
 	}
-	
+
 	if err := json.Unmarshal([]byte(rewardJSON), &reward); err != nil {
 		result.Errors = append(result.Errors, ValidationError{
 			Field:   "reward_json",
@@ -155,20 +155,20 @@ func ValidateRewardStructure(rewardJSON string) ValidationResult {
 		})
 		return result
 	}
-	
+
 	// Check reward type is valid
 	validTypes := map[string]bool{
 		"gold": true, "xp": true, "item": true, "magic_item": true,
 		"reputation": true, "information": true, "ally": true, "service": true,
 	}
-	
+
 	if reward.Type != "" && !validTypes[strings.ToLower(reward.Type)] {
 		result.Errors = append(result.Errors, ValidationError{
 			Field:   "reward_type",
 			Message: "invalid reward type '" + reward.Type + "' - must be one of: gold, xp, item, magic_item, reputation, information, ally, service",
 		})
 	}
-	
+
 	// Check reward value format
 	if reward.Value != "" {
 		// Should contain a number for gold/xp
@@ -182,7 +182,7 @@ func ValidateRewardStructure(rewardJSON string) ValidationResult {
 			}
 		}
 	}
-	
+
 	result.Valid = len(result.Errors) == 0
 	return result
 }

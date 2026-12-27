@@ -70,7 +70,7 @@ func TestCharacterService_CreateCharacter(t *testing.T) {
 			race:       "drow",
 			class:      "bardo",
 			level:      1,
-			background: "charlatan",
+			background: "criminal",
 			alignment:  "CN",
 			wantErr:    false,
 		},
@@ -127,7 +127,7 @@ func TestCharacterService_CreateCharacter_DrowBonuses(t *testing.T) {
 	repo := repository.NewMemoryCharacterRepository()
 	charService := NewCharacterService(repo)
 
-	char, err := charService.CreateCharacter("drow-test", "Nilda", "drow", "bardo", 1, "charlatan", "CN")
+	char, err := charService.CreateCharacter("drow-test", "Nilda", "drow", "bardo", 1, "criminal", "CN")
 	if err != nil {
 		t.Fatalf("CreateCharacter() with drow race failed: %v", err)
 	}

@@ -106,7 +106,7 @@ con `sh -s -- --update`.
 | [Compilador PDF](docs/features/pdf-compiler.md) | Layout, CSS, secciones, control de salida |
 | [Mejoras del compilador PDF](docs/pdf-compiler-enhancements.md) | Funciones de layout más recientes |
 | [Formato de comandos save](docs/SAVE_COMMANDS_FORMAT.md) | Markdown que espera cada herramienta `save_*` |
-| [Reglas de diseño de monstruos](docs/dnd-monster-design-rules.md) | Cálculo de CR y formato de stat block (DMG cap. 9) |
+| [Reglas de diseño de monstruos](docs/dnd-monster-design-rules.md) | Cálculo de CR y formato de stat block |
 | [Creación de personajes](docs/tutorials/character-creation.md) | PJs, pre-generados, hojas de trabajo |
 
 **Dirigir y jugar**

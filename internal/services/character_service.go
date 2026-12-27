@@ -24,7 +24,7 @@ func NewCharacterService(repo repository.CharacterRepository) *CharacterService 
 var hitDiceByClass = map[string]int{
 	"barbaro": 12, "guerrero": 10, "paladin": 10, "ranger": 10,
 	"clerigo": 8, "druida": 8, "monje": 8, "picaro": 8, "brujo": 8,
-	"bardo": 6, "hechicero": 6, "mago": 6, "artifice": 6, "sangre": 6,
+	"bardo": 6, "hechicero": 6, "mago": 6,
 }
 
 // classPrimaryStats defines the primary stats for each class (in priority order)
@@ -41,8 +41,6 @@ var classPrimaryStats = map[string][]string{
 	"bardo":     {"cha", "dex", "con"},
 	"hechicero": {"cha", "con", "dex"},
 	"mago":      {"int", "con", "dex"},
-	"artifice":  {"int", "con", "dex"},
-	"sangre":    {"con", "str", "dex"},
 }
 
 // raceBonuses defines racial ability score bonuses
@@ -57,9 +55,6 @@ var raceBonuses = map[string]map[string]int{
 	"gnomo":     {"int": 2, "dex": 1},
 	"tiefling":  {"cha": 2, "int": 1},
 	"draconido": {"str": 2, "cha": 1},
-	"trasgo":    {"dex": 2, "con": 1},
-	"firbolg":   {"wis": 2, "str": 1},
-	"gith":      {"int": 2, "str": 1},
 }
 
 // classSkills defines class skill proficiencies
@@ -76,26 +71,14 @@ var classSkills = map[string][]string{
 	"bardo":     {"acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival"},
 	"hechicero": {"arcana", "deception", "insight", "intimidation", "persuasion", "religion"},
 	"mago":      {"arcana", "history", "insight", "investigation", "medicine", "religion"},
-	"artifice":  {"arcana", "history", "investigation", "medicine", "nature", "perception", "sleight_of_hand"},
-	"sangre":    {"athletics", "intimidation", "survival", "medicine"},
 }
 
 // backgroundSkills defines background skill proficiencies
 var backgroundSkills = map[string][]string{
-	"soldado":          {"athletics", "intimidation"},
-	"acolito":          {"insight", "religion"},
-	"criminal":         {"deception", "stealth"},
-	"sabio":            {"arcana", "history"},
-	"noble":            {"history", "persuasion"},
-	"artesano":         {"insight", "persuasion"},
-	"marinero":         {"athletics", "perception"},
-	"ermitano":         {"medicine", "religion"},
-	"charlatan":        {"deception", "sleight_of_hand"},
-	"heroe del pueblo": {"animal_handling", "survival"},
-	"animador":         {"acrobatics", "performance"},
-	"gladiador":        {"athletics", "performance"},
-	"mercenario":       {"athletics", "perception"},
-	"pirata":           {"athletics", "perception"},
+	"soldado":  {"athletics", "intimidation"},
+	"acolito":  {"insight", "religion"},
+	"criminal": {"deception", "stealth"},
+	"sabio":    {"arcana", "history"},
 }
 
 // classFeatures defines level 1 features for each class
@@ -112,8 +95,6 @@ var classFeatures = map[string][]string{
 	"bardo":     {"Bardic Inspiration", "Spellcasting", "Jack of All Trades"},
 	"hechicero": {"Spellcasting", "Sorcerous Origin"},
 	"mago":      {"Spellcasting", "Arcane Recovery"},
-	"artifice":  {"Magical Tinkering", "Spellcasting"},
-	"sangre":    {"Blood Magic", "Hemomancy"},
 }
 
 // classArmor defines base AC calculation for each class
@@ -135,8 +116,6 @@ var classArmor = map[string]struct {
 	"bardo":     {BaseAC: 12, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather
 	"hechicero": {BaseAC: 10, UseDEX: true, DEXMax: 99, Unarmored: false}, // no armor
 	"mago":      {BaseAC: 10, UseDEX: true, DEXMax: 99, Unarmored: false}, // no armor
-	"artifice":  {BaseAC: 14, UseDEX: true, DEXMax: 2, Unarmored: false},  // scale mail
-	"sangre":    {BaseAC: 12, UseDEX: true, DEXMax: 99, Unarmored: false}, // leather
 }
 
 // assignStats assigns the standard array (15,14,13,12,10,8) based on class priorities
@@ -359,7 +338,7 @@ func getClassInventory(class string) []domain.Item {
 			domain.Item{Name: "Mace", Quantity: 1, Type: "weapon"},
 			domain.Item{Name: "Holy Symbol", Quantity: 1, Type: "misc"},
 		)
-	case "mago", "hechicero", "artifice":
+	case "mago", "hechicero":
 		inventory = append(inventory,
 			domain.Item{Name: "Quarterstaff", Quantity: 1, Type: "weapon"},
 			domain.Item{Name: "Spellbook", Quantity: 1, Type: "misc"},
@@ -809,8 +788,6 @@ func (s *CharacterService) generateSpellsForClass(class string, level int) []dom
 		"brujo":     {"Eldritch Blast", "Mage Hand", "Prestidigitation", "Minor Illusion"},
 		"bardo":     {"Vicious Mockery", "Prestidigitation", "Mage Hand", "Minor Illusion"},
 		"hechicero": {"Fire Bolt", "Prestidigitation", "Mage Hand", "Ray of Frost"},
-		"artifice":  {"Mage Hand", "Mending", "Guidance", "Spark"},
-		"sangre":    {"Blood Boil", "Prestidigitation", "Mage Hand", "Chill Touch"},
 	}
 
 	if cantripList, ok := cantrips[class]; ok {
@@ -828,8 +805,8 @@ func (s *CharacterService) generateSpellsForClass(class string, level int) []dom
 			"mago":      {"Magic Missile", "Shield", "Detect Magic", "Sleep"},
 			"clerigo":   {"Bless", "Cure Wounds", "Guiding Bolt", "Sanctuary"},
 			"druida":    {"Entangle", "Faerie Fire", "Healing Word", "Thunderwave"},
-			"brujo":     {"Hex", "Armor of Agathys", "Witch Bolt", "Hellish Rebuke"},
-			"bardo":     {"Healing Word", "Dissonant Whispers", "Faerie Fire", "Cure Wounds"},
+			"brujo":     {"Charm Person", "Hellish Rebuke", "Comprehend Languages", "Expeditious Retreat"},
+			"bardo":     {"Healing Word", "Charm Person", "Faerie Fire", "Cure Wounds"},
 			"hechicero": {"Magic Missile", "Shield", "Burning Hands", "Mage Armor"},
 		}
 

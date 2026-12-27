@@ -94,7 +94,7 @@ func TestFinalCR(t *testing.T) {
 	cases := []struct {
 		def, off, want float64
 	}{
-		// DMG p. 275 literal example.
+		// Grimorio design table literal example.
 		{2, 3, 3},
 		{4, 4, 4},
 		// 1.5 between CR 1 and CR 2 → round to CR 1 (closer).
@@ -132,11 +132,11 @@ func TestAdjustCRByAC_DeltaCases(t *testing.T) {
 		expected float64
 	}{
 		// CR 5 expects AC 15.
-		{5, 15, 5},  // match
-		{5, 17, 6},  // +2 → +1
-		{5, 13, 4},  // -2 → -1
-		{5, 16, 5},  // +1 → no change
-		{5, 14, 5},  // -1 → no change
+		{5, 15, 5}, // match
+		{5, 17, 6}, // +2 → +1
+		{5, 13, 4}, // -2 → -1
+		{5, 16, 5}, // +1 → no change
+		{5, 14, 5}, // -1 → no change
 		// CR 10 expects AC 17.
 		{10, 19, 11}, // +2 → +1
 		{10, 15, 9},  // -2 → -1

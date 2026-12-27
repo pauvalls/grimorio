@@ -556,7 +556,8 @@ func (c *Compiler) generateHTML(title string) ([]string, error) {
 		htmlParts = append(htmlParts, `<div class="section-break"></div>`)
 	}
 	htmlParts = append(htmlParts, contentParts...)
-	htmlParts = append(htmlParts, `<div class="srd-attribution"><h2>License &amp; Attribution</h2><p>`+html.EscapeString(compliance.SRDAttribution)+`</p><p>Compatible with fifth edition.</p></div>`)
+	attrHTML := strings.ReplaceAll(html.EscapeString(compliance.FullAttribution()), "\n\n", "</p><p>")
+	htmlParts = append(htmlParts, `<div class="srd-attribution"><h2>License &amp; Attribution</h2><p>`+attrHTML+`</p><p>Compatible with fifth edition.</p></div>`)
 	htmlParts = append(htmlParts, `</div>`) // close .campaign-body
 	htmlParts = append(htmlParts, "</body></html>")
 	return htmlParts, nil
@@ -1515,7 +1516,7 @@ func classifyBlockquote(lines []string, sectionID, filePath string, c *Compiler)
 	return bqReadAloud, cleaned
 }
 
-// statBlockSizeRegex matches the WotC size word at the start of an italic
+// statBlockSizeRegex matches the SRD size word at the start of an italic
 // type line that opens a monster stat block. Bilingual, both masculine and
 // feminine Spanish forms are covered (the el-exiliado bestiary uses
 // Diminuta, Pequeña, Mediana — not just the masculine forms).
@@ -1560,7 +1561,7 @@ func splitPropertyGroups(line string) [][]string {
 	return groups
 }
 
-// isCoreStat reports whether a property label is one of the WotC core stats
+// isCoreStat reports whether a property label is one of the SRD core stats
 // (Armor Class, Hit Points, Speed) that must be rendered as a .stat-line.
 func isCoreStat(label string) bool {
 	switch label {
@@ -1570,9 +1571,9 @@ func isCoreStat(label string) bool {
 	return false
 }
 
-// detectTraitLine reports whether a stat-block line is a WotC trait header.
+// detectTraitLine reports whether a stat-block line is a SRD trait header.
 //
-// The WotC convention is "**Name.** description with optional **inner
+// The SRD convention is "**Name.** description with optional **inner
 // bolds**". The signature is: the FIRST `**…**` group ends in `.` AND at
 // least one more `**…**` group exists in the same line. When this matches,
 // the line is rendered as a single <p class="trait"> with inner bolds
@@ -1706,7 +1707,7 @@ func findStatBlockStart(lines []string, headingIdx int) (typeLineIdx int, imageI
 }
 
 // tryStatBlock peeks ahead from a `## ` heading. If the next non-blank line
-// matches the WotC size+type italic pattern, it renders a full stat block
+// matches the SRD size+type italic pattern, it renders a full stat block
 // and returns the rendered HTML + the number of lines consumed. Otherwise
 // it returns ("", 0) and the caller falls back to the regular <h2> path.
 //
@@ -1777,7 +1778,7 @@ func parseStatBlockWithImages(name string, lines []string, typeLineIdx int, imag
 		// Multi-property line: count **Label** groups
 		groups := splitPropertyGroups(t)
 
-		// WotC trait detection: a line whose first **…** label ends in "."
+		// SRD trait detection: a line whose first **…** label ends in "."
 		// AND has at least one more **…** group in the same line is a trait
 		// description (e.g. "**Radiación Distorsionante (pasiva).** La
 		// serpiente tiene **inmunidad** … **ventaja** …"). Render as a
@@ -1818,7 +1819,7 @@ func parseStatBlockWithImages(name string, lines []string, typeLineIdx int, imag
 			continue
 		}
 
-		// 1 group: if the label is one of the WotC core stats (AC/HP/Speed)
+		// 1 group: if the label is one of the SRD core stats (AC/HP/Speed)
 		// → .stat-line. Otherwise classify by label/value shape:
 		//   - label ends with "." + value has no <em> → .trait (REQ-2.5)
 		//   - value has <em>                     → .action (REQ-2.8)
@@ -2418,7 +2419,7 @@ func renderMarkdownBlocksAtDepth(c *Compiler, md string, baseDir string, section
 			}
 			text := strings.TrimPrefix(trimmed, "## ")
 
-			// NEW (REQ-2.1): peek-ahead for WotC stat block. If the next non-blank
+			// NEW (REQ-2.1): peek-ahead for SRD stat block. If the next non-blank
 			// line is "*<Size> <Type>*", enter the stat block sub-parser.
 			if sb, consumed := tryStatBlock(text, lines, i, baseDir, seenImages, reg); consumed > 0 {
 				out = append(out, sb)

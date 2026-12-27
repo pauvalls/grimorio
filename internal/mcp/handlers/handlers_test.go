@@ -47,7 +47,7 @@ func TestHandleCreateCampaign(t *testing.T) {
 	args := map[string]any{
 		"name":    "test-campaign",
 		"title":   "Test Campaign",
-		"setting": "Forgotten Realms",
+		"setting": "The Sundered Coast",
 	}
 
 	result, err := handler(context.Background(), newToolRequest("create_campaign", args))

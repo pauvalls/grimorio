@@ -18,7 +18,6 @@ func setupTimelineTest() *TimelineHandlers {
 	return NewTimelineHandlers(narrativeStateService)
 }
 
-
 func TestHandleSessionTimeline_HappyPath(t *testing.T) {
 	_ = setupTimelineTest()
 
@@ -42,7 +41,7 @@ func TestHandleSessionTimeline_HappyPath(t *testing.T) {
 		{
 			SessionNum: 2,
 			Date:       now.AddDate(0, 0, -7),
-			Summary:    "The party explores the Cragmaw hideout and defeats the goblin chief.",
+			Summary:    "The party explores the goblin hideout and defeats the goblin chief.",
 			XPAwarded:  350,
 			KeyDecisions: []domain.Decision{
 				{ID: "d2", Description: "Deal with prisoners", ChoiceMade: "Released them"},
@@ -132,7 +131,7 @@ func TestHandleSessionTimeline_NoSessions(t *testing.T) {
 // is the explicit override, not the default).
 func TestRenderSessionTimeline_LangIsEnglish(t *testing.T) {
 	sessions := []domain.SessionRecord{
-		{SessionNum: 1, Summary: "Welcome to Faerun"},
+		{SessionNum: 1, Summary: "Welcome to the frontier"},
 	}
 	html := renderSessionTimeline(sessions)
 

@@ -50,7 +50,7 @@ type AreaRules struct {
 	MaxAreaWords int
 }
 
-// DefaultAreaRules returns the default WotC-aligned limits.
+// DefaultAreaRules returns the default SRD-aligned limits.
 func DefaultAreaRules() AreaRules {
 	return AreaRules{MinAreas: 7, MaxAreas: 15, MinAreaWords: 150, MaxAreaWords: 600}
 }
@@ -196,7 +196,7 @@ func ValidateAreaMarkdownWithRules(md string, rules AreaRules) ValidationResult 
 	return result
 }
 
-// ValidateChapterWordCount validates total chapter word count (3000-16000 WotC calibrated)
+// ValidateChapterWordCount validates total chapter word count (3000-16000 SRD calibrated)
 func ValidateChapterWordCount(md string) ValidationResult {
 	result := ValidationResult{Valid: true}
 	wordCount := CountWords(md)

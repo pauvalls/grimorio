@@ -72,13 +72,13 @@ func (v *MonsterValidator) Validate(m *rules.Monster) *ValidationResult {
 		return &ValidationResult{Severity: SeverityMajor, Findings: []Finding{{Field: "monster", Severity: SeverityMajor, Suggestion: "monster is nil"}}}
 	}
 	r := &ValidationResult{
-		Monster:    m,
-		OfficialCR: m.CR,
-		Findings:   []Finding{},
+		Monster:     m,
+		OfficialCR:  m.CR,
+		Findings:    []Finding{},
 		Suggestions: []string{},
 	}
 
-	// 1. Ability score range check (DMG p. 277: 1-30).
+	// 1. Ability score range check ( Grimorio design table: 1-30).
 	checkAbilityRange(m, r)
 
 	// 2. Compute Defensive CR from HP + AC.
@@ -161,7 +161,7 @@ func estimatedAttackBonus(m *rules.Monster, pb int) int {
 }
 
 // checkAbilityRange adds a Major finding for any ability score outside
-// the 1..30 range (DMG p. 277).
+// the 1..30 range (Grimorio design table).
 func checkAbilityRange(m *rules.Monster, r *ValidationResult) {
 	abilities := map[string]int{
 		"abilities.STR": m.Abilities.STR,
@@ -178,7 +178,7 @@ func checkAbilityRange(m *rules.Monster, r *ValidationResult) {
 				Actual:     strconv.Itoa(score),
 				Expected:   "1..30",
 				Severity:   SeverityMajor,
-				Suggestion: "Ability score " + strings.TrimPrefix(field, "abilities.") + "=" + strconv.Itoa(score) + " is outside the DMG p. 277 range (1..30).",
+				Suggestion: "Ability score " + strings.TrimPrefix(field, "abilities.") + "=" + strconv.Itoa(score) + " is outside the Grimorio design table range (1..30).",
 			})
 		}
 	}

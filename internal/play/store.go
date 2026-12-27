@@ -105,7 +105,7 @@ func (c *CombatState) Current() *Combatant {
 	return &c.Combatants[c.TurnIndex]
 }
 
-// ChaseState tracks an active chase (DMG Chases rules).
+// ChaseState tracks an active chase (optional rules Chases rules).
 type ChaseState struct {
 	Active       bool     `json:"active"`
 	Environment  string   `json:"environment,omitempty"`

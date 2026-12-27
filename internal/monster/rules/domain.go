@@ -1,5 +1,5 @@
 // Package rules implements pure D&D 5e monster-design helpers derived from
-// DMG 5e cap. 9, the 2025 Monster Manual stat block format, and the SRD 5.1
+// Grimorio design guide, the 2025 SRD bestiary stat block format, and the SRD 5.1
 // bestiary. The package is the single source of truth for CR (Challenge
 // Rating) calculation, HP formulas, monster feature modifiers, and the
 // markdown stat-block parser/renderer.
@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-// Size follows DMG p. 277 (PHB 5e).
+// Size follows Grimorio design table (SRD 5.1/5.2.1).
 type Size string
 
 const (
@@ -26,27 +26,27 @@ const (
 	SizeGargantuan Size = "Gargantuan"
 )
 
-// CreatureType follows MM 2025 p. 7 (14 types, humanoids included).
+// CreatureType follows SRD 5.2.1 p. 7 (14 types, humanoids included).
 type CreatureType string
 
 const (
-	TypeAberration CreatureType = "aberration"
-	TypeBeast      CreatureType = "beast"
-	TypeCelestial  CreatureType = "celestial"
-	TypeConstruct  CreatureType = "construct"
-	TypeDragon     CreatureType = "dragon"
-	TypeElemental  CreatureType = "elemental"
-	TypeFey        CreatureType = "fey"
-	TypeFiend      CreatureType = "fiend"
-	TypeGiant      CreatureType = "giant"
-	TypeHumanoid   CreatureType = "humanoid"
+	TypeAberration  CreatureType = "aberration"
+	TypeBeast       CreatureType = "beast"
+	TypeCelestial   CreatureType = "celestial"
+	TypeConstruct   CreatureType = "construct"
+	TypeDragon      CreatureType = "dragon"
+	TypeElemental   CreatureType = "elemental"
+	TypeFey         CreatureType = "fey"
+	TypeFiend       CreatureType = "fiend"
+	TypeGiant       CreatureType = "giant"
+	TypeHumanoid    CreatureType = "humanoid"
 	TypeMonstrosity CreatureType = "monstrosity"
-	TypeOoze       CreatureType = "ooze"
-	TypePlant      CreatureType = "plant"
-	TypeUndead     CreatureType = "undead"
+	TypeOoze        CreatureType = "ooze"
+	TypePlant       CreatureType = "plant"
+	TypeUndead      CreatureType = "undead"
 )
 
-// Alignment follows PHB 5e plus the "unaligned" value for creatures with
+// Alignment follows SRD 5.1/5.2.1 plus the "unaligned" value for creatures with
 // no moral compass.
 type Alignment string
 
@@ -63,7 +63,7 @@ const (
 	AlignU  Alignment = "unaligned"
 )
 
-// DamageType is the 12 official D&D 5e damage types (MM 2025 p. 12).
+// DamageType is the 12 official D&D 5e damage types (SRD 5.2.1 p. 12).
 type DamageType string
 
 const (
@@ -82,7 +82,7 @@ const (
 	DmgThunder   DamageType = "thunder"
 )
 
-// Condition represents one of the 15 PHB 5e conditions a creature may be
+// Condition represents one of the 15 SRD 5.1/5.2.1 conditions a creature may be
 // immune to.
 type Condition string
 
@@ -115,7 +115,7 @@ const (
 	SpeedClimb  SpeedKind = "climb"
 )
 
-// Stats holds the six ability scores. Scores must be 1-30 per DMG p. 277.
+// Stats holds the six ability scores. Scores must be 1-30 per Grimorio design table.
 type Stats struct {
 	STR int
 	DEX int
@@ -138,7 +138,7 @@ func (Stats) Modifier(score int) int {
 	return int(math.Floor(float64(score-10) / 2.0))
 }
 
-// Trait is a passive or conditional characteristic (MM 2025 p. 11).
+// Trait is a passive or conditional characteristic (SRD 5.2.1 p. 11).
 type Trait struct {
 	Name        string
 	Description string
@@ -148,24 +148,24 @@ type Trait struct {
 // PerDay is 0 for recharge-only abilities. RechargeMin/RechargeMax are 0
 // for non-recharge abilities.
 type LimitedUse struct {
-	PerDay       int
-	RechargeMin  int
-	RechargeMax  int
+	PerDay      int
+	RechargeMin int
+	RechargeMax int
 }
 
-// Action is a standard monster action (attack, ability, etc.) per MM 2025 p. 12.
+// Action is a standard monster action (attack, ability, etc.) per SRD 5.2.1 p. 12.
 type Action struct {
 	Name        string
 	Description string
 	Limited     *LimitedUse
 }
 
-// Reaction is a triggered monster action (MM 2025 p. 14).
+// Reaction is a triggered monster action (SRD 5.2.1 p. 14).
 type Reaction struct {
 	Action
 }
 
-// Spell is one spell the monster knows (MM 2025 p. 13).
+// Spell is one spell the monster knows (SRD 5.2.1 p. 13).
 type Spell struct {
 	Name  string
 	Level int
@@ -173,21 +173,21 @@ type Spell struct {
 }
 
 // Spellcasting describes a monster's spellcasting ability and repertoire
-// (MM 2025 p. 13). Spells is keyed by spell level, 0 = cantrips.
+// (SRD 5.2.1 p. 13). Spells is keyed by spell level, 0 = cantrips.
 type Spellcasting struct {
-	Ability      string
-	SaveDC       int
-	AttackBonus  int
-	Spells       map[int][]Spell
+	Ability     string
+	SaveDC      int
+	AttackBonus int
+	Spells      map[int][]Spell
 }
 
-// LegendaryGroup describes a monster's legendary actions (MM 2025 p. 15).
+// LegendaryGroup describes a monster's legendary actions (SRD 5.2.1 p. 15).
 type LegendaryGroup struct {
 	Uses    int
 	Actions []Action
 }
 
-// Senses captures the creature's sensory capabilities (MM 2025 p. 11).
+// Senses captures the creature's sensory capabilities (SRD 5.2.1 p. 11).
 // Special lists special senses like "darkvision 60 ft." or
 // "blindsight 30 ft. (blind beyond this radius)".
 type Senses struct {
@@ -205,11 +205,11 @@ type Senses struct {
 // the validator and are metadata only — they are NOT part of the input
 // the validator operates on.
 type Monster struct {
-	Name        string
-	Size        Size
-	Type        CreatureType
-	Tags        []string
-	Alignment   Alignment
+	Name      string
+	Size      Size
+	Type      CreatureType
+	Tags      []string
+	Alignment Alignment
 
 	AC         int
 	ACSource   string
@@ -235,12 +235,12 @@ type Monster struct {
 
 	Gear []string
 
-	Traits        []Trait
-	Actions       []Action
-	BonusActions  []Action
-	Reactions     []Reaction
-	Legendary     *LegendaryGroup
-	Spellcasting  *Spellcasting
+	Traits       []Trait
+	Actions      []Action
+	BonusActions []Action
+	Reactions    []Reaction
+	Legendary    *LegendaryGroup
+	Spellcasting *Spellcasting
 
 	// Metadata populated by the validator (omitempty on JSON).
 	CRDefensive float64
@@ -251,7 +251,7 @@ type Monster struct {
 // ErrCROutOfRange is returned by helpers when the CR is < 0 or > 30.
 var ErrCROutOfRange = fmt.Errorf("CR out of range: must be 0..30 (0, 1/8, 1/4, 1/2, 1..30)")
 
-// validCRs is the set of valid CR strings per DMG p. 274.
+// validCRs is the set of valid CR strings per Grimorio design table.
 var validCRs = map[string]float64{
 	"0":   0,
 	"1/8": 0.125,

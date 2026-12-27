@@ -1,19 +1,19 @@
 package rules
 
-// CRStats captures the 6 canonical columns of DMG p. 274 for a single CR.
+// CRStats captures the 6 canonical columns of Grimorio design table for a single CR.
 type CRStats struct {
-	PB           int
-	AC           int
-	HPMin        int
-	HPMax        int
-	AttackBonus  int
-	DPRMin       float64
-	DPRMax       float64
-	SaveDC       int
+	PB          int
+	AC          int
+	HPMin       int
+	HPMax       int
+	AttackBonus int
+	DPRMin      float64
+	DPRMax      float64
+	SaveDC      int
 }
 
-// crMasterTable encodes the full DMG p. 274 Monster Statistics by Challenge
-// Rating table. CR 0 uses the "≤ 13 / ≤ +3 / 0-1 / ≤ 13" row (per DMG p. 274).
+// crMasterTable encodes the full Grimorio design table Monster Statistics by Challenge
+// Rating table. CR 0 uses the "≤ 13 / ≤ +3 / 0-1 / ≤ 13" row (per Grimorio design table).
 //
 // Sub-integer CRs (0.125 / 0.25 / 0.5) are stored with their float key.
 // All 31+sub-integer rows are present.
@@ -63,8 +63,8 @@ var validCRsList = []float64{
 	21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
 }
 
-// xpTable is the XP-for-CR table from DMG p. 282 / MM 2025 pp. 214-250.
-// CR 0 returns 10 (the "with stat block" value, per DMG p. 282).
+// xpTable is the XP-for-CR table from Grimorio design table / SRD 5.2.1 pp. 214-250.
+// CR 0 returns 10 (the "with stat block" value, per Grimorio design table).
 var xpTable = map[float64]int{
 	0:     10,
 	0.125: 25,
@@ -102,7 +102,7 @@ var xpTable = map[float64]int{
 	30:    155000,
 }
 
-// pbForCR returns the Proficiency Bonus for a given CR (DMG p. 274).
+// pbForCR returns the Proficiency Bonus for a given CR (Grimorio design table).
 // 8 bands: 0-4, 5-8, 9-12, 13-16, 17-20, 21-24, 25-28, 29-30.
 func pbForCR(cr float64) int {
 	switch {
@@ -125,7 +125,7 @@ func pbForCR(cr float64) int {
 	}
 }
 
-// hitDiceBySize maps each size to its hit die size (DMG p. 277).
+// hitDiceBySize maps each size to its hit die size (Grimorio design table).
 var hitDiceBySize = map[Size]int{
 	SizeTiny:       4,
 	SizeSmall:      6,
@@ -135,7 +135,7 @@ var hitDiceBySize = map[Size]int{
 	SizeGargantuan: 20,
 }
 
-// avgHPPerDie maps each size to the average HP per die (DMG p. 277).
+// avgHPPerDie maps each size to the average HP per die (Grimorio design table).
 var avgHPPerDieMap = map[Size]float64{
 	SizeTiny:       2.5,
 	SizeSmall:      3.5,
@@ -146,7 +146,7 @@ var avgHPPerDieMap = map[Size]float64{
 }
 
 // effectiveHPResistMults maps CR bands to the resistance HP multiplier
-// (DMG p. 278).
+// (Grimorio design table).
 var effectiveHPResistMults = map[string]float64{
 	"1-4":   2,
 	"5-10":  1.5,
@@ -155,7 +155,7 @@ var effectiveHPResistMults = map[string]float64{
 }
 
 // effectiveHPImmMults maps CR bands to the immunity HP multiplier
-// (DMG p. 278).
+// (Grimorio design table).
 var effectiveHPImmMults = map[string]float64{
 	"1-4":   2,
 	"5-10":  2,

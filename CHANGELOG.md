@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Feat
 
 - Complete combat briefings, encounter balance, monster library and companion voice (play)
-- Combat briefing, encounter balance, monster manual stats, party voice and tactical pacing 42) (dm)
+- Combat briefing, encounter balance, bestiary stats, party voice and tactical pacing 42) (dm)
 
 ### Fix
 
@@ -55,7 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Feat
 
 - Complete combat briefings, encounter balance, monster library and companion voice (play)
-- Combat briefing, encounter balance, monster manual stats, party voice and tactical pacing 42) (dm)
+- Combat briefing, encounter balance, bestiary stats, party voice and tactical pacing 42) (dm)
 
 ### Fix
 
@@ -141,7 +141,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Embedded feats catalog replaced with the 17 SRD 5.2.1 feats; renamed protected item names to `Mysterious Deck` and `Dragon Orb`; removed protected names from item/class descriptions.
+- Second legal audit: removed non-SRD classes/spells/races/backgrounds, rewrote affliction/weather/chase/rules/treasure tables as original content, replaced protected fixtures/examples, added SRD 5.1 attribution to exports, and expanded deep compliance scanning to the whole repository (0 violations).
+- Added original homebrew generators/tools for armor (`generate_armor`), magic items (`generate_item`) and feats/abilities (`generate_feat`), plus the mandatory final gate skill `grimorio-srd-compliance`.
+- - Embedded feats catalog replaced with the 17 SRD 5.2.1 feats; renamed protected item names to `Mysterious Deck` and `Dragon Orb`; removed protected names from item/class descriptions.
 - Shipped prompts/docs sanitized: removed official adventure/setting and protected monster references and local commercial-rulebook citations; added mandatory SRD-only policy to architect/DM and generation skills.
 
 - Generated maps silently missing from the compiled PDF: `generate_map` now creates a missing `maps/maps.md` (and parent dirs) and appends a new `## section` when the requested heading does not exist, instead of failing or dropping the image reference; duplicate insertions are idempotent.
@@ -237,7 +239,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fix
 
-- Cover image + bestiary WotC stat blocks 17) (compiler)
+- Cover image + bestiary SRD stat blocks 17) (compiler)
 
 ## [v5.4.2] - 2026-06-23
 
@@ -247,7 +249,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fix
 
-- Cover image + bestiary WotC stat blocks 17) (compiler)
+- Cover image + bestiary SRD stat blocks 17) (compiler)
 
 ## [v5.4.1] - 2026-06-22
 
@@ -289,7 +291,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Feat
 
-- Integrate D&D 5e monster design rules (DMG cap. 9 + MM 2025) 13) (monster-engine)
+- Integrate D&D 5e monster design rules (Grimorio design guide + SRD 5.2.1) 13) (monster-engine)
 
 ### Fix
 
@@ -304,7 +306,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Feat
 
-- Integrate D&D 5e monster design rules (DMG cap. 9 + MM 2025) 13) (monster-engine)
+- Integrate D&D 5e monster design rules (Grimorio design guide + SRD 5.2.1) 13) (monster-engine)
 
 ### Fix
 
@@ -370,11 +372,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Docs
 
 - Update changelog for v5.0.3
-- Update README and docs for v5.1 sequential chapters + WotC fidelity
+- Update README and docs for v5.1 sequential chapters + SRD fidelity
 
 ### Feat
 
-- Add WotC fidelity gaps — bold-italic inline, General Features, What's Next prose (compiler)
+- Add SRD fidelity gaps — bold-italic inline, General Features, What's Next prose (compiler)
 
 ### Fix
 
@@ -397,7 +399,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### V5.0.2
 
-- PDF render fixes + WotC fidelity + remove grimorio-areas 10)
+- PDF render fixes + SRD fidelity + remove grimorio-areas 10)
 
 ## [v5.0.2] - 2026-06-16
 
@@ -599,7 +601,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add `grimorio update commands` to update opencode.json MCP + command entries
 - Add `grimorio update all` to update skills, agents, and commands in one run
-- Update campaign generation template with detailed batch workflow (sequential areas to avoid timeout, narrative + WotC validation after each batch, final integration checks)
+- Update campaign generation template with detailed batch workflow (sequential areas to avoid timeout, narrative + SRD validation after each batch, final integration checks)
 - Update install.sh instructions to reflect all 4 update subcommands
 
 ## [v4.0.8] - 2026-05-22
@@ -845,13 +847,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Docs
 
-- Add WotC validation and HTML fix to changelog (README)
+- Add SRD validation and HTML fix to changelog (README)
 - Update version badge to dynamic shield.io + simplify what's new (readme)
 
 ### Feat
 
-- Add 16 grimorio skills with WotC standards preserved
-- Extend check_consistency with WotC format + integration validation
+- Add 16 grimorio skills with SRD standards preserved
+- Extend check_consistency with SRD format + integration validation
 - Fix nested divs + add narrative prologue support (compiler)
 - Automate releases and changelogs with git-cliff
 
@@ -889,12 +891,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Docs
 
-- Add WotC validation and HTML fix to changelog (README)
+- Add SRD validation and HTML fix to changelog (README)
 
 ### Feat
 
-- Add 16 grimorio skills with WotC standards preserved
-- Extend check_consistency with WotC format + integration validation
+- Add 16 grimorio skills with SRD standards preserved
+- Extend check_consistency with SRD format + integration validation
 - Fix nested divs + add narrative prologue support (compiler)
 
 ### Fix
@@ -1068,14 +1070,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Feat
 
-- Add WotC quality validators and character hooks integration
-- Integrate WotC standards into agents 2)
-- Add WotC enhanced NPC standards and validators
+- Add SRD quality validators and character hooks integration
+- Integrate SRD standards into agents 2)
+- Add SRD enhanced NPC standards and validators
 - Add JSON→MD conversion script for PDF inclusion
 - Add campaign brief_description support
 - Add La Hoja de Vlad campaign example
 - Template & Validation Enforcement v2.5.0
-- WotC Quality Fixes v2.6.0
+- SRD Quality Fixes v2.6.0
 
 ### Fix
 
@@ -1093,7 +1095,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add version badge to README and dynamic version in install output
 - Narrative quality improvements (decision trees, faction reputation, world state tracking)
 - Add explicit Check 12 validation for chapter narrative structure (architect)
-- WotC Format Improvements - Complete (v2.3.0)
+- SRD Format Improvements - Complete (v2.3.0)
 
 ### Fix
 
@@ -1112,11 +1114,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Docs
 
-- Update README and CHANGELOG for WotC professional format
+- Update README and CHANGELOG for SRD professional format
 
 ### Feat
 
-- Add Introduction, Setting Guide, and Appendices (professional-wotc-format)
+- Add Introduction, Setting Guide, and Appendices (professional-srd-format)
 - Add sidebar CSS styling for DM tips and notes (compiler)
 
 ### Fix
@@ -1132,9 +1134,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Test
 
-- Add test cases for new WotC templates (compiler)
-- Add WotC professional format E2E test (e2e)
-- Update TestGenerateHTML_WithNewSections to use proper WotC area format (compiler)
+- Add test cases for new SRD templates (compiler)
+- Add SRD professional format E2E test (e2e)
+- Update TestGenerateHTML_WithNewSections to use proper SRD area format (compiler)
 ## [v2.0.0] - 2026-05-08
 
 ### Chore

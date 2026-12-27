@@ -35,10 +35,10 @@ func TestMapCLIScope(t *testing.T) {
 			wantEngine: domain.ConsistencyScopeLoreOnly,
 		},
 		{
-			name:           "wotc maps to Full and keeps wotc_* rules",
-			cliScope:       "wotc",
+			name:           "format maps to Full and keeps format_* rules",
+			cliScope:       "format",
 			wantEngine:     domain.ConsistencyScopeFull,
-			wantPostFilter: []string{"wotc_"},
+			wantPostFilter: []string{"format_"},
 		},
 		{
 			name:           "srd maps to Full and keeps srd_* rules",
@@ -232,7 +232,7 @@ func TestRunValidate_UnknownScope_UsageError(t *testing.T) {
 func TestRunValidate_AllScopesAccepted(t *testing.T) {
 	engine := newTestEngine(t)
 
-	for _, scope := range []string{"all", "structure", "wotc", "srd", "compliance", "references"} {
+	for _, scope := range []string{"all", "structure", "format", "srd", "compliance", "references"} {
 		t.Run(scope, func(t *testing.T) {
 			app := newTestApp(engine)
 			_, _, err := runTestApp(t, app, "validate", "demo", "--scope="+scope)
@@ -322,11 +322,11 @@ func TestRunValidate_DefaultScope_IsAll(t *testing.T) {
 	}
 }
 
-// TestRunValidate_WotCScope_FiltersNonWotCRules verifies the post-filter
-// keeps only wotc_* rules. We seed a dead-NPC error (rule = "npc_alive_check")
-// which is NOT a wotc_ rule, then assert the report's issues list is empty
-// under --scope=wotc and the exit code is 0.
-func TestRunValidate_WotCScope_FiltersNonWotCRules(t *testing.T) {
+// TestRunValidate_FormatScope_FiltersNonFormatRules verifies the post-filter
+// keeps only format_* rules. We seed a dead-NPC error (rule = "npc_alive_check")
+// which is NOT a format_ rule, then assert the report's issues list is empty
+// under --scope=format and the exit code is 0.
+func TestRunValidate_FormatScope_FiltersNonFormatRules(t *testing.T) {
 	canonRepo := repository.NewMemoryCanonRepository()
 	stateRepo := repository.NewMemoryNarrativeStateRepository()
 	canonSvc := services.NewCanonService(canonRepo, stateRepo, nil)
@@ -356,11 +356,11 @@ func TestRunValidate_WotCScope_FiltersNonWotCRules(t *testing.T) {
 
 	engine := services.NewValidationEngine(canonSvc, stateSvc, nil, "")
 	app := newTestApp(engine)
-	stdout, _, err := runTestApp(t, app, "validate", "--scope=wotc", "--json", "demo")
+	stdout, _, err := runTestApp(t, app, "validate", "--scope=format", "--json", "demo")
 
-	// wotc filter drops the npc_alive_check error → exit 0
+	// format filter drops the npc_alive_check error → exit 0
 	if err != nil {
-		t.Fatalf("--scope=wotc should filter out non-wotc rules and pass, got: %v", err)
+		t.Fatalf("--scope=format should filter out non-format rules and pass, got: %v", err)
 	}
 
 	// JSON should show no errors after filtering.
@@ -369,16 +369,16 @@ func TestRunValidate_WotCScope_FiltersNonWotCRules(t *testing.T) {
 		t.Fatalf("JSON did not round-trip: %v", err)
 	}
 	for _, issue := range got.Issues {
-		if issue.Rule != "wotc_developments" && issue.Rule != "wotc_multiple_solutions" &&
-			issue.Rule != "wotc_character_hooks" && issue.Rule != "wotc_boxed_text" &&
-			issue.Rule != "wotc_npc_word_count" {
-			t.Errorf("expected only wotc_* rules after filter, found: %s", issue.Rule)
+		if issue.Rule != "format_developments" && issue.Rule != "format_multiple_solutions" &&
+			issue.Rule != "format_character_hooks" && issue.Rule != "format_boxed_text" &&
+			issue.Rule != "format_npc_word_count" {
+			t.Errorf("expected only format_* rules after filter, found: %s", issue.Rule)
 		}
 	}
 }
 
 // TestRunValidate_ReferencesScope_FiltersNonIntegrationRules verifies the
-// post-filter keeps only "integration" rules. We seed a wotc error and a
+// post-filter keeps only "integration" rules. We seed a format error and a
 // npc_alive_check error; the references scope should drop both and exit 0.
 func TestRunValidate_ReferencesScope_FiltersNonIntegrationRules(t *testing.T) {
 	canonRepo := repository.NewMemoryCanonRepository()
@@ -412,7 +412,7 @@ func TestRunValidate_ReferencesScope_FiltersNonIntegrationRules(t *testing.T) {
 	app := newTestApp(engine)
 	stdout, _, err := runTestApp(t, app, "validate", "--scope=references", "--json", "demo")
 
-	// references filter drops npc_alive_check and wotc_* errors → exit 0
+	// references filter drops npc_alive_check and format_* errors → exit 0
 	if err != nil {
 		t.Fatalf("--scope=references should filter out non-integration rules, got: %v", err)
 	}
@@ -441,7 +441,7 @@ func TestRenderTextReport_CoversAllIssues(t *testing.T) {
 		Criticals:     1,
 		Issues: []domain.CheckResult{
 			{Rule: "npc_alive_check", Passed: false, Severity: "error", Message: "Missing NPC"},
-			{Rule: "wotc_boxed_text", Passed: false, Severity: "warning", Message: "Too short"},
+			{Rule: "format_boxed_text", Passed: false, Severity: "warning", Message: "Too short"},
 			{Rule: "integration", Passed: false, Severity: "critical", Message: "Broken cross-ref"},
 		},
 	}
@@ -471,13 +471,13 @@ func TestFilterReport_KeepsMatchingRulesAndRecomputesStats(t *testing.T) {
 		TotalChecks:   99,
 		Errors:        99,
 		Issues: []domain.CheckResult{
-			{Rule: "wotc_developments", Passed: false, Severity: "warning", Message: "no branches"},
+			{Rule: "format_developments", Passed: false, Severity: "warning", Message: "no branches"},
 			{Rule: "npc_alive_check", Passed: false, Severity: "error", Message: "dead npc"},
-			{Rule: "wotc_boxed_text", Passed: true, Severity: "info", Message: "ok"},
+			{Rule: "format_boxed_text", Passed: true, Severity: "info", Message: "ok"},
 		},
 	}
 
-	filterReport(report, []string{"wotc_"})
+	filterReport(report, []string{"format_"})
 
 	if report.TotalChecks != 2 {
 		t.Errorf("TotalChecks = %d, want 2", report.TotalChecks)
@@ -521,10 +521,10 @@ func TestMatchesAny(t *testing.T) {
 		want     bool
 	}{
 		{"empty prefixes", "rule", nil, false},
-		{"exact prefix match", "wotc_box", []string{"wotc_"}, true},
-		{"no match", "integration", []string{"wotc_"}, false},
-		{"multiple prefixes, second matches", "integration", []string{"wotc_", "integration"}, true},
-		{"prefix longer than name", "wot", []string{"wotc_"}, false},
+		{"exact prefix match", "format_box", []string{"format_"}, true},
+		{"no match", "integration", []string{"format_"}, false},
+		{"multiple prefixes, second matches", "integration", []string{"format_", "integration"}, true},
+		{"prefix longer than name", "wot", []string{"format_"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

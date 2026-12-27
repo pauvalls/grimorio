@@ -17,7 +17,7 @@ func TestCampaignValidation(t *testing.T) {
 			campaign: Campaign{
 				Name:    "my-campaign",
 				Title:   "My Campaign",
-				Setting: "Forgotten Realms",
+				Setting: "The Sundered Coast",
 			},
 			wantErr: false,
 		},
@@ -150,7 +150,7 @@ func TestCharacterValidation(t *testing.T) {
 				Race:       "drow",
 				Class:      "bardo",
 				Level:      1,
-				Background: "charlatan",
+				Background: "criminal",
 				Alignment:  "CN",
 			},
 			wantErr: false,

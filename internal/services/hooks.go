@@ -90,8 +90,7 @@ func classArchetype(class string) string {
 	case "wizard", "sorcerer", "warlock", "cleric", "druid", "bard",
 		"mago", "hechicero", "brujo", "clerigo", "druida", "bardo":
 		return "caster"
-	case "rogue", "artificer",
-		"picaro", "artifice":
+	case "rogue", "picaro":
 		return "skill"
 	default:
 		return "martial"
@@ -101,55 +100,53 @@ func classArchetype(class string) string {
 func normalizeBackground(bg string) string {
 	bg = strings.ToLower(strings.TrimSpace(bg))
 	switch bg {
-	case "soldier", "knight", "mercenary", "soldado", "gladiador":
+	case "soldier", "soldado":
 		return "soldier"
-	case "sage", "scholar", "acolyte", "sabio", "acolito":
+	case "sage", "sabio":
 		return "sage"
-	case "criminal", "spy", "urchin", "charlatan":
+	case "acolyte", "acolito":
+		return "acolyte"
+	case "criminal":
 		return "criminal"
-	case "folk hero", "outlander", "hermit", "heroe del pueblo", "ermitano":
-		return "folk_hero"
 	default:
 		return bg
 	}
 }
 
 func (s *PlayerHookService) selectTemplate(archetype, background string) string {
-	// 12 templates: 4 backgrounds × 3 archetypes
+	// Four SRD-compatible backgrounds x three archetypes, two placeholders each
+	// (character name, canon reference).
 	templates := map[string]map[string]string{
 		"soldier": {
-			"martial": "%s's military past has drawn the attention of %s. During a past campaign, they saw something they weren't meant to see — a symbol that now appears in connection with %s.",
-			"caster":  "%s once served as a battle mage in a unit that was wiped out defending %s. The sole survivor besides %s speaks of a prophecy that ties their fate to %s.",
-			"skill":   "%s's regiment once hired a mysterious informant who warned of %s. That informant has now vanished, leaving only a coded message addressed to %s.",
+			"martial": "%s's military past has drawn attention from agents tied to %s.",
+			"caster":  "%s once served as a battle mage in a unit destroyed while defending %s.",
+			"skill":   "%s's old regiment hired an informant who warned about %s; that informant has vanished.",
 		},
 		"sage": {
-			"martial": "%s studied ancient warfare at the Academy where a forbidden text about %s was kept. When the text was stolen, %s was the last person to see it.",
-			"caster":  "%s's research into arcane lore has revealed a connection between their magical lineage and %s. An old journal speaks of %s's ancestors and their pact with %s.",
-			"skill":   "%s once catalogued artifacts for the Grand Library, including a strange relic tied to %s. The relic's description matches events now unfolding around %s.",
+			"martial": "%s studied ancient warfare at an academy where a forbidden text about %s was kept.",
+			"caster":  "%s's research into arcane lore connects their lineage to %s.",
+			"skill":   "%s catalogued artifacts for a library, including a relic tied to %s.",
 		},
 		"criminal": {
-			"martial": "%s's underground fighting ring was shut down by agents of %s. The leader left a message: 'When you're ready for real work, find %s.'",
-			"caster":  "%s once smuggled magical components for a client obsessed with %s. That client has resurfaced, demanding %s complete one last job.",
-			"skill":   "%s's old crew pulled a heist targeting a noble with ties to %s. They got more than gold — they got a map that %s now carries, marked with locations connected to %s.",
+			"martial": "%s's underground fighting ring was shut down by agents of %s.",
+			"caster":  "%s once smuggled components for a client obsessed with %s.",
+			"skill":   "%s's old crew pulled a heist that uncovered a map tied to %s.",
 		},
-		"folk_hero": {
-			"martial": "%s once saved a village from bandits who worked for %s. The villagers whisper that %s is destined to stand against %s when darkness rises.",
-			"caster":  "%s healed a stranger in the woods who spoke of %s in their fever dreams. That stranger left behind a talisman that pulses with energy whenever %s is near.",
-			"skill":   "%s's heroic act of rescuing children from a burning temple revealed a hidden cellar with records about %s. The temple's abbot begged %s to keep the secret — until now.",
+		"acolyte": {
+			"martial": "%s once guarded a shrine whose keepers spoke of %s.",
+			"caster":  "%s received a blessing from an order devoted to %s.",
+			"skill":   "%s served a temple archive and found a hidden record about %s.",
 		},
 	}
 
 	bgTemplates, ok := templates[background]
 	if !ok {
-		// Fallback for unknown background
-		return "%s's unique past has intertwined with the fate of %s. A recent dream or omen has shown %s visions of %s, drawing them into the unfolding story."
+		return "%s's unique past is intertwined with the fate of %s and the unfolding story."
 	}
-
 	tmpl, ok := bgTemplates[archetype]
 	if !ok {
 		return bgTemplates["martial"]
 	}
-
 	return tmpl
 }
 

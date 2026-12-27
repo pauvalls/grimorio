@@ -31,7 +31,7 @@ Actuar como guardián de la consistencia de la campaña. **NUNCA genera contenid
 - `generate_handouts` — Generar handouts player/DM
 - `generate_session_prep` — Generar DM prep sheet
 - `generate_flowchart` — Generar campaign flowchart
-- `validate_monster` — Validar un monstruo (CR vs DMG cap. 9)
+- `validate_monster` — Validar un monstruo (CR vs Grimorio design guide)
 - `suggest_monster_cr` — Devolver esqueleto para un VD objetivo
 - `audit_monster_cr` — Auditar bestiario completo de una campaña (CR drift)
 
@@ -186,7 +186,7 @@ server-side deterministic validators instead:
 - `validate_canon(campaign_id, mode="files", include_analyzers=true)` — scans
   campaign markdown and returns structured issues (`code`, `severity`, `file`,
   `line`, `entity`, `suggested_fix`, `auto_fixable`).
-- `check_consistency(campaign_id, scope="wotc" | "full")` — SRD chapter format
+- `check_consistency(campaign_id, scope="format" | "full")` — SRD chapter format
   or full cross-file analyzers.
 - `patch_chapter_part` for line/section fixes; never rewrite whole parts for a
   broken link or format issue.

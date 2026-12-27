@@ -261,6 +261,91 @@ func (h *HomebrewHandlers) HandleGenerateBackground() server.ToolHandlerFunc {
 	}
 }
 
+// HandleGenerateArmor handles generate_armor.
+func (h *HomebrewHandlers) HandleGenerateArmor() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		opts := services.ArmorGenOptions{
+			Name:     getStringArg(args, "name"),
+			Category: getStringArg(args, "category"),
+			Theme:    getStringArg(args, "theme"),
+			Concept:  getStringArg(args, "concept"),
+			BaseAC:   getIntArg(args, "base_ac"),
+		}
+		armor, err := h.hb.GenerateArmor(campaign, opts)
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(armor), nil
+	}
+}
+
+// HandleGenerateMagicItem handles generate_item.
+func (h *HomebrewHandlers) HandleGenerateMagicItem() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		opts := services.MagicItemGenOptions{
+			Name:    getStringArg(args, "name"),
+			Kind:    getStringArg(args, "kind"),
+			Rarity:  getStringArg(args, "rarity"),
+			Theme:   getStringArg(args, "theme"),
+			Concept: getStringArg(args, "concept"),
+			Effect:  getStringArg(args, "effect"),
+		}
+		if v, has := args["requires_attunement"]; has {
+			if b, ok := v.(bool); ok {
+				opts.RequiresAttunement = &b
+			}
+		}
+		item, err := h.hb.GenerateMagicItem(campaign, opts)
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(item), nil
+	}
+}
+
+// HandleGenerateFeat handles generate_feat.
+func (h *HomebrewHandlers) HandleGenerateFeat() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		opts := services.FeatGenOptions{
+			Name:            getStringArg(args, "name"),
+			Category:        getStringArg(args, "category"),
+			Theme:           getStringArg(args, "theme"),
+			Concept:         getStringArg(args, "concept"),
+			Prerequisite:    getStringArg(args, "prerequisite"),
+			AbilityIncrease: getStringArg(args, "ability_increase"),
+		}
+		feat, err := h.hb.GenerateFeat(campaign, opts)
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(feat), nil
+	}
+}
+
 // HandleHomebrewList handles homebrew_list.
 func (h *HomebrewHandlers) HandleHomebrewList() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {

@@ -2,6 +2,8 @@ package services
 
 import (
 	"os"
+
+	"github.com/pauvalls/grimorio/internal/compliance"
 	"path/filepath"
 	"testing"
 )
@@ -32,8 +34,9 @@ func TestComplianceServiceCheckCampaign(t *testing.T) {
 		t.Fatalf("expected attribution warning, got %+v", rep.Violations)
 	}
 
-	// A protected monster name is an error and fails the report.
-	bad := "# Chapter 2\n\nThe beholder watches from the dark.\n"
+	// A protected term from the blocklist is an error and fails the report.
+	term := compliance.ProtectedTerms()[0]
+	bad := "# Chapter 2\n\nThe " + term.Term + " watches from the dark.\n"
 	if err := os.WriteFile(filepath.Join(campaignDir, "chapters", "chapter_02.md"), []byte(bad), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -46,12 +49,12 @@ func TestComplianceServiceCheckCampaign(t *testing.T) {
 	}
 	found := false
 	for _, v := range rep.Violations {
-		if v.Term == "beholder" && v.Severity == "error" {
+		if v.Term == term.Term && v.Severity == "error" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("expected beholder violation, got %+v", rep.Violations)
+		t.Fatalf("expected %s violation, got %+v", term.Term, rep.Violations)
 	}
 }
 
@@ -83,7 +86,8 @@ func TestComplianceServiceCheckPathAndRepo(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "clean.md"), []byte("# Clean\n\nOriginal content.\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "bad.md"), []byte("The mind flayer waits.\n"), 0644); err != nil {
+	term2 := compliance.ProtectedTerms()[1].Term
+	if err := os.WriteFile(filepath.Join(root, "bad.md"), []byte("The "+term2+" waits.\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	svc := NewComplianceService(root)
@@ -128,5 +132,5 @@ func TestComplianceServiceCheckPathAndRepo(t *testing.T) {
 }
 
 func complianceAttributionFixture() string {
-	return `This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.`
+	return compliance.FullAttribution()
 }

@@ -1274,7 +1274,7 @@ func (s *SheetService) Stabilize(campaign, name string) (*domain.Character, []st
 	return c, notes, nil
 }
 
-// AwardInspiration grants inspiration to a character (DMG: a character can
+// AwardInspiration grants inspiration to a character (optional rules: a character can
 // have no more than one inspiration at a time).
 func (s *SheetService) AwardInspiration(campaign, name, reason string) (*domain.Character, []string, error) {
 	c, err := s.Get(campaign, name)
@@ -1625,8 +1625,8 @@ func applyMulticlassSlots(c *domain.Character) {
 }
 
 // MulticlassAdd adds levels in a second (or primary) class following a
-// simplified PHB multiclass model: HP, class features, spells, combined
-// spell slots (full/half/artificer contribution) and pact magic separately.
+// simplified SRD 5e multiclass model: HP, class features, spells, combined
+// spell slots (full/half caster contribution) and pact magic separately.
 func (s *SheetService) MulticlassAdd(campaign, name, class string, levels int) (*domain.Character, map[string]any, error) {
 	cls := rules5e.NormalizeClass(class)
 	if cls == "" {
@@ -1741,7 +1741,7 @@ func (s *SheetService) MulticlassAdd(campaign, name, class string, levels int) (
 }
 
 // MilestoneLevelUp advances one character (or the whole party when name is
-// empty) by one level, ignoring XP (DMG milestone advancement).
+// empty) by one level, ignoring XP (optional rules milestone advancement).
 func (s *SheetService) MilestoneLevelUp(campaign, name, reason string) (map[string]any, error) {
 	names := []string{}
 	if strings.TrimSpace(name) != "" {

@@ -50,21 +50,18 @@ func SanitizeFilename(s string) string {
 // Common DnD 5e races
 var ValidRaces = []string{
 	"humano", "elfo", "drow", "enano", "mediano", "semielfo", "semiorco",
-	"gnomo", "tiefling", "draconido", "trasgo", "firbolg", "gith",
+	"gnomo", "tiefling", "draconido",
 }
 
 // Common DnD 5e classes
 var ValidClasses = []string{
 	"guerrero", "mago", "clerigo", "picaro", "paladin", "barbaro",
 	"ranger", "brujo", "druida", "monje", "bardo", "hechicero",
-	"artifice", "sangre",
 }
 
 // Common DnD 5e backgrounds
 var ValidBackgrounds = []string{
-	"soldado", "acolito", "criminal", "sabio", "noble", "artesano",
-	"marinero", "ermitano", "charlatan", "heroe del pueblo", "animador",
-	"gladiador", "mercenario", "pirata",
+	"soldado", "acolito", "criminal", "sabio",
 }
 
 // Alignments

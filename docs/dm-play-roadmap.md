@@ -322,7 +322,7 @@ Legacy tools (`update_narrative_state`, `evaluate_consequences`, `generate_chara
 
 ## 6. Risks and open questions
 
-- **5e SRD coverage**: class tables, spells, and conditions need a complete-enough SRD subset in-repo; decide until which level and which classes for v1 (suggest PHB 12 classes levels 1–5 first, extend later).
+- **5e SRD coverage**: class tables, spells, and conditions need a complete-enough SRD subset in-repo; decide until which level and which classes for v1 (suggest SRD 5e 12 classes levels 1–5 first, extend later).
 - **Canonical data duplication**: `canon.json` vs markdown chapters vs journal. Rule: canon and journal are authoritative; narration and PDF are views. Document in `docs/campaign-consistency.md`.
 - **Schema migrations** across 5 existing campaigns (files currently at v2.0 with partially filled data).
 - **Model tool-calling quality** on OpenCode Go models for 20+ new tools: prefer fewer, coarser tools for bookkeeping and keep schemas tiny; measure tool-call error rates in the golden harness.

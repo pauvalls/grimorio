@@ -418,12 +418,12 @@ func TestStatBlockParser_ReadAloudCallout(t *testing.T) {
 }
 
 func TestStatBlockParser_TraitWithInnerBold(t *testing.T) {
-	// REQ (fix-statblock-layout-and-cover-overflow): a WotC trait line
+	// REQ (fix-statblock-layout-and-cover-overflow): a SRD trait line
 	// with inner **bold** spans (e.g. Serpiente Ciega de Calor's
 	// "Radiación Distorsionante (pasiva).") must render as a single
 	// <p class="trait"> element, not be split into 3 .property-line divs.
 	// v5.4.2 split the line because it counted 3 **…** groups and emitted
-	// one property-line per group, which broke the WotC look and triggered
+	// one property-line per group, which broke the SRD look and triggered
 	// the flexbox column bug in the stat-line CSS.
 	serpienteMD := `## Serpiente Ciega de Calor
 *Pequeña bestia, sin alineamiento*
@@ -488,7 +488,7 @@ func TestStatBlockParser_TraitWithInnerBold(t *testing.T) {
 
 func TestStatBlockParser_DetectsElRayo(t *testing.T) {
 	// El Rayo markdown from el-exiliado-de-las-tierras-marchitas/bestiary.md
-	// lines 876-893. Verifies the WotC stat block parser produces
+	// lines 876-893. Verifies the SRD stat block parser produces
 	// <div class="stat-block" data-monster="El Rayo"> wrapper,
 	// exactly 3 .stat-line divs (AC/HP/Speed), <h2>El Rayo</h2> preserved,
 	// and <p class="monster-type"> present (REQ-2.1, 2.2, 4.4).
@@ -1290,7 +1290,7 @@ func TestGenerateHTML_WithNewSections(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(tmpDir, "session-zero.md"), []byte("# Sesión Cero — Guía para el DM\n\nSafety tools and guidelines."), 0644)
 	_ = os.WriteFile(filepath.Join(tmpDir, "flowchart.svg"), []byte(`<svg xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100"/></svg>`), 0644)
 
-	// Create chapters with proper WotC area format (10-15 numbered areas per chapter)
+	// Create chapters with proper SRD area format (10-15 numbered areas per chapter)
 	chaptersDir := filepath.Join(tmpDir, "chapters")
 	_ = os.MkdirAll(chaptersDir, 0755)
 	_ = os.WriteFile(filepath.Join(chaptersDir, "chapter-01.md"), []byte(`# Capítulo 1: El Comienzo
@@ -1300,7 +1300,7 @@ func TestGenerateHTML_WithNewSections(t *testing.T) {
 ## Resumen
 Los personajes llegan al pueblo y aceptan su primera misión.
 
-## Áreas Numeradas (WotC Format)
+## Áreas Numeradas (SRD Format)
 
 ### Área 1: La Entrada del Pueblo
 
@@ -1354,7 +1354,7 @@ La entrada al pueblo es un camino empedrado que atraviesa una verja de hierro ox
 		t.Errorf("expected flowchart SVG in HTML, got: %s", html)
 	}
 
-	// Verify WotC area format elements in HTML (new format uses "Criaturas" not "NPCs presentes")
+	// Verify SRD area format elements in HTML (new format uses "Criaturas" not "NPCs presentes")
 	if !strings.Contains(html, "Área 1") {
 		t.Errorf("expected 'Área 1' heading in HTML, got: %s", html)
 	}

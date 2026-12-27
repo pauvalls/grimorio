@@ -10,9 +10,9 @@ func TestHPMultipliers_AllBands(t *testing.T) {
 		wantImmunities  float64
 	}{
 		// Edge of each band.
-		{1, 2, 2},     // 1-4 band
-		{4, 2, 2},     // 1-4 band upper edge
-		{5, 1.5, 2},   // 5-10 band
+		{1, 2, 2},   // 1-4 band
+		{4, 2, 2},   // 1-4 band upper edge
+		{5, 1.5, 2}, // 5-10 band
 		{10, 1.5, 2},
 		{11, 1.25, 1.5}, // 11-16 band
 		{16, 1.25, 1.5},
@@ -36,14 +36,14 @@ func TestHPMultipliers_AllBands(t *testing.T) {
 func TestEffectiveHP(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name           string
-		cr             float64
-		hp             int
-		hasResist      bool
-		hasImmune      bool
-		want           int
+		name      string
+		cr        float64
+		hp        int
+		hasResist bool
+		hasImmune bool
+		want      int
 	}{
-		// DMG p. 278 example: CR 6, 150 HP, B/P/S resistance → ×1.5 = 225.
+		// Grimorio design table example: CR 6, 150 HP, B/P/S resistance → ×1.5 = 225.
 		{"CR 6 150HP resist", 6, 150, true, false, 225},
 		{"CR 6 150HP immune", 6, 150, false, true, 300}, // ×2
 		{"CR 6 150HP no flags", 6, 150, false, false, 150},
@@ -72,7 +72,7 @@ func TestIsFlyingRangedUnderCR10(t *testing.T) {
 		{
 			name: "flying + ranged + CR 5 → true",
 			m: &Monster{
-				CR: 5,
+				CR:    5,
 				Speed: map[SpeedKind]int{SpeedWalk: 30, SpeedFly: 60},
 				Actions: []Action{
 					{Description: "Ranged Weapon Attack: +5 to hit, range 80/320 ft., one target."},
@@ -83,7 +83,7 @@ func TestIsFlyingRangedUnderCR10(t *testing.T) {
 		{
 			name: "flying but melee → false",
 			m: &Monster{
-				CR: 5,
+				CR:    5,
 				Speed: map[SpeedKind]int{SpeedWalk: 30, SpeedFly: 60},
 				Actions: []Action{
 					{Description: "Melee Weapon Attack: +5 to hit, reach 5 ft."},
@@ -94,7 +94,7 @@ func TestIsFlyingRangedUnderCR10(t *testing.T) {
 		{
 			name: "flying + ranged but CR 15 → false",
 			m: &Monster{
-				CR: 15,
+				CR:    15,
 				Speed: map[SpeedKind]int{SpeedFly: 80},
 				Actions: []Action{
 					{Description: "Ranged Weapon Attack: +8 to hit, range 120 ft."},
@@ -105,7 +105,7 @@ func TestIsFlyingRangedUnderCR10(t *testing.T) {
 		{
 			name: "no fly → false",
 			m: &Monster{
-				CR: 5,
+				CR:    5,
 				Speed: map[SpeedKind]int{SpeedWalk: 30},
 				Actions: []Action{
 					{Description: "Ranged Weapon Attack: +5 to hit, range 80 ft."},
@@ -133,7 +133,7 @@ func TestIsFlyingRangedUnderCR10(t *testing.T) {
 func TestFlyingBonusAC(t *testing.T) {
 	t.Parallel()
 	m := &Monster{
-		CR: 5,
+		CR:    5,
 		Speed: map[SpeedKind]int{SpeedFly: 60},
 		Actions: []Action{
 			{Description: "Ranged Weapon Attack: +5 to hit, range 80 ft."},

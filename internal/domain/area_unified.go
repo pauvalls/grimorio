@@ -5,23 +5,23 @@ import (
 	"fmt"
 )
 
-// Area represents a unified WotC-format area with sequential numbering.
+// Area represents a unified SRD-format area with sequential numbering.
 type Area struct {
-	ID              string         `json:"id"`
-	ChapterID       string         `json:"chapter_id"`
-	AreaNumber      int            `json:"area_number"` // 1-15 per chapter
-	Title           string         `json:"title"`
-	Summary         string         `json:"summary"`
-	Description     string         `json:"description"`
-	LevelRange      LevelRange     `json:"level_range"`
-	Features        []AreaFeature  `json:"features"`
+	ID              string          `json:"id"`
+	ChapterID       string          `json:"chapter_id"`
+	AreaNumber      int             `json:"area_number"` // 1-15 per chapter
+	Title           string          `json:"title"`
+	Summary         string          `json:"summary"`
+	Description     string          `json:"description"`
+	LevelRange      LevelRange      `json:"level_range"`
+	Features        []AreaFeature   `json:"features"`
 	Encounters      []AreaEncounter `json:"encounters"`
-	NPCs            []AreaNPC      `json:"npcs"`
-	Treasure        []Treasure     `json:"treasure"`
-	Development     string         `json:"development"` // What happens after party leaves
-	DMSidebars      []DMSidebar    `json:"dm_sidebars"`
-	PlayerReadAloud string         `json:"player_read_aloud,omitempty"`
-	Maps            []MapReference `json:"maps"`
+	NPCs            []AreaNPC       `json:"npcs"`
+	Treasure        []Treasure      `json:"treasure"`
+	Development     string          `json:"development"` // What happens after party leaves
+	DMSidebars      []DMSidebar     `json:"dm_sidebars"`
+	PlayerReadAloud string          `json:"player_read_aloud,omitempty"`
+	Maps            []MapReference  `json:"maps"`
 }
 
 // AreaFeature represents a feature within an area.
@@ -35,17 +35,17 @@ type AreaFeature struct {
 
 // AreaEncounter represents an encounter within an area.
 type AreaEncounter struct {
-	EncounterID string `json:"encounter_id"`
-	Trigger     string `json:"trigger"`
+	EncounterID string  `json:"encounter_id"`
+	Trigger     string  `json:"trigger"`
 	CRTotal     float64 `json:"cr_total"`
-	XPValue     int    `json:"xp_value"`
-	TacticsRef  string `json:"tactics_ref,omitempty"`
+	XPValue     int     `json:"xp_value"`
+	TacticsRef  string  `json:"tactics_ref,omitempty"`
 }
 
 // AreaNPC represents an NPC found in an area.
 type AreaNPC struct {
-	NPCID           string `json:"npc_id"`
-	Role            string `json:"role"`
+	NPCID            string `json:"npc_id"`
+	Role             string `json:"role"`
 	InteractionNotes string `json:"interaction_notes"`
 }
 
@@ -62,18 +62,18 @@ type Treasure struct {
 type DMSidebar struct {
 	Title     string `json:"title"`
 	Content   string `json:"content"`
-	Type      string `json:"type"` // running, combat, roleplay, puzzle
+	Type      string `json:"type"`      // running, combat, roleplay, puzzle
 	Placement string `json:"placement"` // After area description, Before encounter
 }
 
 // MapReference represents a map reference.
 type MapReference struct {
-	Filename  string `json:"filename"`
-	Alt       string `json:"alt"`
-	IsDMOnly  bool   `json:"is_dm_only"`
+	Filename string `json:"filename"`
+	Alt      string `json:"alt"`
+	IsDMOnly bool   `json:"is_dm_only"`
 }
 
-// Validate checks Area validity according to WotC format.
+// Validate checks Area validity according to SRD format.
 func (a *Area) Validate() error {
 	if a.ID == "" {
 		return errors.New("id is required")

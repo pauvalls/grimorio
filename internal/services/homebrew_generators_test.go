@@ -14,6 +14,8 @@ import (
 	"github.com/pauvalls/grimorio/internal/rules5e"
 )
 
+var testProtectedTerms = compliance.ProtectedTerms()
+
 func assertNoComplianceViolations(t *testing.T, label, text string) {
 	t.Helper()
 	for _, v := range compliance.ScanText(text) {
@@ -147,7 +149,7 @@ func TestHomebrewCreatureGeneration(t *testing.T) {
 	if _, err := hb.GenerateCreature(campaign, CreatureGenOptions{Name: first.Name, CR: 1}); err == nil {
 		t.Fatalf("expected duplicate creature error for %q", first.Name)
 	}
-	if _, err := hb.GenerateCreature(campaign, CreatureGenOptions{Name: "Beholder", CR: 1}); err == nil || !strings.Contains(err.Error(), "invalid homebrew name") {
+	if _, err := hb.GenerateCreature(campaign, CreatureGenOptions{Name: testProtectedTerms[0].Term, CR: 1}); err == nil || !strings.Contains(err.Error(), "invalid homebrew name") {
 		t.Fatalf("expected compliance name error, got %v", err)
 	}
 	if _, err := hb.GenerateCreature(campaign, CreatureGenOptions{Type: "monster", CR: 1}); err == nil {
@@ -292,8 +294,8 @@ func TestHomebrewWeaponGeneration(t *testing.T) {
 			t.Fatalf("expected error for %+v", opts)
 		}
 	}
-	if _, err := hb.GenerateWeapon(campaign, WeaponGenOptions{Name: "Beholder Blade"}); err == nil || !strings.Contains(err.Error(), "invalid homebrew name") {
-		t.Fatalf("expected compliance rejection for Beholder Blade, got %v", err)
+	if _, err := hb.GenerateWeapon(campaign, WeaponGenOptions{Name: testProtectedTerms[0].Term + " Blade"}); err == nil || !strings.Contains(err.Error(), "invalid homebrew name") {
+		t.Fatalf("expected compliance rejection for protected weapon name, got %v", err)
 	}
 	if _, err := hb.GenerateWeapon(campaign, WeaponGenOptions{Name: w1.Name}); err == nil {
 		t.Fatalf("expected duplicate weapon error for %q", w1.Name)
@@ -404,8 +406,8 @@ func TestHomebrewBackgroundGeneration(t *testing.T) {
 			t.Fatalf("expected error for %+v", opts)
 		}
 	}
-	if _, err := hb.GenerateBackground(campaign, BackgroundGenOptions{Name: "Beholder"}); err == nil || !strings.Contains(err.Error(), "invalid homebrew name") {
-		t.Fatalf("expected compliance rejection for Beholder, got %v", err)
+	if _, err := hb.GenerateBackground(campaign, BackgroundGenOptions{Name: testProtectedTerms[0].Term}); err == nil || !strings.Contains(err.Error(), "invalid homebrew name") {
+		t.Fatalf("expected compliance rejection for protected background name, got %v", err)
 	}
 
 	fresh := NewHomebrewService(dir, dice.NewSeeded(1))
@@ -465,12 +467,16 @@ func TestHomebrewValidationComplianceAndProvenance(t *testing.T) {
 		}
 	}
 
-	// Plant protected terms in persisted content and ensure Validate flags them.
+	// Plant protected terms from the compliance blocklist and ensure Validate flags them.
+	terms := compliance.ProtectedTerms()
+	if len(terms) < 3 {
+		t.Fatal("compliance blocklist too small for test")
+	}
 	creatures, err := hb.loadCreatures(campaign)
 	if err != nil || len(creatures) != 1 {
 		t.Fatalf("load creatures: %v (%d)", err, len(creatures))
 	}
-	creatures[0].Description += " It guards the lair of a beholder."
+	creatures[0].Description += " It guards the lair of a " + terms[0].Term + "."
 	if err := hb.saveCreatures(campaign, creatures); err != nil {
 		t.Fatal(err)
 	}
@@ -478,7 +484,7 @@ func TestHomebrewValidationComplianceAndProvenance(t *testing.T) {
 	if err != nil || len(weapons) != 1 {
 		t.Fatalf("load weapons: %v (%d)", err, len(weapons))
 	}
-	weapons[0].Description += " Forged from a mind flayer's old gear."
+	weapons[0].Description += " Forged from a " + terms[1].Term + "'s old gear."
 	if err := hb.saveWeapons(campaign, weapons); err != nil {
 		t.Fatal(err)
 	}
@@ -486,7 +492,7 @@ func TestHomebrewValidationComplianceAndProvenance(t *testing.T) {
 	if err != nil || len(backgrounds) != 1 {
 		t.Fatalf("load backgrounds: %v (%d)", err, len(backgrounds))
 	}
-	backgrounds[0].Description += " Once trained in Waterdeep."
+	backgrounds[0].Description += " Once trained in " + terms[2].Term + "."
 	if err := hb.saveBackgrounds(campaign, backgrounds); err != nil {
 		t.Fatal(err)
 	}
@@ -499,8 +505,8 @@ func TestHomebrewValidationComplianceAndProvenance(t *testing.T) {
 	}
 	issues, _ = res["issues"].([]string)
 	joined := strings.ToLower(strings.Join(issues, "\n"))
-	for _, want := range []string{"beholder", "mind flayer", "waterdeep", "compliance", "creature", "weapon", "background"} {
-		if !strings.Contains(joined, want) {
+	for _, want := range []string{terms[0].Term, terms[1].Term, terms[2].Term, "compliance", "creature", "weapon", "background"} {
+		if !strings.Contains(joined, strings.ToLower(want)) {
 			t.Fatalf("validation issues missing %q: %s", want, joined)
 		}
 	}
@@ -523,7 +529,7 @@ func TestHomebrewSpellAndClassCompliance(t *testing.T) {
 	if _, err := hb.GenerateSpell(campaign, SpellGenOptions{Name: "Fireball", Level: 3, School: "Evocation"}); err == nil {
 		t.Fatal("expected SRD spell collision error")
 	}
-	if _, err := hb.GenerateSpell(campaign, SpellGenOptions{Name: "Tasha Bolt", Level: 1, School: "Evocation"}); err == nil || !strings.Contains(err.Error(), "invalid homebrew name") {
+	if _, err := hb.GenerateSpell(campaign, SpellGenOptions{Name: compliance.ProtectedTerms()[0].Term + " Bolt", Level: 1, School: "Evocation"}); err == nil || !strings.Contains(err.Error(), "invalid homebrew name") {
 		t.Fatalf("expected spell name compliance error, got %v", err)
 	}
 	if _, err := hb.GenerateSpell(campaign, SpellGenOptions{Name: "Ember Lance", Level: 1, School: "Evocation"}); err == nil {

@@ -17,20 +17,20 @@ const (
 
 // Tactics represents tactical behavior for a monster in combat.
 type Tactics struct {
-	MonsterID          string              `json:"monster_id"`
-	EncounterID        string              `json:"encounter_id"`
-	IntelligenceTier   IntelligenceTier    `json:"intelligence_tier"`
-	OpeningMove        string              `json:"opening_move"`
-	TargetPriority     []TargetPriority    `json:"target_priority"`
-	AbilityUsage       []AbilityTactic     `json:"ability_usage"`
-	RetreatConditions  []RetreatCondition  `json:"retreat_conditions"`
+	MonsterID            string                `json:"monster_id"`
+	EncounterID          string                `json:"encounter_id"`
+	IntelligenceTier     IntelligenceTier      `json:"intelligence_tier"`
+	OpeningMove          string                `json:"opening_move"`
+	TargetPriority       []TargetPriority      `json:"target_priority"`
+	AbilityUsage         []AbilityTactic       `json:"ability_usage"`
+	RetreatConditions    []RetreatCondition    `json:"retreat_conditions"`
 	EnvironmentalTactics []EnvironmentalTactic `json:"environmental_tactics"`
-	PackBehavior       *PackTactic         `json:"pack_behavior,omitempty"`
+	PackBehavior         *PackTactic           `json:"pack_behavior,omitempty"`
 }
 
 // TargetPriority defines targeting preference for monsters.
 type TargetPriority struct {
-	Priority   int    `json:"priority"` // 1 = highest
+	Priority   int    `json:"priority"`    // 1 = highest
 	TargetType string `json:"target_type"` // squishy, threat, healer, tank, nearest
 	Reasoning  string `json:"reasoning"`
 }
@@ -58,12 +58,12 @@ type EnvironmentalTactic struct {
 
 // PackTactic defines pack behavior for social monsters.
 type PackTactic struct {
-	Type             string `json:"type"` // pack_tactics, swarm, coordinated
-	Description      string `json:"description"`
+	Type              string `json:"type"` // pack_tactics, swarm, coordinated
+	Description       string `json:"description"`
 	BonusWhenAdjacent string `json:"bonus_when_adjacent,omitempty"`
 }
 
-// Validate checks tactics completeness according to WotC standards.
+// Validate checks tactics completeness according to SRD standards.
 func (t *Tactics) Validate() error {
 	if t.MonsterID == "" {
 		return errors.New("monster_id is required")

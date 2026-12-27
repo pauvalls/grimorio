@@ -28,7 +28,7 @@ Grimorio provides multiple ways to create characters for your campaign:
 ### Generate a Character
 
 ```bash
-/grimorio generate_character campaign="sunken-city" name="Raika" race="elf" class="druid" level=4 background="noble"
+/grimorio generate_character campaign="sunken-city" name="Raika" race="elf" class="druid" level=4 background="sage"
 ```
 
 ### List All Characters
@@ -60,9 +60,6 @@ Grimorio provides multiple ways to create characters for your campaign:
 | Gnome | Intelligent, inventive |
 | Tiefling | Infernal heritage, charismatic |
 | Dragonborn | Draconic ancestry, powerful |
-| Goblin | Small, cunning |
-| Firbolg | Giant-kin, nature-connected |
-| Gith | Otherworldly, disciplined |
 
 ### Classes
 
@@ -87,17 +84,9 @@ Grimorio provides multiple ways to create characters for your campaign:
 |------------|-------------|
 | Acolyte | Religious servant |
 | Criminal | Outlaw, thief |
-| Noble | Aristocrat, high-born |
 | Sage | Scholar, researcher |
 | Soldier | Military veteran |
-| Guild Artisan | Skilled craftsman |
-| Sailor | Sea-faring |
-| Hermit | Reclusive, spiritual |
-| Charlatan | Deceiver, trickster |
-| Folk Hero | Common champion |
-| Entertainer | Performer, actor |
-| Gladiator | Arena fighter |
-| Mercenary | Hired sword |
+| Custom | Original background (via `generate_background`) |
 | Pirate | Sea raider |
 
 ---
@@ -122,13 +111,13 @@ Pre-generated characters come with:
 ### Basic Generation
 
 ```bash
-/grimorio generate_character campaign="sunken-city" name="Samuel" race="human" class="wizard" level=4 background="noble" alignment="LN"
+/grimorio generate_character campaign="sunken-city" name="Samuel" race="human" class="wizard" level=4 background="sage" alignment="LN"
 ```
 
 ### With Custom Options
 
 ```bash
-/grimorio generate_character campaign="sunken-city" name="Samuel" race="human" class="wizard" level=4 background="noble" alignment="LN" backstory_depth="detailed" include_spells=true include_secrets=true
+/grimorio generate_character campaign="sunken-city" name="Samuel" race="human" class="wizard" level=4 background="sage" alignment="LN" backstory_depth="detailed" include_spells=true include_secrets=true
 ```
 
 **Options:**
@@ -163,13 +152,13 @@ This adapts:
 
 **Generated adaptations:**
 
-- **Raika (Druid, Noble from tribal village):**
+- **Raika (Druid, Sage from a tribal village):**
   - Advantage on Etiquette checks
   - Disadvantage on Common language interactions
   - Hook: Recognizes tribal symbols in university decorations
 
 - **Samuel (Wizard, Aristocrat):**
-  - Advantage on Arcana and Noble knowledge
+  - Advantage on Arcana and Sage knowledge
   - Disadvantage on Performance (stage fright)
   - Hook: Knows the dean personally
 
@@ -224,10 +213,11 @@ ls ~/campaigns/sunken-city/characters/
 
 ### "Need more diverse races"
 
-Grimorio supports goblins, firbolg, gith, and more:
+Grimorio supports the SRD races (human, elf, drow, dwarf, halfling, half-elf,
+half-orc, gnome, tiefling and dragonborn):
 
 ```bash
-/grimorio generate_character campaign="sunken-city" name="Grok" race="goblin" class="rogue"
+/grimorio generate_character campaign="sunken-city" name="Raika" race="elf" class="rogue"
 ```
 
 ### "Want custom backgrounds"
@@ -268,7 +258,7 @@ Grimorio proporciona múltiples formas de crear personajes para tu campaña:
 ### Generar un Personaje
 
 ```bash
-/grimorio generate_character campaign="ciudad-hundida" name="Raika" race="elfo" class="druida" level=4 background="noble"
+/grimorio generate_character campaign="ciudad-hundida" name="Raika" race="elfo" class="druida" level=4 background="sage"
 ```
 
 ### Listar Todos los Personajes
@@ -301,9 +291,6 @@ Grimorio proporciona múltiples formas de crear personajes para tu campaña:
 | Gnomo | Inteligente, inventivo |
 | Tiefling | Herencia infernal, carismático |
 | Draconido | Ancestro dracónico, poderoso |
-| Trasgo (Goblin) | Pequeño, astuto |
-| Firbolg | Gigante, conectado con naturaleza |
-| Gith | Extraterrenal, disciplinado |
 
 ### Clases
 
@@ -326,20 +313,11 @@ Grimorio proporciona múltiples formas de crear personajes para tu campaña:
 
 | Trasfondo | Descripción |
 |------------|-------------|
-| Acolito | Sirviente religioso |
+| Acólito | Sirviente religioso |
 | Criminal | Forajido, ladrón |
-| Noble | Aristócrata, nacido alto |
 | Sabio | Erudito, investigador |
 | Soldado | Veterano militar |
-| Artesano | Artesano experto |
-| Marinero | Navegante marino |
-| Ermitaño | Reclusivo, espiritual |
-| Charlatán | Engañador, tramposo |
-| Héroe del Pueblo | Campeón común |
-| Animador | Ejecutante, actor |
-| Gladiador | Luchador de arena |
-| Mercenario | Espada alquilada |
-| Pirata | Asaltante marino |
+| Personalizado | Trasfondo original (vía `generate_background`) |
 
 ---
 
@@ -363,13 +341,13 @@ Los personajes pre-generados incluyen:
 ### Generación Básica
 
 ```bash
-/grimorio generate_character campaign="ciudad-hundida" name="Samuel" race="humano" class="mago" level=4 background="noble" alignment="LN"
+/grimorio generate_character campaign="ciudad-hundida" name="Samuel" race="humano" class="mago" level=4 background="sage" alignment="LN"
 ```
 
 ### Con Opciones Personalizadas
 
 ```bash
-/grimorio generate_character campaign="ciudad-hundida" name="Samuel" race="humano" class="mago" level=4 background="noble" alignment="LN" backstory_depth="detailed" include_spells=true include_secrets=true
+/grimorio generate_character campaign="ciudad-hundida" name="Samuel" race="humano" class="mago" level=4 background="sage" alignment="LN" backstory_depth="detailed" include_spells=true include_secrets=true
 ```
 
 **Opciones:**
@@ -404,13 +382,13 @@ Esto adapta:
 
 **Adaptaciones generadas:**
 
-- **Raika (Druida, Noble de aldea tribal):**
+- **Raika (Druida, Sabia de aldea tribal):**
   - Ventaja en pruebas de Etiqueta
   - Desventaja en interacciones en Común
   - Gancho: Reconoce símbolos tribales en decoraciones de universidad
 
 - **Samuel (Mago, Aristócrata):**
-  - Ventaja en Arcanos y conocimiento Noble
+  - Ventaja en Arcanos y conocimiento de Sabio
   - Desventaja en Actuación (miedo escénico)
   - Gancho: Conoce al decano personalmente
 
@@ -465,10 +443,11 @@ ls ~/campaigns/ciudad-hundida/characters/
 
 ### "Necesito razas más diversas"
 
-Grimorio soporta goblins, firbolg, gith, y más:
+Grimorio soporta las razas del SRD (humano, elfo, drow, enano, mediano,
+semielfo, semiorco, gnomo, tiefling y draconido):
 
 ```bash
-/grimorio generate_character campaign="ciudad-hundida" name="Grok" race="trasgo" class="picaro"
+/grimorio generate_character campaign="ciudad-hundida" name="Raika" race="elfo" class="picaro"
 ```
 
 ### "Quiero trasfondos personalizados"

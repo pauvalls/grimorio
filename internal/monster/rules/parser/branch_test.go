@@ -53,7 +53,7 @@ func TestParseStatBlock_FlyWithBurrow(t *testing.T) {
 
 func TestParseStatBlock_FlyWithHover(t *testing.T) {
 	t.Parallel()
-	src := `## Beholder
+	src := `## Hollow Watcher
 
 *Large aberration, lawful evil*
 

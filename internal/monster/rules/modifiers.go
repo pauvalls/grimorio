@@ -3,7 +3,7 @@ package rules
 import "math"
 
 // HPMultiplierForResistances returns the HP multiplier applied when a
-// creature has damage resistances, per the Effective HP table (DMG p. 278).
+// creature has damage resistances, per the Effective HP table (Grimorio design table).
 //
 //   - CR 1-4   → 2
 //   - CR 5-10  → 1.5
@@ -14,7 +14,7 @@ func HPMultiplierForResistances(cr float64) float64 {
 }
 
 // HPMultiplierForImmunities returns the HP multiplier applied when a
-// creature has damage immunities, per the Effective HP table (DMG p. 278).
+// creature has damage immunities, per the Effective HP table (Grimorio design table).
 //
 //   - CR 1-4   → 2
 //   - CR 5-10  → 2
@@ -25,7 +25,7 @@ func HPMultiplierForImmunities(cr float64) float64 {
 }
 
 // EffectiveHP applies the resistance/immunity multipliers to a base HP
-// value, per the Effective HP table (DMG p. 278). The multipliers stack
+// value, per the Effective HP table (Grimorio design table). The multipliers stack
 // additively (resistances + immunities), then are applied to base HP and
 // rounded.
 func EffectiveHP(cr float64, hp int, hasResistances, hasImmunities bool) int {
@@ -46,7 +46,7 @@ func EffectiveHP(cr float64, hp int, hasResistances, hasImmunities bool) int {
 }
 
 // IsFlyingRangedUnderCR10 returns true when the monster can fly AND deal
-// damage at range AND its CR is ≤ 10 (DMG p. 280).
+// damage at range AND its CR is ≤ 10 (Grimorio design table).
 func IsFlyingRangedUnderCR10(m *Monster) bool {
 	if m == nil {
 		return false
@@ -62,7 +62,7 @@ func IsFlyingRangedUnderCR10(m *Monster) bool {
 }
 
 // FlyingBonusAC returns +2 if the monster qualifies for the flying AC
-// bonus (DMG p. 280), otherwise 0.
+// bonus (Grimorio design table), otherwise 0.
 func FlyingBonusAC(m *Monster) int {
 	if IsFlyingRangedUnderCR10(m) {
 		return 2
@@ -113,7 +113,7 @@ func containsWord(haystack, needle string) bool {
 
 // STBonusACAdj returns the effective AC adjustment for the number of ST
 // proficiencies the monster has, per the Saving Throw Bonuses table
-// (DMG p. 280).
+// (Grimorio design table).
 //
 //   - 0..2 bonuses → +0
 //   - 3..4 bonuses → +2

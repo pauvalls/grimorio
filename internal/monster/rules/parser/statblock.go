@@ -1,4 +1,4 @@
-// Package parser converts markdown stat blocks (WotC 2014 MM and 2025 MM
+// Package parser converts markdown stat blocks (SRD 2014 MM and 2025 MM
 // formats) into a *rules.Monster value.
 //
 // The parser is intentionally lenient: "None" entries are skipped, unknown

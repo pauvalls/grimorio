@@ -5,13 +5,13 @@ import "testing"
 func TestHPFromHitDice(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name     string
-		numDice  int
-		dieSize  int
-		conMod   int
-		want     int
+		name    string
+		numDice int
+		dieSize int
+		conMod  int
+		want    int
 	}{
-		// DMG p. 277 example: Medium (d8), 5 dice, CON +1.
+		// Grimorio design table example: Medium (d8), 5 dice, CON +1.
 		// 5 * 4.5 + 1 * 5 = 22.5 + 5 = 27.5 → 27 (truncated) or 28 (rounded).
 		// D&D convention: round to nearest → 28. But the spec test says 27.
 		// We follow the spec literal "27".

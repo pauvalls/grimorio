@@ -12,12 +12,12 @@ import (
 
 // EntityParser extracts structured entities (NPCs, Monsters, Factions) from markdown content
 type EntityParser struct {
-	npcHeadingRegex    *regexp.Regexp
-	npcListItemRegex   *regexp.Regexp
-	factionRegex       *regexp.Regexp
+	npcHeadingRegex     *regexp.Regexp
+	npcListItemRegex    *regexp.Regexp
+	factionRegex        *regexp.Regexp
 	monsterHeadingRegex *regexp.Regexp
-	crRegex            *regexp.Regexp
-	statRegex          *regexp.Regexp
+	crRegex             *regexp.Regexp
+	statRegex           *regexp.Regexp
 }
 
 // NewEntityParser creates a new entity parser with pre-compiled regex patterns
@@ -85,7 +85,7 @@ func (p *EntityParser) ParseNPCs(content string, campaignID string) (*ParseResul
 		// Check for NPC/Monster heading (## or ###)
 		if matches := p.npcHeadingRegex.FindStringSubmatch(trimmed); matches != nil {
 			name := strings.TrimSpace(matches[1])
-			
+
 			// Skip generic section headers
 			lower := strings.ToLower(name)
 			if strings.Contains(lower, "npc") || strings.Contains(lower, "personaje") ||
@@ -188,7 +188,7 @@ func (p *EntityParser) ParseMonsters(content string, campaignID string) ([]domai
 		// Check for monster heading (# or ##)
 		if matches := p.monsterHeadingRegex.FindStringSubmatch(trimmed); matches != nil {
 			name := strings.TrimSpace(matches[1])
-			
+
 			// Skip generic section headers
 			lower := strings.ToLower(name)
 			if strings.Contains(lower, "traits") || strings.Contains(lower, "actions") ||
@@ -253,13 +253,13 @@ func (p *EntityParser) ParseMonsters(content string, campaignID string) ([]domai
 // parseNPCField extracts NPC information from key-value pairs
 func (p *EntityParser) parseNPCField(npc *domain.NPC, key, value string) {
 	keyLower := strings.ToLower(key)
-	
+
 	switch {
 	case strings.Contains(keyLower, "ubicación") || strings.Contains(keyLower, "location"):
 		// Store location in description for now
 		npc.Description = value
 	case strings.Contains(keyLower, "rol") || strings.Contains(keyLower, "role") ||
-		 strings.Contains(keyLower, "alineamiento") || strings.Contains(keyLower, "alignment"):
+		strings.Contains(keyLower, "alineamiento") || strings.Contains(keyLower, "alignment"):
 		npc.Role = value
 	case strings.Contains(keyLower, "facción") || strings.Contains(keyLower, "faction"):
 		npc.Faction = value
@@ -274,13 +274,13 @@ func (p *EntityParser) parseNPCField(npc *domain.NPC, key, value string) {
 // parseFactionField extracts Faction information from key-value pairs
 func (p *EntityParser) parseFactionField(faction *domain.Faction, key, value string) {
 	keyLower := strings.ToLower(key)
-	
+
 	switch {
 	case strings.Contains(keyLower, "líder") || strings.Contains(keyLower, "leader"):
 		// Store leader in description
 		faction.Description = fmt.Sprintf("Líder: %s", value)
 	case strings.Contains(keyLower, "objetivo") || strings.Contains(keyLower, "goal") ||
-		 strings.Contains(keyLower, "propósito") || strings.Contains(keyLower, "purpose"):
+		strings.Contains(keyLower, "propósito") || strings.Contains(keyLower, "purpose"):
 		if faction.Description != "" {
 			faction.Description += ". " + value
 		} else {
@@ -395,7 +395,7 @@ func (p *EntityParser) ParseEncounters(content string, campaignID string) ([]dom
 		// Parse encounter details
 		if currentEncounter != nil {
 			lower := strings.ToLower(trimmed)
-			
+
 			// Parse difficulty
 			if strings.Contains(lower, "dificultad") || strings.Contains(lower, "difficulty") {
 				if strings.Contains(lower, "easy") || strings.Contains(lower, "fácil") {
@@ -615,62 +615,62 @@ func (p *EntityParser) ParseChapter(content, campaignID string, chapterNum int) 
 					}
 				}
 
-			// Parse monsters from inline format: "3x Cenizo, 1x Seguidor"
-			if strings.Contains(lower, "monstruos") || strings.Contains(lower, "monsters") ||
-				strings.Contains(lower, "criaturas") || strings.Contains(lower, "creatures") {
-				parts := strings.SplitN(trimmed, ":", 2)
-				if len(parts) == 2 {
-					monsterStr := strings.TrimSpace(parts[1])
-					monsterStr = strings.TrimPrefix(monsterStr, "**")
-					monsterStr = strings.TrimSuffix(monsterStr, "**")
-					monsterStr = strings.TrimSpace(monsterStr)
-					if monsterStr != "" {
-						monsterParts := strings.Split(monsterStr, ",")
-						for _, mp := range monsterParts {
-							mp = strings.TrimSpace(mp)
-							if mp == "" {
-								continue
-							}
-							matches := regexp.MustCompile(`(\d+)?\s*x?\s*(.+)`).FindStringSubmatch(mp)
-							if len(matches) > 2 {
-								qty := 1
-								if matches[1] != "" {
-									qty = parseInt(matches[1])
+				// Parse monsters from inline format: "3x Cenizo, 1x Seguidor"
+				if strings.Contains(lower, "monstruos") || strings.Contains(lower, "monsters") ||
+					strings.Contains(lower, "criaturas") || strings.Contains(lower, "creatures") {
+					parts := strings.SplitN(trimmed, ":", 2)
+					if len(parts) == 2 {
+						monsterStr := strings.TrimSpace(parts[1])
+						monsterStr = strings.TrimPrefix(monsterStr, "**")
+						monsterStr = strings.TrimSuffix(monsterStr, "**")
+						monsterStr = strings.TrimSpace(monsterStr)
+						if monsterStr != "" {
+							monsterParts := strings.Split(monsterStr, ",")
+							for _, mp := range monsterParts {
+								mp = strings.TrimSpace(mp)
+								if mp == "" {
+									continue
 								}
-								name := strings.TrimSpace(matches[2])
-								currentEncounter.Monsters = append(currentEncounter.Monsters, domain.MonsterRef{
-									Name:     name,
-									Quantity: qty,
-								})
+								matches := regexp.MustCompile(`(\d+)?\s*x?\s*(.+)`).FindStringSubmatch(mp)
+								if len(matches) > 2 {
+									qty := 1
+									if matches[1] != "" {
+										qty = parseInt(matches[1])
+									}
+									name := strings.TrimSpace(matches[2])
+									currentEncounter.Monsters = append(currentEncounter.Monsters, domain.MonsterRef{
+										Name:     name,
+										Quantity: qty,
+									})
+								}
 							}
 						}
 					}
 				}
-			}
 
-			// Parse monsters from list items (e.g., "- 3x Bandido")
-			if currentEncounter != nil && (strings.HasPrefix(trimmed, "- ") || strings.HasPrefix(trimmed, "* ")) {
-				listItem := strings.TrimPrefix(trimmed, "- ")
-				listItem = strings.TrimPrefix(listItem, "* ")
-				listItem = strings.TrimSpace(listItem)
-				// Check if it looks like a monster quantity reference
-				matches := regexp.MustCompile(`^(\d+)?\s*x?\s*(.+)`).FindStringSubmatch(listItem)
-				if len(matches) > 2 {
-					potentialName := strings.TrimSpace(matches[2])
-					// Heuristic: if the line is short and doesn't look like a reward or property
-					if potentialName != "" && !strings.Contains(strings.ToLower(potentialName), "xp") &&
-						!strings.Contains(strings.ToLower(potentialName), "gold") {
-						qty := 1
-						if matches[1] != "" {
-							qty = parseInt(matches[1])
+				// Parse monsters from list items (e.g., "- 3x Bandido")
+				if currentEncounter != nil && (strings.HasPrefix(trimmed, "- ") || strings.HasPrefix(trimmed, "* ")) {
+					listItem := strings.TrimPrefix(trimmed, "- ")
+					listItem = strings.TrimPrefix(listItem, "* ")
+					listItem = strings.TrimSpace(listItem)
+					// Check if it looks like a monster quantity reference
+					matches := regexp.MustCompile(`^(\d+)?\s*x?\s*(.+)`).FindStringSubmatch(listItem)
+					if len(matches) > 2 {
+						potentialName := strings.TrimSpace(matches[2])
+						// Heuristic: if the line is short and doesn't look like a reward or property
+						if potentialName != "" && !strings.Contains(strings.ToLower(potentialName), "xp") &&
+							!strings.Contains(strings.ToLower(potentialName), "gold") {
+							qty := 1
+							if matches[1] != "" {
+								qty = parseInt(matches[1])
+							}
+							currentEncounter.Monsters = append(currentEncounter.Monsters, domain.MonsterRef{
+								Name:     potentialName,
+								Quantity: qty,
+							})
 						}
-						currentEncounter.Monsters = append(currentEncounter.Monsters, domain.MonsterRef{
-							Name:     potentialName,
-							Quantity: qty,
-						})
 					}
 				}
-			}
 
 				// Parse rewards
 				if strings.Contains(lower, "recompensa") || strings.Contains(lower, "reward") ||
@@ -734,14 +734,14 @@ func (p *EntityParser) ParseChapter(content, campaignID string, chapterNum int) 
 					}
 				}
 
-			// Parse role from italic line into description, keep Role as chapter-inline
-			if strings.HasPrefix(trimmed, "*") && strings.HasSuffix(trimmed, "*") {
-				role := strings.Trim(trimmed, "*")
-				if currentNPC.Description != "" {
-					currentNPC.Description += " "
+				// Parse role from italic line into description, keep Role as chapter-inline
+				if strings.HasPrefix(trimmed, "*") && strings.HasSuffix(trimmed, "*") {
+					role := strings.Trim(trimmed, "*")
+					if currentNPC.Description != "" {
+						currentNPC.Description += " "
+					}
+					currentNPC.Description += role
 				}
-				currentNPC.Description += role
-			}
 
 				// Accumulate description
 				if !strings.HasPrefix(trimmed, "*") && !strings.HasPrefix(trimmed, "-") && !strings.HasPrefix(trimmed, "#") {
@@ -787,7 +787,7 @@ func (p *EntityParser) ParseChapter(content, campaignID string, chapterNum int) 
 	return result, nil
 }
 
-// ParseAreas extracts areas from markdown content (WotC format)
+// ParseAreas extracts areas from markdown content (SRD format)
 // Expected format:
 // ### Área 1: Puerta del Norte
 // **Número de Área:** 1
@@ -832,7 +832,7 @@ func (p *EntityParser) ParseAreas(content string, campaignID string, chapterID s
 		// Parse area details
 		if currentArea != nil {
 			lower := strings.ToLower(trimmed)
-			
+
 			// Parse summary
 			if strings.Contains(lower, "resumen") || strings.Contains(lower, "summary") {
 				parts := strings.SplitN(trimmed, ":", 2)

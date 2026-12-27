@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
+	"strings"
 	"time"
 
 	"github.com/pauvalls/grimorio/internal/domain"
+	"github.com/pauvalls/grimorio/internal/rules5e"
 )
 
-// TreasureService generates SRD-compliant treasure.
+// TreasureService generates original treasure using the embedded SRD catalog.
 type TreasureService struct {
 	rng *rand.Rand
 }
@@ -192,10 +194,10 @@ func (s *TreasureService) rollArtAndGems(tier int) ([]domain.ArtObject, []domain
 func (s *TreasureService) rollArtObjects(count, value int) []domain.ArtObject {
 	var result []domain.ArtObject
 	descriptions := []string{
-		"Silver ewer", "Carved bone statuette", "Small gold bracelet",
-		"Cloth-of-gold vestments", "Black velvet mask", "Copper chalice",
-		"Engraved copper ring", "Embroidered silk handkerchief",
-		"Gold locket with a painted portrait", "Carved ivory statuette",
+		"Enameled copper brooch", "Polished jade figurine", "Woven tapestry fragment",
+		"Sapphire-studded comb", "Carved oak music box", "Silver-chased goblet",
+		"Gilded wooden mask", "Pearl-inlaid dagger sheath", "Painted porcelain vase",
+		"Bronze astrolabe", "Velvet-lined jewelry case", "Ivory compass rose",
 	}
 	for i := 0; i < count; i++ {
 		desc := descriptions[s.rng.Intn(len(descriptions))]
@@ -207,12 +209,10 @@ func (s *TreasureService) rollArtObjects(count, value int) []domain.ArtObject {
 func (s *TreasureService) rollGems(count, value int) []domain.Gem {
 	var result []domain.Gem
 	descriptions := []string{
-		"Azurite", "Banded agate", "Blue quartz", "Eye agate", "Hematite",
-		"Malachite", "Moss agate", "Obsidian", "Rhodochrosite", "Tiger eye",
-		"Bloodstone", "Carnelian", "Chalcedony", "Chrysoprase", "Citrine",
-		"Jasper", "Moonstone", "Onyx", "Quartz", "Sardonyx",
-		"Alexandrite", "Aquamarine", "Black pearl", "Blue spinel", "Peridot",
-		"Topaz", "Emerald", "Ruby", "Sapphire", "Diamond",
+		"Turquoise", "Jasper", "Amber", "Jade", "Garnet", "Opal", "Amethyst",
+		"Citrine", "Peridot", "Topaz", "Spinel", "Aquamarine", "Tourmaline",
+		"Zircon", "Moonstone", "Onyx", "Coral", "Lapis lazuli", "Malachite",
+		"Emerald", "Ruby", "Sapphire", "Diamond", "Pearl",
 	}
 	for i := 0; i < count; i++ {
 		desc := descriptions[s.rng.Intn(len(descriptions))]
@@ -261,62 +261,17 @@ func (s *TreasureService) generateMagicItemsByRarity(rarity domain.MagicItemRari
 }
 
 func magicItemTableByRarity(rarity domain.MagicItemRarity) []domain.MagicItemRoll {
-	switch rarity {
-	case domain.RarityCommon:
-		return []domain.MagicItemRoll{
-			{Name: "Potion of Healing", Rarity: domain.RarityCommon},
-			{Name: "Potion of Climbing", Rarity: domain.RarityCommon},
-			{Name: "Potion of Water Breathing", Rarity: domain.RarityCommon},
-			{Name: "Spell Scroll (Cantrip)", Rarity: domain.RarityCommon},
-			{Name: "Spell Scroll (1st Level)", Rarity: domain.RarityCommon},
-			{Name: "Potion of Resistance", Rarity: domain.RarityCommon},
-		}
-	case domain.RarityUncommon:
-		return []domain.MagicItemRoll{
-			{Name: "Bag of Holding", Rarity: domain.RarityUncommon},
-			{Name: "Cloak of Protection", Rarity: domain.RarityUncommon},
-			{Name: "Gauntlets of Ogre Power", Rarity: domain.RarityUncommon},
-			{Name: "Potion of Greater Healing", Rarity: domain.RarityUncommon},
-			{Name: "Ring of Swimming", Rarity: domain.RarityUncommon},
-			{Name: "Spell Scroll (2nd Level)", Rarity: domain.RarityUncommon},
-			{Name: "Spell Scroll (3rd Level)", Rarity: domain.RarityUncommon},
-			{Name: "Wand of Magic Missiles", Rarity: domain.RarityUncommon},
-		}
-	case domain.RarityRare:
-		return []domain.MagicItemRoll{
-			{Name: "Amulet of Health", Rarity: domain.RarityRare},
-			{Name: "Boots of Speed", Rarity: domain.RarityRare},
-			{Name: "Bracers of Defense", Rarity: domain.RarityRare},
-			{Name: "Flame Tongue", Rarity: domain.RarityRare},
-			{Name: "Potion of Superior Healing", Rarity: domain.RarityRare},
-			{Name: "Spell Scroll (4th Level)", Rarity: domain.RarityRare},
-			{Name: "Spell Scroll (5th Level)", Rarity: domain.RarityRare},
-			{Name: "Wand of Lightning Bolts", Rarity: domain.RarityRare},
-		}
-	case domain.RarityVeryRare:
-		return []domain.MagicItemRoll{
-			{Name: "Animated Shield", Rarity: domain.RarityVeryRare},
-			{Name: "Belt of Giant Strength (Fire)", Rarity: domain.RarityVeryRare},
-			{Name: "Cloak of Displacement", Rarity: domain.RarityVeryRare},
-			{Name: "Potion of Supreme Healing", Rarity: domain.RarityVeryRare},
-			{Name: "Ring of Regeneration", Rarity: domain.RarityVeryRare},
-			{Name: "Spell Scroll (6th Level)", Rarity: domain.RarityVeryRare},
-			{Name: "Spell Scroll (7th Level)", Rarity: domain.RarityVeryRare},
-			{Name: "Wand of Polymorph", Rarity: domain.RarityVeryRare},
-		}
-	case domain.RarityLegendary:
-		return []domain.MagicItemRoll{
-			{Name: "Apparatus of Kwalish", Rarity: domain.RarityLegendary},
-			{Name: "Armor of Invulnerability", Rarity: domain.RarityLegendary},
-			{Name: "Belt of Giant Strength (Storm)", Rarity: domain.RarityLegendary},
-			{Name: "Cloak of Invisibility", Rarity: domain.RarityLegendary},
-			{Name: "Crystal Ball", Rarity: domain.RarityLegendary},
-			{Name: "Ring of Djinni Summoning", Rarity: domain.RarityLegendary},
-			{Name: "Ring of Invisibility", Rarity: domain.RarityLegendary},
-			{Name: "Staff of the Magi", Rarity: domain.RarityLegendary},
-			{Name: "Sword of Sharpness", Rarity: domain.RarityLegendary},
-			{Name: "Vorpal Sword", Rarity: domain.RarityLegendary},
+	want := strings.ReplaceAll(string(rarity), "_", " ")
+	var result []domain.MagicItemRoll
+	for _, item := range rules5e.MagicItems() {
+		if strings.EqualFold(strings.TrimSpace(item.Rarity), want) {
+			result = append(result, domain.MagicItemRoll{Name: item.Name, Rarity: rarity})
 		}
 	}
-	return nil
+	if len(result) == 0 {
+		// Every SRD rarity bucket has entries; this fallback keeps custom
+		// rarity values stable without hardcoding any non-SRD catalog.
+		result = append(result, domain.MagicItemRoll{Name: "Original treasure token", Rarity: rarity})
+	}
+	return result
 }

@@ -3,7 +3,7 @@ package rules
 import "math"
 
 // HPFromHitDice computes the average HP from `numDice` of `dieSize` plus
-// the per-die CON modifier (DMG p. 277). The average HP per die is
+// the per-die CON modifier (Grimorio design table). The average HP per die is
 // floored (rounded DOWN) per D&D 5e convention.
 //
 //   - HPFromHitDice(5, 8, 1)   == 27  (Medium, 5d8, CON +1; 22.5 + 5 = 27.5 → 27)
@@ -32,7 +32,7 @@ var avgPerDie = map[int]float64{
 }
 
 // HitDieForSize returns the hit die size for a given creature size
-// (DMG p. 277). Returns 8 (Medium) for unknown sizes.
+// (Grimorio design table). Returns 8 (Medium) for unknown sizes.
 func HitDieForSize(s Size) int {
 	d, ok := hitDiceBySize[s]
 	if !ok {
@@ -42,7 +42,7 @@ func HitDieForSize(s Size) int {
 }
 
 // AvgHPPerDie returns the average HP per die for a given creature size
-// (DMG p. 277).
+// (Grimorio design table).
 func AvgHPPerDie(s Size) float64 {
 	v, ok := avgHPPerDieMap[s]
 	if !ok {

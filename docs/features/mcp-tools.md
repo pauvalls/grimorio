@@ -27,7 +27,7 @@ and in its handler file under `internal/mcp/handlers/`.
 - `grimorio_generate_handouts` / `grimorio_export_handout`
 
 ### Validation & Consistency
-- `grimorio_check_consistency` — full / lore_only / wotc scope; loads campaign files once per call for all analyzers
+- `grimorio_check_consistency` — full / lore_only / format scope; loads campaign files once per call for all analyzers
 - `grimorio_validate_canon` — content mode or `mode="files"` campaign markdown scan with cross-file analyzers; returns structured issues (`code`, `severity`, `file`, `line`, `entity`, `suggested_fix`, `auto_fixable`) and `auto_fix`
 - `campaign_brief` — compact locked-canon brief (entities, factions, timeline, rules, forbidden terms, `canon_revision`) for subagent prompts
 - `patch_chapter_part` — exact literal edits or section replacement on chapter draft parts
@@ -41,7 +41,7 @@ and in its handler file under `internal/mcp/handlers/`.
 - `grimorio_visualize_relationship_graph` — D3 entity graph
 
 ### Monster CR Validation (v5.2)
-- `grimorio_validate_monster` — validate a monster (by name or markdown) against DMG cap. 9, returns `{ official_cr, calculated_cr, delta, severity, suggestions }`
+- `grimorio_validate_monster` — validate a monster (by name or markdown) against Grimorio design guide, returns `{ official_cr, calculated_cr, delta, severity, suggestions }`
 - `grimorio_suggest_monster_cr` — given a target CR (and optional concept), return a 2025-MM stat-block skeleton within the canonical range
 - `grimorio_audit_monster_cr` — audit a full campaign's bestiary and return a per-monster CR drift report; integrated with `MonsterCRDriftAnalyzer` (advisory)
 
@@ -74,7 +74,7 @@ damage application and state change is journaled.
 
 **Character creation, spells & homebrew**
 - `create_character_lore` (accepts `background_id` for campaign backgrounds), `class_info`, `spell_lookup`, `spell_add`, `prepare_spells`, `subclass_select`, `cast_spell`
-- `generate_spell`, `generate_class`, `generate_creature`, `generate_weapon`, `generate_background`, `homebrew_list`, `homebrew_validate`
+- `generate_spell`, `generate_class`, `generate_creature`, `generate_weapon`, `generate_armor`, `generate_item`, `generate_feat`, `generate_background`, `homebrew_list`, `homebrew_validate`
 - `compliance_check` — deterministic SRD 5.2.1 policy check (protected terms, original-homebrew provenance, attribution)
 - `feat_lookup`, `feat_select`, `multiclass_add`, `milestone_level_up`
 
@@ -86,7 +86,7 @@ damage application and state change is journaled.
 
 **Combat runtime**
 - `combat_start` (auto-loads campaign bestiary stat blocks, returns `brief`, `balance` and `pacing`; resistances, vulnerabilities, immunities, surprised), `combat_brief` (full table block per turn: order, HP/AC/conditions, PC attacks/features/spells, monster actions, recent events), `combat_turn_next` (returns brief), `combat_status`, `combat_end`
-- `monster_lookup` (campaign bestiary in MM 2025 format + optional `GRIMORIO_MONSTER_LIBRARY` markdown library), `encounter_build` (balanced compositions for target difficulty and party size)
+- `monster_lookup` (campaign bestiary in SRD 5.2.1 format + optional `GRIMORIO_MONSTER_LIBRARY` markdown library), `encounter_build` (balanced compositions for target difficulty and party size)
 - `combat_damage`, `combat_heal`, `combat_condition_add` (optional `rounds`), `combat_condition_remove`
 - `combat_multiattack`, `combat_opportunity_attack`, `combat_death_save`, `combat_stabilize`
 - `encounter_check`, `random_encounter`, `combat_morale_check`
@@ -107,7 +107,7 @@ damage application and state change is journaled.
 - `recap`, `dm_profile_get`, `dm_profile_set`, `scene_frame`, `npc_brief`, `party_voice` (companion voice cards + in-character proposals), `repetition_check`, `spotlight_next`, `session_beat_plan`, `session_artifacts`
 
 **Reference data**
-- Complete SRD dataset embedded: 12 classes (one SRD archetype each), 319 spells, 237 magic items, 37 weapons, 18 armor, 29 feats. Tables and data live under `internal/rules5e/data/` and `docs/dmg-phb-mechanics-reference.md`.
+- Complete SRD dataset embedded: 12 classes (one SRD archetype each), 319 spells, 237 magic items, 37 weapons, 15 armor, 17 SRD 5.2.1 feats. Tables and data live under `internal/rules5e/data/` and `docs/rules-reference.md`.
 
 ### TTS / Narration (optional)
 - `grimorio_tts_speak`, `grimorio_tts_control`, `grimorio_set_dm_mode`,
@@ -164,7 +164,7 @@ internal/mcp/handlers/
   spell.go         →  cast_spell / prepare_spells / subclass_select
   content.go       →  item_lookup / shop_buy / shop_sell / loot_distribute / feat_lookup
   dmg.go           →  weather_roll / chase_complication / time_advance / travel_day / downtime / chase_start|round|end
-  homebrew.go      →  generate_spell / generate_class / generate_creature / generate_weapon / generate_background / homebrew_list / homebrew_validate
+  homebrew.go      →  generate_spell / generate_class / generate_creature / generate_weapon / generate_armor / generate_item / generate_feat / generate_background / homebrew_list / homebrew_validate
   compliance.go    →  compliance_check
   state_tools.go   →  state_health / session_briefing / session_summarize / journal_export
   character_lore.go → create_character_lore / npc_* / relationship_* / canon_check / lore_*

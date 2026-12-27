@@ -28,7 +28,7 @@ func loadSkill(t *testing.T) string {
 }
 
 // TestSkillLineCount asserts that the rewritten skill file is at least 400
-// lines long — the spec's structural minimum for the WotC rule set.
+// lines long — the spec's structural minimum for the SRD rule set.
 func TestSkillLineCount(t *testing.T) {
 	content := loadSkill(t)
 	lines := strings.Count(content, "\n") + 1
@@ -37,7 +37,7 @@ func TestSkillLineCount(t *testing.T) {
 	}
 }
 
-// TestSkillSevenRuleHeaders asserts that the seven new WotC rule headers are
+// TestSkillSevenRuleHeaders asserts that the seven new SRD rule headers are
 // all present in the rewritten skill file. The headers (case-insensitive):
 // DM Sidebar, Roleplay, Random Encounter, XP (per-encounter), Trap, Faction,
 // What's Next.
@@ -64,7 +64,7 @@ func TestSkillSevenRuleHeaders(t *testing.T) {
 }
 
 // TestSkillSevenFencedExamples asserts that there are at least 7 fenced
-// markdown code blocks within the rewritten skill file (one per WotC rule).
+// markdown code blocks within the rewritten skill file (one per SRD rule).
 func TestSkillSevenFencedExamples(t *testing.T) {
 	content := loadSkill(t)
 	fences := strings.Count(content, "```")

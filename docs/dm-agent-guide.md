@@ -181,7 +181,7 @@ Before transitioning, ensure:
 
 ### Before Initiative — Monster Stats & Balance
 
-1. **Monster stats come from the bestiary** (MM 2025 stat-block format). Pass the bestiary name to
+1. **Monster stats come from the bestiary** (SRD 5.2.1 stat-block format). Pass the bestiary name to
    `combat_start` (`kind:"monster"`) and the server auto-loads AC/HP/initiative/attacks/traits/CR.
    Use `monster_lookup` to inspect the stat block or search a configured external markdown
    stat-block library (`GRIMORIO_MONSTER_LIBRARY`). Never invent AC/HP/attacks.
@@ -191,7 +191,7 @@ Before transitioning, ensure:
    `encounter_build(target="medium"|"hard")` and restart with `overwrite=true`.
 3. **Show the full table block every turn**: call `combat_brief` (or read the `brief` returned by
    `combat_turn_next`) and display round, initiative order, party HP/AC/conditions and the current
-   combatant's weapon attacks (+bonus/damage), features, spell slots and the PHB action list.
+   combatant's weapon attacks (+bonus/damage), features, spell slots and the SRD 5e action list.
    The DM keeps the exact enemy numbers; players only get descriptions/HP bands.
 
 ### Initiative

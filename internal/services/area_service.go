@@ -10,7 +10,7 @@ import (
 	"github.com/pauvalls/grimorio/internal/domain"
 )
 
-// AreaService generates unified WotC-format areas.
+// AreaService generates unified SRD-format areas.
 type AreaService struct {
 	areaRepo AreaRepositoryV3
 }
@@ -117,11 +117,11 @@ func (s *AreaService) GetAreasByChapter(ctx context.Context, campaignID string, 
 
 // areaTemplate defines a template for area generation
 type areaTemplate struct {
-	Name           string
-	SettingType    string
-	Description    string
-	FeatureTypes   []string
-	EncounterTypes []domain.TableType
+	Name             string
+	SettingType      string
+	Description      string
+	FeatureTypes     []string
+	EncounterTypes   []domain.TableType
 	NPCProbabilities map[string]float64 // attitude -> probability
 }
 
@@ -129,10 +129,10 @@ type areaTemplate struct {
 func (s *AreaService) selectTemplate(settingType string) *areaTemplate {
 	templates := map[string]*areaTemplate{
 		"wilderness": {
-			Name:        "Wilderness Encounter Zone",
-			SettingType: "wilderness",
-			Description: "An outdoor location with natural hazards and wildlife.",
-			FeatureTypes: []string{"room", "hazard", "clue"},
+			Name:           "Wilderness Encounter Zone",
+			SettingType:    "wilderness",
+			Description:    "An outdoor location with natural hazards and wildlife.",
+			FeatureTypes:   []string{"room", "hazard", "clue"},
 			EncounterTypes: []domain.TableType{domain.TableTypeEncounter, domain.TableTypeWeather},
 			NPCProbabilities: map[string]float64{
 				"helpful": 0.3,
@@ -141,10 +141,10 @@ func (s *AreaService) selectTemplate(settingType string) *areaTemplate {
 			},
 		},
 		"urban": {
-			Name:        "Urban District",
-			SettingType: "urban",
-			Description: "A city or town location with social encounters and shops.",
-			FeatureTypes: []string{"room", "clue", "secret"},
+			Name:           "Urban District",
+			SettingType:    "urban",
+			Description:    "A city or town location with social encounters and shops.",
+			FeatureTypes:   []string{"room", "clue", "secret"},
 			EncounterTypes: []domain.TableType{domain.TableTypeRumor, domain.TableTypeEncounter},
 			NPCProbabilities: map[string]float64{
 				"helpful": 0.5,
@@ -153,10 +153,10 @@ func (s *AreaService) selectTemplate(settingType string) *areaTemplate {
 			},
 		},
 		"dungeon": {
-			Name:        "Dungeon Complex",
-			SettingType: "dungeon",
-			Description: "An indoor location with traps, monsters, and treasure.",
-			FeatureTypes: []string{"room", "passage", "trap", "treasure", "secret"},
+			Name:           "Dungeon Complex",
+			SettingType:    "dungeon",
+			Description:    "An indoor location with traps, monsters, and treasure.",
+			FeatureTypes:   []string{"room", "passage", "trap", "treasure", "secret"},
 			EncounterTypes: []domain.TableType{domain.TableTypeEncounter, domain.TableTypeTreasure},
 			NPCProbabilities: map[string]float64{
 				"helpful": 0.1,
@@ -165,10 +165,10 @@ func (s *AreaService) selectTemplate(settingType string) *areaTemplate {
 			},
 		},
 		"social": {
-			Name:        "Social Encounter Location",
-			SettingType: "social",
-			Description: "A court, tavern, or meeting hall focused on NPC interactions.",
-			FeatureTypes: []string{"room", "clue"},
+			Name:           "Social Encounter Location",
+			SettingType:    "social",
+			Description:    "A court, tavern, or meeting hall focused on NPC interactions.",
+			FeatureTypes:   []string{"room", "clue"},
 			EncounterTypes: []domain.TableType{domain.TableTypeRumor},
 			NPCProbabilities: map[string]float64{
 				"helpful": 0.6,
@@ -177,10 +177,10 @@ func (s *AreaService) selectTemplate(settingType string) *areaTemplate {
 			},
 		},
 		"mixed": {
-			Name:        "Mixed Exploration/Combat",
-			SettingType: "mixed",
-			Description: "A balanced location with both exploration and combat challenges.",
-			FeatureTypes: []string{"room", "hazard", "clue", "treasure"},
+			Name:           "Mixed Exploration/Combat",
+			SettingType:    "mixed",
+			Description:    "A balanced location with both exploration and combat challenges.",
+			FeatureTypes:   []string{"room", "hazard", "clue", "treasure"},
 			EncounterTypes: []domain.TableType{domain.TableTypeEncounter, domain.TableTypeRumor, domain.TableTypeTreasure},
 			NPCProbabilities: map[string]float64{
 				"helpful": 0.4,
@@ -295,7 +295,7 @@ func (s *AreaService) generateEncounters(
 
 	for i := 0; i < numEncounters; i++ {
 		crTotal := float64(partyLevel) * (1.0 + rng.Float64()*0.5) // partyLevel × 1.0 to 1.5
-		xpValue := int(crTotal * 100) // Simplified XP calculation
+		xpValue := int(crTotal * 100)                              // Simplified XP calculation
 
 		encounters = append(encounters, domain.AreaEncounter{
 			EncounterID: fmt.Sprintf("enc_%d", i+1),
@@ -378,8 +378,8 @@ func (s *AreaService) generateNPCs(
 
 	return []domain.AreaNPC{
 		{
-			NPCID:           "npc_generated_1",
-			Role:            "Guide or informant",
+			NPCID:            "npc_generated_1",
+			Role:             "Guide or informant",
 			InteractionNotes: fmt.Sprintf("Attitude: %s. The NPC approaches with a cautious greeting.", attitude),
 		},
 	}
@@ -398,7 +398,7 @@ func (s *AreaService) generateFeatures(template *areaTemplate, locationHint stri
 	}
 
 	for i := 0; i < numFeatures; i++ {
-		isHidden := rng.Intn(100) < 20 // 20% chance for hidden features
+		isHidden := rng.Intn(100) < 20              // 20% chance for hidden features
 		dcValue := 10 + rng.Intn(10) + partyLevel/2 // DC 10-20 based on level
 
 		featureType := "room"

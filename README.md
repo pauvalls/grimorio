@@ -106,7 +106,7 @@ that is not theirs. Re-run the installer with `sh -s -- --update` if an update e
 | [PDF Compiler](docs/features/pdf-compiler.md) | Layout, CSS, sections, output control |
 | [PDF Compiler Enhancements](docs/pdf-compiler-enhancements.md) | Newer layout features |
 | [Save Command Format](docs/SAVE_COMMANDS_FORMAT.md) | Markdown shape each `save_*` tool expects |
-| [Monster Design Rules](docs/dnd-monster-design-rules.md) | CR math and stat-block format (DMG ch. 9) |
+| [Monster Design Rules](docs/dnd-monster-design-rules.md) | CR math and stat-block format (Grimorio design guide) |
 | [Character Creation](docs/tutorials/character-creation.md) | PCs, pre-gens, worksheets |
 
 **Run & play**

@@ -947,7 +947,7 @@ type EncounterMonster struct {
 	XP   int     `json:"xp,omitempty"`
 }
 
-// encounterThresholds is the DMG XP budget per character level:
+// encounterThresholds is the optional rules XP budget per character level:
 // easy, medium, hard, deadly.
 var encounterThresholds = [21][4]int{
 	{}, {25, 50, 75, 100}, {50, 100, 150, 200}, {75, 150, 225, 400}, {125, 250, 375, 500},
@@ -1165,7 +1165,7 @@ func (s *CombatService) CheckEncounter(campaign string, partyLevels []int, monst
 	return encounterResultMap(campaign, eval), nil
 }
 
-// nextHigherMultiplier returns the next encounter multiplier up (DMG p. 82:
+// nextHigherMultiplier returns the next encounter multiplier up ( Grimorio design table:
 // parties with fewer than three adventurers use the next highest multiplier).
 func nextHigherMultiplier(m float64) float64 {
 	switch m {
@@ -1184,7 +1184,7 @@ func nextHigherMultiplier(m float64) float64 {
 	}
 }
 
-// nextLowerMultiplier returns the next encounter multiplier down (DMG p. 82:
+// nextLowerMultiplier returns the next encounter multiplier down ( Grimorio design table:
 // parties with six or more adventurers use the next lowest multiplier).
 func nextLowerMultiplier(m float64) float64 {
 	switch m {
@@ -1203,13 +1203,13 @@ func nextLowerMultiplier(m float64) float64 {
 	}
 }
 
-// adventuringDayXPPerCharacter is the DMG Adventuring Day XP table (p. 84).
+// adventuringDayXPPerCharacter is the Grimorio adventuring day XP table.
 var adventuringDayXPPerCharacter = [21]int{
 	0, 300, 600, 1200, 1700, 3500, 4000, 5000, 6000, 7500, 9000,
 	10500, 11500, 13500, 15000, 18000, 20000, 25000, 27000, 30000, 40000,
 }
 
-// MoraleCheck resolves the optional morale rule (DMG p. 273): a DC 10 Wisdom
+// MoraleCheck resolves the optional morale rule (Grimorio design table): a DC 10 Wisdom
 // saving throw for a creature or group. On a failure the target flees or
 // surrenders (applied as a condition when apply is true).
 func (s *CombatService) MoraleCheck(campaign, target string, dc, modifier int, advantage, disadvantage bool, onFail string, apply bool) (map[string]any, error) {
@@ -1547,7 +1547,7 @@ var randomEncounterTables = map[string][]EncounterMonster{
 }
 
 // RandomEncounter rolls a small environment encounter and evaluates it with
-// the DMG encounter budget (CheckEncounter).
+// the optional rules encounter budget (CheckEncounter).
 func (s *CombatService) RandomEncounter(campaign, environment string, partyLevels []int) (map[string]any, error) {
 	env := strings.ToLower(strings.TrimSpace(environment))
 	if env == "" {

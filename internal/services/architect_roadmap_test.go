@@ -182,14 +182,14 @@ func TestCanonBriefAndCache(t *testing.T) {
 	}
 }
 
-func TestCheckConsistencyScopeValidationAndWotc(t *testing.T) {
+func TestCheckConsistencyScopeValidationAndFormat(t *testing.T) {
 	engine, _, _, campaignID := newArchitectEngine(t)
 	if _, err := engine.CheckConsistency(context.Background(), campaignID, domain.ConsistencyScope("bogus")); err == nil {
 		t.Fatal("expected invalid scope error")
 	}
-	report, err := engine.CheckConsistency(context.Background(), campaignID, domain.ConsistencyScopeWotc)
+	report, err := engine.CheckConsistency(context.Background(), campaignID, domain.ConsistencyScopeFormat)
 	if err != nil {
-		t.Fatalf("wotc scope: %v", err)
+		t.Fatalf("format scope: %v", err)
 	}
 	if report == nil {
 		t.Fatal("nil report")
