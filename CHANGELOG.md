@@ -4,6 +4,34 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [v5.12.0] - 2026-12-27
+
+### Docs
+
+- Add one-shot simplification roadmap and task plan (oneshot)
+- Document one-shot fast path in prompts and guides (oneshot)
+- Point /grimorio command at one-shot fast path (oneshot)
+- Record verification and update changelog for v5.11.0 (oneshot)
+- Record closing review verification and changelog for v5.11.1 (oneshot)
+- Update changelog for v5.10.0
+- Add SRD compliance, homebrew and PC game roadmap (srd)
+- Record verification evidence for compliance baseline (srd)
+
+### Feat
+
+- Add compact one-shot mode, config and readiness gate (oneshot)
+- Compact one-shot mode with budgets, chapter guards and readiness gate (oneshot)
+- Add legal homebrew generators and SRD 5.2.1 compliance gate (compliance)
+- Auto-generate original homebrew pack per campaign (homebrew)
+
+### Fix
+
+- Require a closing section after the areas and stop area parsing at chapter headings (oneshot)
+- Enforce closing section after areas for one-shot closure (oneshot)
+- Align embedded data and shipped prompts with SRD 5.2.1 (srd)
+- Resolve ineffassign and unused helper findings (lint)
+- Full legal audit, original homebrew catalogs and final compliance skill (srd)
+
 ## [v5.11.1] - 2026-12-27
 
 ### Docs
