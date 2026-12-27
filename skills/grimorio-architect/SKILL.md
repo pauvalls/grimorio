@@ -173,6 +173,10 @@ and architect_config_get (mode=oneshot). Write ONLY chapter 1:
   finalize_chapter(chapter_number=1, title=..., auto_fix=true).")
 ```
 
+4b. Call `generate_homebrew_pack(campaign, level=<level>, tone=<tone>, backgrounds=1,
+   items=1, armor=1, weapons=1, feats=1, spells=1, creatures=1)` and require
+   `validation.valid: true` (original entries saved under `homebrew/*.json`; do
+   not add them to the compact chapter).
 5. Optional pre-gens only if the user asks: one `grimorio-characters` call for
    3-4 level-appropriate characters.
 6. **Blocking gate:** `check_oneshot(campaign)` must return `ready: true`. Fix
@@ -514,6 +518,26 @@ MCP: generate_backgrounds(campaign='{campaign-name}', language='{session_languag
   `prologue_get` → `prologue_respond` → `prologue_advance` → `prologue_finish`, which returns
   the chapter-1 `handoff` + `beat_plan`). Export character sheets with
   `export_character_sheet(campaign, name, format)` when delivering the campaign.
+
+### Step 3.3c: Automatic Original Homebrew Pack (before characters/appendices)
+
+Every campaign automatically gets an original SRD-legal homebrew pack scaled by
+level and tone:
+
+```
+MCP: generate_homebrew_pack(campaign='{campaign-name}', level={starting-level}, tone='{tone}')
+```
+
+- Defaults: 4 backgrounds, 3 magic items, 2 armor, 2 weapons, 3 feats, 3 spells
+  and 2 creatures (pass individual counts to override; existing entries count
+  toward totals, so the call is idempotent).
+- Persists original entries in `homebrew/*.json` with
+  `source: original-homebrew` and rejects protected names/SRD collisions.
+- Require `validation.valid: true`; do not author these entries by hand.
+  Reference generated names via `homebrew_list` in characters/appendices; final
+  `homebrew_validate` + `compliance_check` remain blocking gates.
+- One-shot fast path calls the same tool with 1 of each after
+  `finalize_chapter`.
 
 ### Step 3.4: Quests (parallel with characters)
 

@@ -109,6 +109,11 @@ Exact sequence:
      structured issues with `patch_chapter_part` instead of rewriting. A
      missing or too-short closing blocks with `oneshot_closing_missing` /
      `oneshot_closing_too_short`.
+4b. **Automatic original homebrew pack (always):** call
+   `generate_homebrew_pack(campaign, level=<level>, tone=<tone>, backgrounds=1,
+   items=1, armor=1, weapons=1, feats=1, spells=1, creatures=1)` and confirm
+   `validation.valid: true`. This saves original SRD-legal entries under
+   `homebrew/*.json` without adding bulk to the compact chapter.
 5. Optional: only if the user asks, one `grimorio-characters` call for 3-4
    pre-generated characters (`save_characters` / `create_character_lore`).
 6. **Blocking gate:** `check_oneshot(campaign)` must return `ready: true`.
@@ -348,11 +353,33 @@ Tool surface:
 | `prologue_start` / `prologue_get` / `prologue_respond` / `prologue_advance` / `prologue_finish` | Session-zero roleplay prologue |
 | `export_character_sheet` | Delivery / player handouts |
 
+## 4.6. Automatic Original Homebrew Pack
+
+Before characters, appendices and export, every campaign automatically generates
+an original SRD-legal homebrew pack scaled by starting level and tone:
+
+```
+MCP: generate_homebrew_pack(campaign="{campaign-name}", level={level}, tone="{tone}")
+```
+
+- Defaults: 4 backgrounds, 3 magic items, 2 armor, 2 weapons, 3 feats, 3 spells
+  and 2 creatures. Pass individual counts (e.g. `items=0`) to override; existing
+  entries count toward totals, so the call is idempotent.
+- Content is persisted under `homebrew/backgrounds.json`, `items.json`,
+  `armor.json`, `weapons.json`, `feats.json`, `spells.json` and `creatures.json`
+  with `source: original-homebrew`; no manual authoring of these entries is
+  required. Use `homebrew_list` to reference generated names in characters,
+  quests and appendices.
+- Validate with `homebrew_validate(campaign=...)` (or the pack's returned
+  `validation`) and run the final `grimorio-srd-compliance` gate before export.
+- One-shots call the same tool with compact counts (1 of each) after
+  `finalize_chapter`.
+
 ## 5. MCP Tools Reference (Quick)
 
 | Category | Tools |
 |----------|-------|
-| **Creation** | `create_campaign` (`mode`: campaign \| oneshot), `generate_adventure_bible`, `generate_names` |
+| **Creation** | `create_campaign` (`mode`: campaign \| oneshot), `generate_adventure_bible`, `generate_names`, `generate_homebrew_pack` |
 | **One-shot gate** | `check_oneshot` (blocking readiness: mode, single finalized chapter 1, one-shot budgets, consistency) |
 | **Save (monolithic)** | `save_introduction`, `save_setting_guide`, `save_lore`, `save_chapter`, `save_npcs`, `save_bestiary`, `save_encounters`, `save_maps`, `save_quests`, `save_characters`, `save_appendices` |
 | **Save (sequential, v5.1)** | `save_chapter_part`, `finalize_chapter` — generate chapters part-by-part (7 parts: opener → general-features → npcs → encounters → areas-1 → areas-2 → closing) |

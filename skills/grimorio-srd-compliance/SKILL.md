@@ -54,7 +54,9 @@ Run these checks on the final artifact. Every item must PASS:
    - New spells/items/creatures/backgrounds must be created through the
      generators (`generate_spell`, `generate_class`, `generate_creature`,
      `generate_weapon`, `generate_armor`, `generate_item`, `generate_feat`,
-     `generate_background`), not copied from external books.
+     `generate_background`, `generate_homebrew_pack`), not copied from external
+     books. Automatic campaign packs use `generate_homebrew_pack` and must
+     return `validation.valid: true`.
 6. **Repository health (if code changed)**
    - `go test ./... -count=1`
    - `go build ./...`

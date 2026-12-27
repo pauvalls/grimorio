@@ -74,7 +74,7 @@ damage application and state change is journaled.
 
 **Character creation, spells & homebrew**
 - `create_character_lore` (accepts `background_id` for campaign backgrounds), `class_info`, `spell_lookup`, `spell_add`, `prepare_spells`, `subclass_select`, `cast_spell`
-- `generate_spell`, `generate_class`, `generate_creature`, `generate_weapon`, `generate_armor`, `generate_item`, `generate_feat`, `generate_background`, `homebrew_list`, `homebrew_validate`
+- `generate_spell`, `generate_class`, `generate_creature`, `generate_weapon`, `generate_armor`, `generate_item`, `generate_feat`, `generate_background`, `generate_homebrew_pack`, `homebrew_list`, `homebrew_validate`
 - `compliance_check` — deterministic SRD 5.2.1 policy check (protected terms, original-homebrew provenance, attribution)
 - `feat_lookup`, `feat_select`, `multiclass_add`, `milestone_level_up`
 
@@ -164,7 +164,7 @@ internal/mcp/handlers/
   spell.go         →  cast_spell / prepare_spells / subclass_select
   content.go       →  item_lookup / shop_buy / shop_sell / loot_distribute / feat_lookup
   dmg.go           →  weather_roll / chase_complication / time_advance / travel_day / downtime / chase_start|round|end
-  homebrew.go      →  generate_spell / generate_class / generate_creature / generate_weapon / generate_armor / generate_item / generate_feat / generate_background / homebrew_list / homebrew_validate
+  homebrew.go      →  generate_spell / generate_class / generate_creature / generate_weapon / generate_armor / generate_item / generate_feat / generate_background / generate_homebrew_pack / homebrew_list / homebrew_validate
   compliance.go    →  compliance_check
   state_tools.go   →  state_health / session_briefing / session_summarize / journal_export
   character_lore.go → create_character_lore / npc_* / relationship_* / canon_check / lore_*

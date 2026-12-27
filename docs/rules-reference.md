@@ -81,7 +81,7 @@ entries. Both SRD 5.2.1 and SRD 5.1 attribution statements are required in expor
 Tools: `cast_spell`, `prepare_spells`, `subclass_select`, `spell_add`,
 `session_briefing`, `spell_lookup`, `class_info`, `generate_spell`,
 `generate_class`, `generate_creature`, `generate_weapon`, `generate_armor`,
-`generate_item`, `generate_feat`, `generate_background`,
+`generate_item`, `generate_feat`, `generate_background`, `generate_homebrew_pack`,
 `homebrew_list`, `homebrew_validate` and `compliance_check`.
 
 Persisted homebrew lives in `~/campaigns/<campaign>/homebrew/` (`spells.json`,

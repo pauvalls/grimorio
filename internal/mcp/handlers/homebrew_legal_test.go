@@ -79,3 +79,34 @@ func TestHomebrewLegalGeneratorsHandlers(t *testing.T) {
 		t.Fatalf("generated homebrew should validate cleanly: %+v", validate)
 	}
 }
+
+func TestHomebrewPackHandler(t *testing.T) {
+	f := setupPlayHandlerFixture(t)
+	c := f.campaign
+
+	out := invokePlay(t, f.homebrew.HandleGenerateHomebrewPack(), "generate_homebrew_pack", map[string]any{
+		"campaign": c, "level": float64(5), "tone": "dark horror",
+	})
+	res := toJSONMap(t, out)
+	if res["theme"] != "shadow" {
+		t.Fatalf("theme = %v, want shadow", res["theme"])
+	}
+	if res["validation"].(map[string]any)["valid"] != true {
+		t.Fatalf("pack validation not valid: %+v", res["validation"])
+	}
+	gen, ok := res["generated"].(map[string]any)
+	if !ok || gen["backgrounds"] != float64(4) || gen["items"] != float64(3) || gen["creatures"] != float64(2) {
+		t.Fatalf("unexpected generated counts: %+v", res["generated"])
+	}
+
+	// Second call is idempotent.
+	out = invokePlay(t, f.homebrew.HandleGenerateHomebrewPack(), "generate_homebrew_pack", map[string]any{
+		"campaign": c, "level": float64(5), "tone": "dark horror",
+	})
+	res = toJSONMap(t, out)
+	for key, value := range res["generated"].(map[string]any) {
+		if value != float64(0) {
+			t.Fatalf("second pack generated[%s] = %v, want 0", key, value)
+		}
+	}
+}
