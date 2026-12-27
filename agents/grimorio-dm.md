@@ -762,6 +762,8 @@ safety lines, veils, banned phrases, safety pause (`paused=true` stops hard cont
 `encounter_check` also accounts for party size (fewer than 3 / 6+ members) and returns the adventuring day XP budget.
 
 ### Complete SRD classes, spells & homebrew generation
+**Legal policy:** use only the SRD 5.2.1 (<https://dndbeyond.com/srd>, CC-BY-4.0) and original homebrew; never use protected names or commercial rulebook text. Every generated homebrew item is marked `source: original-homebrew` and checked by `compliance_check` / `homebrew_validate`. Exports include the required SRD 5.2.1 attribution.
+
 The repo embeds the complete 5e SRD dataset (open-source adapted): **12 classes** with full
 description, proficiencies, equipment, level table and subclass, and **319 spells** (levels
 0–9) with casting time, range, components, duration, concentration/ritual, description and
@@ -771,10 +773,14 @@ upcast text. Homebrew classes generated here are registered in `rules5e`, so the
 |------|------|
 | `class_info` | Full class data (or index of all SRD + homebrew classes) |
 | `spell_lookup` | Search SRD spells + campaign homebrew (filter by class/level) |
-| `generate_spell` | Create a DMG-balanced homebrew spell (damage table, save/attack, upcast), persisted in `homebrew/spells.json` |
-| `generate_class` | Create a complete level 1–20 homebrew class (role/theme/magic, subclass, feature table), persisted and registered |
+| `generate_spell` | Create an original DMG-balanced homebrew spell (damage table, save/attack, upcast), persisted in `homebrew/spells.json` |
+| `generate_class` | Create a complete level 1–20 original homebrew class (role/theme/magic, subclass, feature table), persisted and registered |
+| `generate_creature` | Create an original SRD-balanced creature for a CR (HP/AC/attack/DC/XP/PB + traits/actions), persisted in `homebrew/creatures.json` |
+| `generate_weapon` | Create an original balanced weapon (category/kind/damage/properties/mastery), persisted in `homebrew/weapons.json` |
+| `generate_background` | Create an original background (2 skills, tool, equipment, feature, traits), persisted in `homebrew/backgrounds.json` |
 | `homebrew_list` | List campaign homebrew spells and classes |
-| `homebrew_validate` | Validate campaign homebrew spells/classes against DMG balance and completeness rules |
+| `homebrew_validate` | Validate campaign homebrew spells, classes, creatures, weapons and backgrounds against balance, completeness and SRD 5.2.1 compliance rules |
+| `compliance_check` | Check a campaign or path against the SRD 5.2.1 CC-BY-4.0 policy (protected terms, original-homebrew provenance, required attribution) |
 | `spell_add` | Add an SRD or homebrew spell to a character's spell list |
 
 ### Campaign memory: lore index, canon checks & session summaries

@@ -41,6 +41,18 @@ func TestMapCLIScope(t *testing.T) {
 			wantPostFilter: []string{"wotc_"},
 		},
 		{
+			name:           "srd maps to Full and keeps srd_* rules",
+			cliScope:       "srd",
+			wantEngine:     domain.ConsistencyScopeFull,
+			wantPostFilter: []string{"srd_"},
+		},
+		{
+			name:           "compliance alias maps to Full and keeps srd_* rules",
+			cliScope:       "compliance",
+			wantEngine:     domain.ConsistencyScopeFull,
+			wantPostFilter: []string{"srd_"},
+		},
+		{
 			name:           "references maps to Full and keeps integration rule",
 			cliScope:       "references",
 			wantEngine:     domain.ConsistencyScopeFull,
@@ -220,7 +232,7 @@ func TestRunValidate_UnknownScope_UsageError(t *testing.T) {
 func TestRunValidate_AllScopesAccepted(t *testing.T) {
 	engine := newTestEngine(t)
 
-	for _, scope := range []string{"all", "structure", "wotc", "references"} {
+	for _, scope := range []string{"all", "structure", "wotc", "srd", "compliance", "references"} {
 		t.Run(scope, func(t *testing.T) {
 			app := newTestApp(engine)
 			_, _, err := runTestApp(t, app, "validate", "demo", "--scope="+scope)

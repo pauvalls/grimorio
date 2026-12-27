@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/pauvalls/grimorio/internal/compliance"
 	"github.com/pauvalls/grimorio/internal/domain"
 	"github.com/pauvalls/grimorio/internal/repository"
 	"github.com/pauvalls/grimorio/internal/services/consolidation"
@@ -242,6 +243,10 @@ func (e *ValidationEngine) CheckConsistency(ctx context.Context, campaignID stri
 		// WotC Format Validations — run on all act/chapter files
 		e.runWotCConsistencyChecks(report, campaignID)
 
+		// SRD 5.2.1 / CC-BY-4.0 content compliance: protected terms in any
+		// campaign markdown/JSON artifact (including homebrew) are errors.
+		e.runSRDComplianceChecks(report, campaignID)
+
 		if scope == domain.ConsistencyScopeFull {
 			// Integration cross-reference: act <-> bestiary <-> npcs
 			e.runIntegrationChecks(report, campaignID)
@@ -262,7 +267,42 @@ func (e *ValidationEngine) CheckConsistency(ctx context.Context, campaignID stri
 	return report, nil
 }
 
-// runWotCConsistencyChecks runs WotC format validations on all act files when scope=full.
+// runSRDComplianceChecks scans the campaign tree (markdown and JSON,
+// including persisted homebrew) for protected terms excluded by the SRD
+// 5.2.1 content policy. Attribution presence is reported by the dedicated
+// compliance command/tool, not as a hard validation error.
+func (e *ValidationEngine) runSRDComplianceChecks(report *domain.ConsistencyReport, campaignID string) {
+	if e.campaignDir == "" || campaignID == "" {
+		return
+	}
+	campDir := filepath.Join(e.campaignDir, campaignID)
+	if _, err := os.Stat(campDir); err != nil {
+		return
+	}
+	res, err := compliance.ScanDir(campDir, compliance.ScanOptions{})
+	if err != nil {
+		return
+	}
+	for _, v := range res.Violations {
+		severity := v.Severity
+		if severity == "" {
+			severity = "error"
+		}
+		message := fmt.Sprintf("%s — %s", v.Term, v.Message)
+		if v.File != "" && v.Line > 0 {
+			message = fmt.Sprintf("[%s:%d] %s", v.File, v.Line, message)
+		}
+		report.Issues = append(report.Issues, domain.CheckResult{
+			Rule:     "srd_protected_term",
+			Passed:   false,
+			Severity: severity,
+			Message:  message,
+			Location: v.File,
+		})
+	}
+}
+
+// runWotCConsistencyChecks runs the chapter/area format validations on all act files when scope=full.
 func (e *ValidationEngine) runWotCConsistencyChecks(report *domain.ConsistencyReport, campaignID string) {
 	scanDirs := []string{
 		filepath.Join(e.campaignDir, campaignID, "areas"),

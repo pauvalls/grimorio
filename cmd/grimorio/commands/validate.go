@@ -30,7 +30,7 @@ func runValidate(c *cli.Context, engine *services.ValidationEngine) error {
 
 	if c.NArg() < 1 {
 		_, _ = fmt.Fprintln(stderr, "campaign name required")
-		_, _ = fmt.Fprintln(stderr, "Usage: grimorio validate <campaign> [--scope=structure|wotc|references|all] [--json]")
+		_, _ = fmt.Fprintln(stderr, "Usage: grimorio validate <campaign> [--scope=structure|wotc|srd|references|all] [--json]")
 		return cli.Exit("campaign name required", 2)
 	}
 
@@ -41,7 +41,7 @@ func runValidate(c *cli.Context, engine *services.ValidationEngine) error {
 	engineScope, postFilter, err := mapCLIScope(scopeFlag)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "Error: %v\n", err)
-		_, _ = fmt.Fprintln(stderr, "Valid scopes: structure, wotc, references, all")
+		_, _ = fmt.Fprintln(stderr, "Valid scopes: structure, wotc, srd, references, all")
 		return cli.Exit(err.Error(), 2)
 	}
 
@@ -164,10 +164,12 @@ func mapCLIScope(cliScope string) (domain.ConsistencyScope, []string, error) {
 		return domain.ConsistencyScopeLoreOnly, nil, nil
 	case "wotc":
 		return domain.ConsistencyScopeFull, []string{"wotc_"}, nil
+	case "srd", "compliance":
+		return domain.ConsistencyScopeFull, []string{"srd_"}, nil
 	case "references":
 		return domain.ConsistencyScopeFull, []string{"integration"}, nil
 	default:
-		return "", nil, fmt.Errorf("invalid scope %q: valid options are structure, wotc, references, all", cliScope)
+		return "", nil, fmt.Errorf("invalid scope %q: valid options are structure, wotc, srd, references, all", cliScope)
 	}
 }
 
@@ -184,7 +186,7 @@ func NewValidateCommand(engine *services.ValidationEngine, baseDir string) *cli.
 			&cli.StringFlag{
 				Name:    "scope",
 				Aliases: []string{"s"},
-				Usage:   "Validation scope: structure | wotc | references | all (default: all)",
+				Usage:   "Validation scope: structure | wotc | srd | references | all (default: all)",
 				Value:   "all",
 			},
 			&cli.BoolFlag{

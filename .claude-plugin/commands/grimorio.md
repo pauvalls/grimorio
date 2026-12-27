@@ -118,6 +118,7 @@ resolve.
 
 ```
 - grimorio validate {name} --scope=all (BLOCKING CLI gate)
+- compliance_check(campaign="{name}") (BLOCKING SRD 5.2.1 legal gate)
 - export_campaign --format=pdf (default) | --format=markdown | --format=epub
 - generate_session_prep + generate_flowchart (optional)
 - Final report to user
@@ -132,9 +133,10 @@ resolve.
 | **Creation** | `create_campaign`, `generate_adventure_bible`, `generate_names` |
 | **Save** | `save_introduction`, `save_setting_guide`, `save_lore`, `save_chapter`, `save_npcs`, `save_bestiary`, `save_encounters`, `save_maps`, `save_quests`, `save_characters`, `save_appendices` |
 | **Assets** | `generate_image`, `generate_map`, `generate_divider`, `generate_flowchart`, `generate_random_tables`, `generate_handouts`, `generate_treasure`, `generate_session_prep` |
-| **Validation** | `validate_canon`, `check_consistency`, `process_consistency_gate`, `evaluate_consequences` |
+| **Validation** | `validate_canon`, `check_consistency`, `compliance_check`, `homebrew_validate`, `process_consistency_gate`, `evaluate_consequences` |
 | **State** | `update_narrative_state`, `update_faction_reputation`, `update_quest_status` |
 | **Quality (v5.0)** | `campaign_health_dashboard`, `export_campaign`, `check_oneshot` |
+| **Homebrew (legal)** | `generate_spell`, `generate_class`, `generate_creature`, `generate_weapon`, `generate_background`, `homebrew_list` |
 | **Compilation** | `compile_pdf` |
 
 ---
@@ -161,7 +163,7 @@ After all gates pass and export completes, report:
 **Validation:**
 - `grimorio validate --scope=all`: PASSED
 - Campaign Health: {X}/100
-- WotC: PASSED
+- SRD compliance: PASSED
 
 **Status:** ✅ Success
 ```

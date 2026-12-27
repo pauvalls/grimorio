@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/pauvalls/grimorio/internal/compliance"
 )
 
 //go:embed templates/dnd-style.css
@@ -554,6 +556,7 @@ func (c *Compiler) generateHTML(title string) ([]string, error) {
 		htmlParts = append(htmlParts, `<div class="section-break"></div>`)
 	}
 	htmlParts = append(htmlParts, contentParts...)
+	htmlParts = append(htmlParts, `<div class="srd-attribution"><h2>License &amp; Attribution</h2><p>`+html.EscapeString(compliance.SRDAttribution)+`</p><p>Compatible with fifth edition.</p></div>`)
 	htmlParts = append(htmlParts, `</div>`) // close .campaign-body
 	htmlParts = append(htmlParts, "</body></html>")
 	return htmlParts, nil

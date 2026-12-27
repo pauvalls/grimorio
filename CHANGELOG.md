@@ -127,6 +127,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- SRD 5.2.1 legal baseline: `internal/compliance` policy/scanner, CLI `grimorio compliance` (campaign, path, `--repo`, `--json`), `validate --scope=srd`, MCP `compliance_check`, `CheckConsistency` `srd_protected_term` rules, and `NOTICE`.
+- Legal homebrew generators + MCP tools: `generate_creature`, `generate_weapon`, `generate_background` (persisted under `homebrew/creatures.json`, `weapons.json`, `backgrounds.json`), plus compliance/balance validation in `homebrew_validate` and all-catalog `homebrew_list`.
+- Required SRD 5.2.1 CC-BY-4.0 attribution in markdown/PDF/EPUB exports.
+- Roadmap `docs/srd-compliance-roadmap.md` covering legal policy, compliance gate, homebrew and the PC game generation track.
+
 - Detailed programmatic PNG renderer (`internal/raster`) replacing procedural SVG output for battle maps, dividers and flowcharts (2x resolution, textures, props, compass, legends, transparent dividers, deterministic seeds).
 - Architect roadmap completion: metrics tools, canon brief cache, file-scanning structured `validate_canon`, incremental chapter manifest/patch API, chapter outline gate, per-campaign architect config (budgets + phase model profiles), `lint_chapter` tool/CLI, deterministic chapter auto-fix and Faction Tracker validation.
 - Update/installer hardening: `grimorio update --check/--force`, timeouts/retries, per-binary backups, post-install version verification with rollback, metadata refresh; install.sh/install.ps1 version verification and fallbacks.
@@ -135,6 +140,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Backgrounds & prologue phase 2–3: multi-character prologue runs (`characters=[...]`, per-character openings + shared beats, `character` actor on responds), `scene_chunks` TTS-friendly beat splitting, per-background `equipment_pack` (weight/container), `art_prompt` and player `handout` (`background_handout`), chapter-1 `handoff` + `beat_plan` via `session_beat_plan`, `state_health` checks (`background_orphan_ref`, `background_incomplete_prologue`, `character_background_missing`, `backgrounds_unused`, `stale_prologue_run`, `prologue_completed_session_unset`), `save_backgrounds(dry_run=true)` for authored passes, and `export_character_sheet` markdown/PDF with the selected background.
 
 ### Fixed
+
+- Embedded feats catalog replaced with the 17 SRD 5.2.1 feats; renamed protected item names to `Mysterious Deck` and `Dragon Orb`; removed protected names from item/class descriptions.
+- Shipped prompts/docs sanitized: removed official adventure/setting and protected monster references and local commercial-rulebook citations; added mandatory SRD-only policy to architect/DM and generation skills.
 
 - Generated maps silently missing from the compiled PDF: `generate_map` now creates a missing `maps/maps.md` (and parent dirs) and appends a new `## section` when the requested heading does not exist, instead of failing or dropping the image reference; duplicate insertions are idempotent.
 - Regression tests for maps in the PDF (`internal/compiler/maps_pdf_test.go`, `asset_service_test.go`).
