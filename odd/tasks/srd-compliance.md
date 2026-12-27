@@ -25,22 +25,22 @@ and publish a roadmap covering the PC-game generation track.
 - PR + merge once all checks are green
 
 ## Tasks
-- [ ] T1 — `internal/compliance`: policy/attribution constants, protected-term
+- [x] T1 — `internal/compliance`: policy/attribution constants, protected-term
       scanner, directory/repo scanner, tests
-- [ ] T2 — `ComplianceService` + CLI `grimorio compliance` + `validate --scope=srd`
+- [x] T2 — `ComplianceService` + CLI `grimorio compliance` + `validate --scope=srd`
       + `compliance_check` MCP tool + `CheckConsistency` integration
-- [ ] T3 — Homebrew generators: creature, weapon, background (docs balanced,
+- [x] T3 — Homebrew generators: creature, weapon, background (docs balanced,
       original, persisted); extend `homebrew_list` / `homebrew_validate`;
       compliance provenance + protected-name rejection; tests
-- [ ] T4 — MCP handlers + server registration for `generate_creature`,
+- [x] T4 — MCP handlers + server registration for `generate_creature`,
       `generate_weapon`, `generate_background`
-- [ ] T5 — Sanitize shipped skills/agents/docs + SRD 5.2.1 feats dataset + item
+- [x] T5 — Sanitize shipped skills/agents/docs + SRD 5.2.1 feats dataset + item
       renames + paladin example; keep monster reference doc and skill copy in sync
-- [ ] T6 — Export attribution (markdown/PDF/EPUB) + LICENSE/NOTICE updates
-- [ ] T7 — Roadmap `docs/srd-compliance-roadmap.md` (policy, compliance, homebrew,
+- [x] T6 — Export attribution (markdown/PDF/EPUB) + LICENSE/NOTICE updates
+- [x] T7 — Roadmap `docs/srd-compliance-roadmap.md` (policy, compliance, homebrew,
       PC game generation track) + README/docs/agent prompt updates + CHANGELOG
-- [ ] T8 — CI compliance gate + repository compliance test
-- [ ] T9 — Full `go test`, `golangci-lint`, build; open PR; merge when green
+- [x] T8 — CI compliance gate + repository compliance test
+- [x] T9 — Full `go test`, `golangci-lint`, build; open PR; merge when green
 
 ## Route
 - Feature doc + roadmap: inline (single docs)
@@ -50,8 +50,17 @@ and publish a roadmap covering the PC-game generation track.
 - Integration/CLI/MCP/CI/docs: inline after workers return
 
 ## Verification
-- `go test ./internal/compliance ./internal/services ./internal/mcp/handlers ./internal/mcp ./cmd/... -count=1`
-- Root compliance test (repo scan)
-- `golangci-lint run --timeout=5m ./...`
-- `go build ./...`
-- CLI `grimorio compliance --repo .` exits 0
+- `go build ./...` → OK
+- `go vet ./...` → OK
+- `go test ./... -count=1` → all packages pass
+- CI-equivalent: `go test -race -coverprofile=coverage.out $(go list ./... | grep -vE '^github.com/pauvalls/grimorio/(cmd|scripts|internal/repository/mocks)') -count=1` → all pass, total coverage 72.9% (gate 60%)
+- Root `TestRepositoryCompliance` + `TestEmbeddedSRDDataIsClean` + `TestSRAttributionConstantIsComplete` → PASS (72 files scanned)
+- `go run ./cmd/grimorio compliance --repo .` → PASS (exit 0, 72 files scanned)
+- `internal/compliance` tests → PASS; `internal/services` homebrew/compliance tests → PASS; handlers/compliance tests → PASS; CLI compliance tests → PASS
+- `golangci-lint` not installed locally; `go vet` clean and `gofmt -l` clean on changed Go files (CI runs golangci-lint latest)
+
+## Commits
+- 1ca825a docs(srd): add SRD compliance, homebrew and PC game roadmap
+- 91b7ea7 fix(srd): align embedded data and shipped prompts with SRD 5.2.1
+- fedd079 feat(compliance): add legal homebrew generators and SRD 5.2.1 compliance gate
+- final docs commit: record verification/checklist

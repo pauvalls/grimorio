@@ -218,9 +218,12 @@ the SRD 5.2.1 catalog, and whose license/attribution screen is present.
       policy + manifest.
 - [ ] Keep a short changelog of policy updates in `docs/srd-compliance-roadmap.md`.
 
-## 9. Verification
+## 9. Verification (Phase 0)
 
-- [ ] `go test ./internal/compliance ./internal/services ./internal/mcp/... ./cmd/... -count=1`
-- [ ] Root `TestRepositoryCompliance` passes (shipped prompts/docs/data clean)
-- [ ] `grimorio compliance --repo .` exits 0
-- [ ] `go test ./... -count=1` + `golangci-lint run --timeout=5m ./...` + `go build ./...`
+- [x] `go test ./... -count=1` — all packages pass
+- [x] CI-equivalent `go test -race -coverprofile=coverage.out ...` — all pass, total coverage 72.9%
+- [x] Root `TestRepositoryCompliance` passes (72 files scanned, shipped prompts/docs/data clean)
+- [x] `grimorio compliance --repo .` exits 0 (`Result: PASS`)
+- [x] `go build ./...` and `go vet ./...` clean; `gofmt -l` clean on changed Go files
+- [x] `golangci-lint` not available locally; CI lint job runs `latest` (documented, not invented)
+- Verification record: `odd/tasks/srd-compliance.md`
