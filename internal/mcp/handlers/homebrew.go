@@ -346,6 +346,38 @@ func (h *HomebrewHandlers) HandleGenerateFeat() server.ToolHandlerFunc {
 	}
 }
 
+// HandleGenerateHomebrewPack handles generate_homebrew_pack: automatically
+// creates an original SRD-legal homebrew pack scaled by level and tone.
+func (h *HomebrewHandlers) HandleGenerateHomebrewPack() server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, ok := playArgs(request)
+		if !ok {
+			return mcp.NewToolResultError("invalid arguments"), nil
+		}
+		campaign := getStringArg(args, "campaign")
+		if campaign == "" {
+			return mcp.NewToolResultError("campaign is required"), nil
+		}
+		counts := map[string]int{}
+		for _, key := range []string{"backgrounds", "items", "armor", "weapons", "feats", "spells", "creatures"} {
+			if _, has := args[key]; has {
+				counts[key] = getIntArg(args, key)
+			}
+		}
+		opts := services.HomebrewPackOptions{
+			Level:  getIntArg(args, "level"),
+			Tone:   getStringArg(args, "tone"),
+			Theme:  getStringArg(args, "theme"),
+			Counts: counts,
+		}
+		result, err := h.hb.GeneratePack(campaign, opts)
+		if err != nil {
+			return playErr(err)
+		}
+		return playJSON(result), nil
+	}
+}
+
 // HandleHomebrewList handles homebrew_list.
 func (h *HomebrewHandlers) HandleHomebrewList() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {

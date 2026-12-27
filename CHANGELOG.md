@@ -139,6 +139,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Campaign backgrounds & playable prologue: `generate_backgrounds`, `save_backgrounds`, `list_backgrounds`, `get_background` (light canon-bound backgrounds with prologue kits), `create_character_lore` `background_id` support for player and DM character creation, and `prologue_start`/`prologue_get`/`prologue_respond`/`prologue_advance`/`prologue_finish` for a resumable 3-beat roleplay prologue (docs/backgrounds-prologue-roadmap.md).
 - Backgrounds & prologue phase 2–3: multi-character prologue runs (`characters=[...]`, per-character openings + shared beats, `character` actor on responds), `scene_chunks` TTS-friendly beat splitting, per-background `equipment_pack` (weight/container), `art_prompt` and player `handout` (`background_handout`), chapter-1 `handoff` + `beat_plan` via `session_beat_plan`, `state_health` checks (`background_orphan_ref`, `background_incomplete_prologue`, `character_background_missing`, `backgrounds_unused`, `stale_prologue_run`, `prologue_completed_session_unset`), `save_backgrounds(dry_run=true)` for authored passes, and `export_character_sheet` markdown/PDF with the selected background.
 
+### Added
+
+- Automatic original homebrew pack per campaign: `generate_homebrew_pack` generates level/tone-scaled backgrounds, magic items, armor, weapons, feats, spells and creatures (idempotent, validated with `homebrew_validate` rules), wired into architect full/one-shot flows.
+
 ### Fixed
 
 - Second legal audit: removed non-SRD classes/spells/races/backgrounds, rewrote affliction/weather/chase/rules/treasure tables as original content, replaced protected fixtures/examples, added SRD 5.1 attribution to exports, and expanded deep compliance scanning to the whole repository (0 violations).

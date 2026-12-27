@@ -146,6 +146,9 @@ catalogs; `homebrew_validate` validates all five + compliance.
 - [x] Add MCP tools `generate_creature`, `generate_weapon`, `generate_armor`,
       `generate_item`, `generate_feat` and `generate_background`; document them
       in the DM/architect prompts and docs.
+- [x] Add automatic `generate_homebrew_pack` (level/tone-scaled original
+      backgrounds, items, armor, weapons, feats, spells and creatures) wired as
+      Step 3.3c in full campaigns and compact (1 of each) in one-shots.
 - [x] Replace embedded feats catalog with SRD 5.2.1's 17 feats; rename two
       protected item names to `Mysterious Deck` and `Dragon Orb`; remove the
       named character example from the paladin description.

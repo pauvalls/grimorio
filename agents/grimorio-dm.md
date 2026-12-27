@@ -774,6 +774,7 @@ upcast text. Homebrew classes generated here are registered in `rules5e`, so the
 | `class_info` | Full class data (or index of all SRD + homebrew classes) |
 | `spell_lookup` | Search SRD spells + campaign homebrew (filter by class/level) |
 | `generate_spell` | Create an original balance-checked homebrew spell (damage table, save/attack, upcast), persisted in `homebrew/spells.json` |
+| `generate_homebrew_pack` | Automatically generate a level/tone-scaled original homebrew pack (backgrounds, items, armor, weapons, feats, spells, creatures), persist it and validate it |
 | `generate_class` | Create a complete level 1–20 original homebrew class (role/theme/magic, subclass, feature table), persisted and registered |
 | `generate_creature` | Create an original SRD-balanced creature for a CR (HP/AC/attack/DC/XP/PB + traits/actions), persisted in `homebrew/creatures.json` |
 | `generate_armor` | Create an original balanced armor or shield (light/medium/heavy/shield), persisted in `homebrew/armor.json` |

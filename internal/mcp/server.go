@@ -2106,6 +2106,21 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithString("ability_increase", mcp.Description("Optional ability score increase text")),
 	), homebrewHandlers.HandleGenerateFeat())
 
+	s.AddTool(mcp.NewTool("generate_homebrew_pack",
+		mcp.WithDescription("Automatically generate an original SRD-legal homebrew pack for a campaign (backgrounds, magic items, armor, weapons, feats, spells and creatures scaled by level and tone), persist it and validate it with homebrew_validate rules. Idempotent: existing entries count toward requested totals."),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithNumber("level", mcp.Description("Campaign level 1-20 (default 1; scales rarities, feats, spells and creature CR)")),
+		mcp.WithString("tone", mcp.Description("Campaign tone, e.g. heroic, dark, horror, mystery, political, storm, frost")),
+		mcp.WithString("theme", mcp.Description("Optional explicit theme override (fire, frost, storm, shadow, nature, divine, arcane, blood, psionic)")),
+		mcp.WithNumber("backgrounds", mcp.Description("Target background count (default 4; 0 disables)")),
+		mcp.WithNumber("items", mcp.Description("Target magic item count (default 3)")),
+		mcp.WithNumber("armor", mcp.Description("Target armor count (default 2)")),
+		mcp.WithNumber("weapons", mcp.Description("Target weapon count (default 2)")),
+		mcp.WithNumber("feats", mcp.Description("Target feat count (default 3)")),
+		mcp.WithNumber("spells", mcp.Description("Target spell count (default 3)")),
+		mcp.WithNumber("creatures", mcp.Description("Target creature count (default 2)")),
+	), homebrewHandlers.HandleGenerateHomebrewPack())
+
 	s.AddTool(mcp.NewTool("homebrew_list",
 		mcp.WithDescription("List homebrew spells, classes, creatures, weapons, backgrounds, armor, magic items and feats persisted for a campaign"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),

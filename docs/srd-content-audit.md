@@ -28,6 +28,9 @@ required to detect or attribute them.
    (`generate_item`) and feats/abilities (`generate_feat`) because the free SRD
    catalog contains very few backgrounds (4) and feats (17).
 6. Added the mandatory final gate skill `skills/grimorio-srd-compliance/SKILL.md`.
+7. Added automatic `generate_homebrew_pack` (level/tone scaled, validated) to the
+   campaign workflow so original backgrounds, objects, armor, weapons, feats,
+   spells and creatures are generated and saved without manual requests.
 
 ## Findings and fixes
 
@@ -47,7 +50,7 @@ required to detect or attribute them.
 ## Verification evidence
 
 - `go run ./cmd/grimorio compliance --json --repo --path .` → `passed=true`,
-  **0 violations** across **702 files** in the full repository tree (only
+  **0 violations** across **705 files** in the full repository tree (only
   `internal/compliance`, the blocklist itself, is excluded).
 - `go test . -run TestRepositoryCompliance` → PASS.
 - `go test ./... -count=1` → all packages pass.
