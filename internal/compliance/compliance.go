@@ -17,8 +17,10 @@ import (
 
 const (
 	SRDVersion       = "5.2.1"
+	SRD51Version     = "5.1"
 	SRDLicense       = "CC-BY-4.0"
 	SRDURL           = "https://dndbeyond.com/srd"
+	SRD51URL         = "https://dnd.wizards.com/resources/systems-reference-document"
 	SRDLicenseURL    = "https://creativecommons.org/licenses/by/4.0/legalcode"
 	CompatiblePhrase = "compatible with fifth edition"
 	HomebrewSource   = "original-homebrew"
@@ -29,31 +31,47 @@ const (
 // SRD 5.2.1 license.
 const SRDAttribution = `This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.`
 
+// SRD51Attribution is the exact verbatim attribution statement required for
+// the SRD 5.1 dataset embedded in internal/rules5e/data.
+const SRD51Attribution = `This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.`
+
 // essentialAttributionSentence is accepted as an abbreviated but complete
 // required attribution (the first sentence of SRDAttribution).
 const essentialAttributionSentence = `This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://dndbeyond.com/srd.`
 
 // Policy describes the legal baseline enforced by the compliance checker.
 type Policy struct {
-	Version     string `json:"version"`
-	License     string `json:"license"`
-	URL         string `json:"url"`
-	LicenseURL  string `json:"license_url"`
-	Attribution string `json:"attribution"`
+	Version          string `json:"version"`
+	SRD51Version     string `json:"srd_5_1_version"`
+	License          string `json:"license"`
+	URL              string `json:"url"`
+	SRD51URL         string `json:"srd_5_1_url"`
+	LicenseURL       string `json:"license_url"`
+	Attribution      string `json:"attribution"`
+	SRD51Attribution string `json:"srd_5_1_attribution"`
+}
+
+// FullAttribution returns both official attribution statements required when a
+// work uses SRD 5.2.1 and the embedded SRD 5.1 dataset.
+func FullAttribution() string {
+	return SRDAttribution + "\n\n" + SRD51Attribution
 }
 
 // PolicyInfo returns the SRD 5.2.1 compliance policy.
 func PolicyInfo() Policy {
 	return Policy{
-		Version:     SRDVersion,
-		License:     SRDLicense,
-		URL:         SRDURL,
-		LicenseURL:  SRDLicenseURL,
-		Attribution: SRDAttribution,
+		Version:          SRDVersion,
+		SRD51Version:     SRD51Version,
+		License:          SRDLicense,
+		URL:              SRDURL,
+		SRD51URL:         SRD51URL,
+		LicenseURL:       SRDLicenseURL,
+		Attribution:      SRDAttribution,
+		SRD51Attribution: SRD51Attribution,
 	}
 }
 
-// ProtectedTerm is a single Wizards of the Coast term that must not appear in
+// ProtectedTerm is a single publisher-protected term that must not appear in
 // shipped or generated content.
 type ProtectedTerm struct {
 	Term     string `json:"term"`
@@ -67,13 +85,13 @@ var protectedTerms = []ProtectedTerm{
 	{Term: "beholder", Category: "product_identity", Severity: "error", Reason: "product identity monster excluded from SRD 5.2.1"},
 	{Term: "mind flayer", Category: "product_identity", Severity: "error", Reason: "product identity monster excluded from SRD 5.2.1"},
 	{Term: "illithid", Category: "product_identity", Severity: "error", Reason: "product identity monster excluded from SRD 5.2.1"},
-	{Term: "vecna", Category: "product_identity", Severity: "error", Reason: "named Wizards of the Coast character"},
-	{Term: "strahd", Category: "product_identity", Severity: "error", Reason: "named Wizards of the Coast character"},
-	{Term: "strahd von zarovich", Category: "product_identity", Severity: "error", Reason: "named Wizards of the Coast character"},
-	{Term: "tiamat", Category: "product_identity", Severity: "error", Reason: "named Wizards of the Coast character"},
-	{Term: "orcus", Category: "product_identity", Severity: "error", Reason: "named Wizards of the Coast character"},
-	{Term: "drizzt", Category: "product_identity", Severity: "error", Reason: "named Wizards of the Coast character"},
-	{Term: "lolth", Category: "product_identity", Severity: "error", Reason: "named Wizards of the Coast character"},
+	{Term: "vecna", Category: "product_identity", Severity: "error", Reason: "named protected character"},
+	{Term: "strahd", Category: "product_identity", Severity: "error", Reason: "named protected character"},
+	{Term: "strahd von zarovich", Category: "product_identity", Severity: "error", Reason: "named protected character"},
+	{Term: "tiamat", Category: "product_identity", Severity: "error", Reason: "named protected character"},
+	{Term: "orcus", Category: "product_identity", Severity: "error", Reason: "named protected character"},
+	{Term: "drizzt", Category: "product_identity", Severity: "error", Reason: "named protected character"},
+	{Term: "lolth", Category: "product_identity", Severity: "error", Reason: "named protected character"},
 	{Term: "mordenkainen", Category: "product_identity", Severity: "error", Reason: "named wizard and spell name removed from SRD 5.2.1"},
 	{Term: "tasha", Category: "product_identity", Severity: "error", Reason: "named wizard and spell name removed from SRD 5.2.1"},
 	{Term: "bigby", Category: "product_identity", Severity: "error", Reason: "named wizard and spell name removed from SRD 5.2.1"},
@@ -85,6 +103,20 @@ var protectedTerms = []ProtectedTerm{
 	{Term: "nystul", Category: "product_identity", Severity: "error", Reason: "named wizard and spell name removed from SRD 5.2.1"},
 	{Term: "tenser", Category: "product_identity", Severity: "error", Reason: "named wizard and spell name removed from SRD 5.2.1"},
 	{Term: "aasimar", Category: "excluded_ip", Severity: "error", Reason: "excluded from SRD 5.2.1"},
+	{Term: "artificer", Category: "excluded_ip", Severity: "error", Reason: "excluded from SRD 5.2.1"},
+	{Term: "blood hunter", Category: "excluded_ip", Severity: "error", Reason: "third-party class outside the SRD"},
+	{Term: "demogorgon", Category: "product_identity", Severity: "error", Reason: "named character/lore outside the SRD 5.2.1 policy"},
+	{Term: "asmodeus", Category: "product_identity", Severity: "error", Reason: "named character/lore outside the SRD 5.2.1 policy"},
+	{Term: "baphomet", Category: "product_identity", Severity: "error", Reason: "named character/lore outside the SRD 5.2.1 policy"},
+	{Term: "mephistopheles", Category: "product_identity", Severity: "error", Reason: "named character/lore outside the SRD 5.2.1 policy"},
+	{Term: "belial", Category: "product_identity", Severity: "error", Reason: "named character/lore outside the SRD 5.2.1 policy"},
+	{Term: "dispater", Category: "product_identity", Severity: "error", Reason: "named character/lore outside the SRD 5.2.1 policy"},
+	{Term: "fraz'urb-luu", Category: "product_identity", Severity: "error", Reason: "named character/lore outside the SRD 5.2.1 policy"},
+	{Term: "fraz-urb'luu", Category: "product_identity", Severity: "error", Reason: "named character/lore outside the SRD 5.2.1 policy"},
+	{Term: "ultroloth", Category: "product_identity", Severity: "error", Reason: "named lore creature outside the SRD 5.2.1 policy"},
+	{Term: "yugoloth", Category: "product_identity", Severity: "error", Reason: "named lore creature outside the SRD 5.2.1 policy"},
+	{Term: "vistani", Category: "product_identity", Severity: "error", Reason: "product identity from a campaign setting"},
+	{Term: "kwalish", Category: "trademark", Severity: "error", Reason: "named item outside the SRD 5.2.1 policy"},
 
 	// Official adventures.
 	{Term: "dragon heist", Category: "adventure", Severity: "error", Reason: "official adventure name"},
@@ -116,7 +148,10 @@ var protectedTerms = []ProtectedTerm{
 	{Term: "eberron", Category: "setting", Severity: "error", Reason: "official campaign setting"},
 	{Term: "spelljammer", Category: "setting", Severity: "error", Reason: "official campaign setting"},
 
-	// Protected items and trademarks.
+	// Protected items, book titles and trademarks.
+	{Term: "dungeon master's guide", Category: "trademark", Severity: "error", Reason: "commercial rulebook title outside the SRD"},
+	{Term: "player's handbook", Category: "trademark", Severity: "error", Reason: "commercial rulebook title outside the SRD"},
+	{Term: "monster manual", Category: "trademark", Severity: "error", Reason: "commercial rulebook title outside the SRD"},
 	{Term: "deck of many things", Category: "trademark", Severity: "error", Reason: "protected magic item name removed from SRD 5.2.1"},
 	{Term: "orb of dragonkind", Category: "trademark", Severity: "error", Reason: "protected magic item name removed from SRD 5.2.1"},
 	{Term: "wizards of the coast", Category: "trademark", Severity: "error", Reason: "publisher trademark (allowed only in the required attribution)"},
@@ -171,12 +206,15 @@ func phrasePattern(phrase, sep string) string {
 }
 
 var (
-	attributionRx = regexp.MustCompile(`(?i)` + phrasePattern(SRDAttribution, `[\s>]+`))
-	srdURLRx      = regexp.MustCompile(`(?i)` + regexp.QuoteMeta(SRDURL))
-	srdLicenseRx  = regexp.MustCompile(`(?i)` + regexp.QuoteMeta(SRDLicenseURL))
+	attributionRx   = regexp.MustCompile(`(?i)` + phrasePattern(SRDAttribution, `[\s>]+`))
+	attribution51Rx = regexp.MustCompile(`(?i)` + phrasePattern(SRD51Attribution, `[\s>]+`))
+	srdURLRx        = regexp.MustCompile(`(?i)` + regexp.QuoteMeta(SRDURL))
+	srd51URLRx      = regexp.MustCompile(`(?i)` + regexp.QuoteMeta(SRD51URL))
+	srdLicenseRx    = regexp.MustCompile(`(?i)` + regexp.QuoteMeta(SRDLicenseURL))
 
-	normalizedAttribution = normalizeAttributionText(SRDAttribution)
-	normalizedEssential   = normalizeAttributionText(essentialAttributionSentence)
+	normalizedAttribution   = normalizeAttributionText(SRDAttribution)
+	normalizedAttribution51 = normalizeAttributionText(SRD51Attribution)
+	normalizedEssential     = normalizeAttributionText(essentialAttributionSentence)
 )
 
 // IsProtectedTerm reports whether text contains a protected term and returns
@@ -230,6 +268,14 @@ var defaultExtensions = map[string]bool{
 	".yml":  true,
 }
 
+// deepExtensions covers every text-bearing file type in the repository so the
+// compliance gate can audit code comments, prompts, docs, fixtures and data.
+var deepExtensions = map[string]bool{
+	".md": true, ".json": true, ".txt": true, ".csv": true, ".html": true,
+	".yaml": true, ".yml": true, ".go": true, ".sh": true, ".ps1": true,
+	".tmpl": true, ".css": true, ".mmd": true, ".toml": true, ".xml": true,
+}
+
 var skippedDirNames = map[string]bool{
 	".git":         true,
 	"node_modules": true,
@@ -272,8 +318,10 @@ func violationMessage(term ProtectedTerm) string {
 // wrapping, blockquote markers and curly quotes.
 func HasAttribution(text string) bool {
 	normalized := normalizeAttributionText(text)
-	return strings.Contains(normalized, normalizedAttribution) ||
+	has52 := strings.Contains(normalized, normalizedAttribution) ||
 		strings.Contains(normalized, normalizedEssential)
+	has51 := strings.Contains(normalized, normalizedAttribution51)
+	return has52 && has51
 }
 
 func normalizeAttributionText(s string) string {
@@ -322,15 +370,17 @@ func ScanDir(root string, opts ScanOptions) (Report, error) {
 			Term:     "srd_attribution",
 			Category: "attribution",
 			Severity: "warning",
-			Message:  "the required SRD 5.2.1 attribution statement is missing; include the CC-BY-4.0 SRD 5.2.1 attribution in exported or shipped content",
+			Message:  "the required SRD 5.2.1 and SRD 5.1 attribution statements are missing; include both CC-BY-4.0 attributions in exported or shipped content",
 		})
 	}
 	report.Passed = passed(report.Violations)
 	return report, nil
 }
 
-// ScanRepo scans the repository's shipped content targets. Legal-policy
-// allowlist files are excluded from violation scanning.
+// ScanRepo scans the whole repository tree (docs, prompts, examples,
+// scripts, Go source/comments, fixtures and embedded data) for protected
+// terms. Only internal/compliance (the blocklist itself and its negative tests)
+// is excluded; required attribution statements are stripped before scanning.
 func ScanRepo(root string) (Report, error) {
 	report := Report{
 		Target:     root,
@@ -338,52 +388,13 @@ func ScanRepo(root string) (Report, error) {
 		Violations: make([]Violation, 0),
 	}
 
-	excludes := []string{"docs/srd-compliance-roadmap.md", "NOTICE"}
-
-	fileTargets := []string{"README.md", "README.es.md"}
-	for _, rel := range fileTargets {
-		full := filepath.Join(root, filepath.FromSlash(rel))
-		info, err := os.Stat(full)
-		if err != nil {
-			if os.IsNotExist(err) {
-				continue
-			}
-			return report, fmt.Errorf("stat %s: %w", rel, err)
-		}
-		if info.IsDir() {
-			continue
-		}
-		if err := scanReportFile(root, full, excludes, &report); err != nil {
-			return report, err
-		}
+	excludes := []string{
+		"internal/compliance",
 	}
 
-	dirTargets := []struct {
-		rel  string
-		exts map[string]bool
-	}{
-		{rel: "skills", exts: defaultExtensions},
-		{rel: "agents", exts: defaultExtensions},
-		{rel: "docs", exts: defaultExtensions},
-		{rel: "internal/rules5e/data", exts: map[string]bool{".json": true}},
+	if err := walkAndScan(root, root, deepExtensions, excludes, &report); err != nil {
+		return report, err
 	}
-	for _, target := range dirTargets {
-		full := filepath.Join(root, filepath.FromSlash(target.rel))
-		info, err := os.Stat(full)
-		if err != nil {
-			if os.IsNotExist(err) {
-				continue
-			}
-			return report, fmt.Errorf("stat %s: %w", target.rel, err)
-		}
-		if !info.IsDir() {
-			continue
-		}
-		if err := walkAndScan(root, full, target.exts, excludes, &report); err != nil {
-			return report, err
-		}
-	}
-
 	report.Passed = passed(report.Violations)
 	return report, nil
 }
@@ -550,7 +561,9 @@ func normalizeRelPath(p string) string {
 
 func stripAllowedText(text string) string {
 	text = blankMatches(attributionRx, text)
+	text = blankMatches(attribution51Rx, text)
 	text = blankMatches(srdURLRx, text)
+	text = blankMatches(srd51URLRx, text)
 	text = blankMatches(srdLicenseRx, text)
 	return text
 }
@@ -573,9 +586,6 @@ func findTermMatches(sanitized string) []textMatch {
 		locations := matcher.re.FindAllStringIndex(sanitized, -1)
 		for _, loc := range locations {
 			if !hasAlnumBoundaries(sanitized, loc[0], loc[1]) {
-				continue
-			}
-			if isCompatibilityToken(sanitized, loc[0], loc[1], matcher.term.Term) {
 				continue
 			}
 			matches = append(matches, textMatch{
@@ -606,17 +616,6 @@ func findTermMatches(sanitized string) []textMatch {
 		lastEnd = match.end
 	}
 	return result
-}
-
-// isCompatibilityToken exempts lowercase `wotc` identifiers used as legacy CLI
-// flags, scope names or rule prefixes (e.g. --scope=wotc, wotc_developments,
-// wotc-srd, scope="wotc"). Capitalized prose mentions (WotC/WOTC/Wotc) are
-// still reported.
-func isCompatibilityToken(s string, start, end int, term string) bool {
-	if term != "wotc" {
-		return false
-	}
-	return s[start:end] == "wotc"
 }
 
 func hasAlnumBoundaries(s string, start, end int) bool {

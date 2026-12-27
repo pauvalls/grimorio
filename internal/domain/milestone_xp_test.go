@@ -4,15 +4,15 @@ import (
 	"testing"
 )
 
-func TestGetPHBMilestoneThresholds(t *testing.T) {
-	thresholds := GetPHBMilestoneThresholds()
+func TestGetSRDMilestoneThresholds(t *testing.T) {
+	thresholds := GetSRDMilestoneThresholds()
 
 	// Verify we have thresholds for all 20 levels
 	if len(thresholds) != 20 {
 		t.Errorf("expected 20 thresholds, got %d", len(thresholds))
 	}
 
-	// Verify key thresholds match PHB
+	// Verify key thresholds match SRD 5e
 	expectedKeyThresholds := map[int]int{
 		1:  0,      // Level 1
 		2:  300,    // Level 2

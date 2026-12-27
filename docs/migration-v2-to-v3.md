@@ -120,7 +120,7 @@ rm VERSION
 ## New Features in v3.0.0
 
 ### Milestone XP Tracking
-- Per-chapter XP tables following PHB thresholds
+- Per-chapter XP tables following SRD 5e thresholds
 - Party level progression tracking
 - Session-by-session milestone tracking
 

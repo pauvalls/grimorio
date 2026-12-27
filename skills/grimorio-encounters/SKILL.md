@@ -51,7 +51,7 @@ El template define el formato SRD obligatorio para encuentros.
 4. VALIDAR antes de guardar:
    - validate_canon() con entity_references
    - process_consistency_gate() para validación batch
-   - **validate_monster(markdown=<cada criatura>)** — chequeo de CR vs DMG cap. 9
+   - **validate_monster(markdown=<cada criatura>)** — chequeo de CR vs Grimorio design guide
    - Máximo 3 reintentos si falla
 
 5. GUARDAR solo si validación pasa:
@@ -67,8 +67,8 @@ criatura del encuentro, llamar `validate_monster(markdown=<criatura>)` y
 verificar:
 
 - `severity ≤ minor` para cada criatura.
-- El XP total del encuentro (con el multiplicador multi-monstruo de DMG p. 82)
-  cae dentro del presupuesto diario de XP del partido (DMG p. 84).
+- El XP total del encuentro (con el multiplicador multi-monstruo de Grimorio design table)
+  cae dentro del presupuesto diario de XP del partido (Grimorio design table).
 
 Si alguna criatura es `severity=major`, regenerar el encuentro.
 

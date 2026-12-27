@@ -120,7 +120,7 @@ code is 0 when clean, 1 when there are errors, 2 on usage problems.
 
 ```bash
 # Just the SRD format rules (legacy alias)
-grimorio validate --scope=wotc my-campaign
+grimorio validate --scope=format my-campaign
 
 # SRD 5.2.1 legal compliance only
 grimorio validate --scope=srd my-campaign
@@ -303,7 +303,7 @@ uso.
 
 ```bash
 # Solo reglas de formato SRD (alias legado)
-grimorio validate --scope=wotc mi-campana
+grimorio validate --scope=format mi-campana
 
 # Solo cumplimiento legal SRD 5.2.1
 grimorio validate --scope=srd mi-campana

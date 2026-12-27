@@ -1,16 +1,16 @@
 # Grimorio SRD Compliance, Homebrew & PC Game — Roadmap
 
-Status: Phase 0 implemented (legal baseline + compliance gate)  
+Status: Phase 0 implemented + second full legal audit completed  
 Scope: content policy, compliance checker, homebrew generators, shipped data/prompts, PC-game generation track  
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 ## 1. Problem
 
 Grimorio generates adventures, characters, monsters and exports from D&D 5e
 material. Several parts of the repo and its prompts still mix SRD rules with
-material Wizards of the Coast keeps outside the SRD (product identity, named
-adventures, protected monsters, PHB/DMG-only prose) and some prompts point at
-local copyrighted copies of the DMG/MM/PHB. There is no deterministic gate that
+material the publisher keeps outside the SRD (product identity, named
+adventures, protected monsters, commercial-rulebook prose) and some prompts
+pointed at local copies of commercial rulebooks. There is no deterministic gate that
 stops generated content from using protected names or non-SRD text, and there
 is no single legal source of truth for attribution.
 
@@ -18,44 +18,37 @@ Evidence before this work:
 
 | ID | Finding | Evidence |
 |---|---|---|
-| F1 | `skills/dnd-5e-srd/SKILL.md` lists official WotC adventures (Waterdeep, Strahd, Tiamat...) as copy targets | `skills/dnd-5e-srd/SKILL.md` §1, §12 |
-| F2 | Monster design reference cites local DMG 2014 / MM 2025 files and lists protected monsters (Beholder, Mind Flayer, Tiamat) | `docs/dnd-monster-design-rules.md` §0, §5.3, §7, §10 |
-| F3 | Chapter skill references a published adventure location (LMoP Cragmaw Hideout) | `skills/grimorio-chapters/SKILL.md` Regla 22 |
-| F4 | Embedded feat catalog (`feats.json`, 29 feats) is 2014 PHB content, not SRD (SRD 5.1 has only Grappler; SRD 5.2.1 has 17 feats) | `internal/rules5e/data/feats.json` |
-| F5 | Embedded SRD 5.1 items use pre-5.2.1 protected item names (`Deck of Many Things`, `Orb of Dragonkind`) and mention Tiamat/Beholder | `internal/rules5e/data/srd_items.json` |
-| F6 | Paladin class description includes a named Strahd example | `internal/rules5e/data/srd_classes.json` |
+| F1 | `skills/dnd-5e-srd/SKILL.md` listed named official adventures as copy targets | `skills/dnd-5e-srd/SKILL.md` §1, §12 |
+| F2 | Monster design reference cited local commercial-rulebook files and listed protected creatures | `docs/dnd-monster-design-rules.md` §0, §5.3, §7, §10 |
+| F3 | Chapter skill referenced a published adventure location | `skills/grimorio-chapters/SKILL.md` Regla 22 |
+| F4 | Embedded feat catalog (`feats.json`, 29 feats) was non-SRD content; SRD 5.2.1 has 17 feats | `internal/rules5e/data/feats.json` |
+| F5 | Embedded SRD 5.1 items used protected item names and named lore references | `internal/rules5e/data/srd_items.json` |
+| F6 | Paladin class description included a named character example | `internal/rules5e/data/srd_classes.json` |
 | F7 | Homebrew generators cover spells and classes only; creatures, weapons and backgrounds must be authored by prompts | `internal/services/homebrew_service.go` |
 | F8 | No compliance rule in `grimorio validate`, no MCP `compliance_check`, no CLI compliance command, no CI gate | `internal/services/validation_engine.go`, `cmd/grimorio`, `.github/workflows/ci.yml` |
 | F9 | Exports do not include the SRD 5.2.1 attribution statement | `internal/compiler/markdown_exporter.go`, `internal/compiler/compiler.go` |
 
 ## 2. Legal basis
 
-Grimorio targets **SRD 5.2.1** published by Wizards of the Coast LLC at
-<https://dndbeyond.com/srd> under **CC-BY-4.0** (SRD 5.1 is also available under
-CC-BY-4.0 and is used by the older embedded spell/class/item dataset).
+Grimorio targets **SRD 5.2.1** published at <https://dndbeyond.com/srd> under
+**CC-BY-4.0** (SRD 5.1 is also available under CC-BY-4.0 and is used by the
+older embedded spell/class/item dataset). See `NOTICE` for required attribution.
 
-Required attribution statement (verbatim, included in exports):
-
-> This work includes material from the System Reference Document 5.2.1
-> ("SRD 5.2.1") by Wizards of the Coast LLC, available at
-> https://dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative
-> Commons Attribution 4.0 International License, available at
-> https://creativecommons.org/licenses/by/4.0/legalcode.
+Required attribution: both the SRD 5.2.1 and SRD 5.1 statements in `NOTICE` / `internal/compliance` are included in exports.
 
 Rules of the policy:
 
 1. **Allowed**: everything inside SRD 5.2.1 / SRD 5.1, plus original homebrew
    created by the user/engine. Mechanics may be described as "compatible with
    fifth edition" or "5E compatible".
-2. **Forbidden**: WotC product identity and excluded content — official
+2. **Forbidden**: publisher product identity and excluded content — official
    adventure names, campaign settings, named villains/characters, protected
-   monsters (e.g. beholder, mind flayer, Vecna, Strahd), named spells/trademarks
-   removed from SRD 5.2.1, and any text copied from PHB/DMG/MM or local copies
-   of those books.
+   monsters, named spells/trademarks removed from SRD 5.2.1, and any text copied
+   from commercial rulebooks or local copies of those books.
 3. **Homebrew**: generated content is original, carries `source:
    original-homebrew` and a `license` marker, must not reuse protected names,
-   must not duplicate an SRD entry name, and stays balanced via the existing DMG
-   math adapted to SRD 5.2.1 rules.
+   must not duplicate an SRD entry name, and stays balanced via Grimorio's
+   original design math compatible with SRD 5.2.1 rules.
 4. **Attribution**: every export includes the SRD 5.2.1 statement. No other
    attribution to Wizards is added.
 5. **Compliance gate**: a deterministic check runs in tests, CI, `grimorio
@@ -85,8 +78,8 @@ Rules of the policy:
 - Building the PC game runtime in this phase (see §7 track).
 - Legal advice; the checker enforces a conservative internal policy, not a
   lawyer's opinion.
-- Replacing internal rule names (`wotc_*`, `--scope=wotc`) that are part of the
-  existing CLI/API; they remain backward-compatible aliases.
+- Keeping internal balance data tables as original functional game math rather
+  than reproducing book prose.
 
 ## 4. Architecture
 
@@ -122,7 +115,7 @@ All persisted under `~/campaigns/<campaign>/homebrew/`:
 
 | File | Struct | Generator | Balance source |
 |---|---|---|---|
-| `spells.json` | `HomebrewSpell` | `GenerateSpell` (existing) | DMG-style spell damage table (adapted) |
+| `spells.json` | `HomebrewSpell` | `GenerateSpell` | Grimorio spell damage table |
 | `classes.json` | `HomebrewClass` | `GenerateClass` (existing) | class/role templates |
 | `creatures.json` | `HomebrewCreature` | `GenerateCreature` | `internal/monster/rules` CR table (HP/AC/attack/DC/XP/PB by CR) |
 | `weapons.json` | `HomebrewWeapon` | `GenerateWeapon` | SRD weapon categories/properties/mastery table |
@@ -146,13 +139,16 @@ catalogs; `homebrew_validate` validates all five + compliance.
       scanner, attribution constants) + unit tests.
 - [x] Add `ComplianceService`, CLI `grimorio compliance`, `validate --scope=srd`,
       `CheckConsistency` `srd_*` rules, MCP `compliance_check`.
-- [x] Add homebrew generators for creatures, weapons and backgrounds with
-      persistence, list, validation, protected-name rejection and tests.
-- [x] Add MCP tools `generate_creature`, `generate_weapon`,
-      `generate_background`; document them in the DM/architect prompts and docs.
-- [x] Replace embedded feats catalog with SRD 5.2.1's 17 feats; rename
-      `Deck of Many Things` → `Mysterious Deck`, `Orb of Dragonkind` → `Dragon
-      Orb`; remove the Strahd example from the paladin description.
+- [x] Add homebrew generators for creatures, weapons, armor, magic items, feats
+      and backgrounds with persistence, list, validation, protected-name
+      rejection and tests (SRD free catalog has only 4 backgrounds and 17 feats;
+      original homebrew fills the gap).
+- [x] Add MCP tools `generate_creature`, `generate_weapon`, `generate_armor`,
+      `generate_item`, `generate_feat` and `generate_background`; document them
+      in the DM/architect prompts and docs.
+- [x] Replace embedded feats catalog with SRD 5.2.1's 17 feats; rename two
+      protected item names to `Mysterious Deck` and `Dragon Orb`; remove the
+      named character example from the paladin description.
 - [x] Sanitize `skills/dnd-5e-srd`, `skills/grimorio-chapters`,
       `docs/dnd-monster-design-rules.md` (+ shipped copy) and other shipped
       prompts/docs: no official adventure names, protected monsters or local
@@ -167,7 +163,7 @@ catalogs; `homebrew_validate` validates all five + compliance.
       provenance file (`data/srd_manifest.json`: version, license, count,
       attribution).
 - [ ] Species/backgrounds catalogs + level-1 character creation from SRD 5.2.1.
-- [ ] Homebrew generators for magic items and feats (original, balanced).
+- [x] Homebrew generators for armor, magic items and feats (original, balanced).
 - [ ] Homebrew import/export (`homebrew_export` / `homebrew_import`) with
       compliance report attached.
 - [ ] Attribution policy applied to generated handouts and character sheets.
@@ -197,7 +193,7 @@ original homebrew only.
       that reads only the game pack. No dependency on `~/projects/project_game`,
       local campaigns, or local SRD PDFs. Ship license/attribution screen.
 - [ ] **G5 — Asset pipeline**: original AI or procedural art/audio only;
-      content provenance recorded in the manifest; no copied WotC artwork.
+      content provenance recorded in the manifest; no copied publisher artwork.
 - [ ] **G6 — Verification**: automated playtest bot (rules correctness, no soft
       locks), schema validation, compliance scan of the generated game pack and
       runtime, deterministic build archive.

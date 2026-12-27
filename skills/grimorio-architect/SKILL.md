@@ -18,7 +18,7 @@ description: Orchestrate end-to-end D&D 5e campaign generation via subagent patt
 **What changed in v5.3 vs v5.0:**
 - **v5.1**: prologue chapter + 7-part sequential chapter generation + bilingual validators + SRD word counts
 - **v5.2**: consolidation phase (Macro-Phase 4.5) — `detect_inconsistencies`, `consolidate_campaign`, `resolve_ambiguity`, `regenerate_index`, `verify_campaign_freshness`
-- **v5.3**: monster design engine — `validate_monster`, `suggest_monster_cr`, `audit_monster_cr` (DMG cap. 9 + MM 2025). Bestiary generation now BLOCKING-gated by CR/VD validation.
+- **v5.3**: monster design engine — `validate_monster`, `suggest_monster_cr`, `audit_monster_cr` (Grimorio design guide + SRD 5.2.1). Bestiary generation now BLOCKING-gated by CR/VD validation.
 
 ---
 
@@ -28,9 +28,12 @@ Use only the SRD 5.2.1 (<https://dndbeyond.com/srd>, CC-BY-4.0) and original
 homebrew. Never use publisher product identity, official adventure/setting
 names, protected monsters/villains or text from commercial rulebooks outside
 the SRD. Homebrew goes through `generate_spell`, `generate_class`,
-`generate_creature`, `generate_weapon` or `generate_background`.
-Before export run `compliance_check(campaign=...)` (or `grimorio validate
---scope=srd`) and fix all violations. See `skills/dnd-5e-srd/SKILL.md` §0.
+`generate_creature`, `generate_weapon`, `generate_armor`, `generate_item`,
+`generate_feat` or `generate_background` (the SRD has only a small free catalog,
+so original homebrew is encouraged for backgrounds, feats, items and armor).
+Before export load `skills/grimorio-srd-compliance/SKILL.md` and run the full
+final gate (`compliance_check`, `validate --scope=srd`, `homebrew_validate`,
+export attribution). Fix all violations. See `skills/dnd-5e-srd/SKILL.md` §0.
 
 ## 0. Language Intake (Mandatory, First Question)
 
@@ -389,7 +392,7 @@ subagent(agent="grimorio-narrative-custodian", prompt="LANG: en
 Validate CHAPTER {N} for '{campaign-name}'.
 
 MCP: validate_canon for chapter-{N}
-MCP: check_consistency scope=wotc
+MCP: check_consistency scope=format
 
 Check:
 - NPC consistency (dead NPCs in earlier chapters don't reappear alive)
@@ -733,7 +736,7 @@ Expected output: `VALIDATION PASSED` with exit code 0.
 
 **Scopes:**
 - `--scope=structure` — directory + file structure only
-- `--scope=wotc` — SRD format only (boxed text, hooks, developments, sidebars; legacy alias)
+- `--scope=format` — SRD format only (boxed text, hooks, developments, sidebars; legacy alias)
 - `--scope=srd` — SRD 5.2.1 legal compliance only (protected terms, homebrew provenance)
 - `--scope=references` — cross-references only
 - `--scope=all` (default) — all checks
@@ -1017,19 +1020,19 @@ BLOCKING GATE: consolidation_report.clean == true
 
 ## v5.3 Addendum: Monster Design Engine
 
-Three MCP tools implement DMG 5e cap. 9 + MM 2025 + SRD 5.1 as an engine-level
+Three MCP tools implement Grimorio design guide + SRD 5.2.1 + SRD 5.1 as an engine-level
 guard. Reference: `docs/dnd-monster-design-rules.md` (authoritative).
 
 ### `validate_monster(markdown, campaign?)` and `validate_monster(monster_name, campaign)`
 
 Validates a single monster stat block against:
-- **Stat block format** (MM 2025): required fields, ordering, line conventions
-- **Ability scores** (DMG cap. 9): point-buy limits vs CR
-- **Hit points** (DMG cap. 9): Hit Dice by Size table
-- **Armor Class** (DMG cap. 9): expected AC vs CR
-- **Proficiency bonus** (DMG cap. 9): CR → PB table
-- **Damage output / Offensive CR** (DMG cap. 9)
-- **Defensive CR** (DMG cap. 9)
+- **Stat block format** (SRD 5.2.1): required fields, ordering, line conventions
+- **Ability scores**: point-buy limits vs CR
+- **Hit points**: Hit Dice by Size table
+- **Armor Class**: expected AC vs CR
+- **Proficiency bonus**: CR → PB table
+- **Damage output / Offensive CR**
+- **Defensive CR**
 
 Returns a `ValidationResult` with `valid: bool` and a list of issues.
 

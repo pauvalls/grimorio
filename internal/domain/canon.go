@@ -242,7 +242,7 @@ type ConsistencyScope string
 const (
 	ConsistencyScopeFull     ConsistencyScope = "full"
 	ConsistencyScopeLoreOnly ConsistencyScope = "lore_only"
-	ConsistencyScopeWotc     ConsistencyScope = "wotc"
+	ConsistencyScopeFormat   ConsistencyScope = "format"
 )
 
 // RelationshipGraph represents the full relationship graph for a campaign

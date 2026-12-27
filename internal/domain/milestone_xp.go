@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// MilestoneXP represents a single milestone in XP progression following PHB thresholds.
+// MilestoneXP represents a single milestone in XP progression following SRD 5e thresholds.
 type MilestoneXP struct {
 	ChapterID       string `json:"chapter_id"`
 	SessionNumber   int    `json:"session_number"`
@@ -17,11 +17,11 @@ type MilestoneXP struct {
 
 // ChapterXPTable represents XP progression for a chapter with level range.
 type ChapterXPTable struct {
-	ChapterID     string       `json:"chapter_id"`
-	ChapterTitle  string       `json:"chapter_title"`
-	LevelRange    LevelRange   `json:"level_range"`
+	ChapterID     string        `json:"chapter_id"`
+	ChapterTitle  string        `json:"chapter_title"`
+	LevelRange    LevelRange    `json:"level_range"`
 	Milestones    []MilestoneXP `json:"milestones"`
-	TotalSessions int          `json:"total_sessions"`
+	TotalSessions int           `json:"total_sessions"`
 }
 
 // LevelRange represents a level range for a chapter.
@@ -30,34 +30,34 @@ type LevelRange struct {
 	Max int `json:"max"`
 }
 
-// GetPHBMilestoneThresholds returns standard PHB milestone XP thresholds for levels 1-20.
+// GetSRDMilestoneThresholds returns standard SRD 5e milestone XP thresholds for levels 1-20.
 // These thresholds represent the cumulative XP needed to reach each level.
-func GetPHBMilestoneThresholds() []int {
+func GetSRDMilestoneThresholds() []int {
 	return []int{
-		0,       // Level 1
-		300,     // Level 2
-		900,     // Level 3
-		2700,    // Level 4
-		6500,    // Level 5
-		14000,   // Level 6
-		23000,   // Level 7
-		34000,   // Level 8
-		48000,   // Level 9
-		64000,   // Level 10
-		85000,   // Level 11
-		100000,  // Level 12
-		120000,  // Level 13
-		155000,  // Level 14
-		195000,  // Level 15
-		240000,  // Level 16
-		305000,  // Level 17
-		385000,  // Level 18
-		490000,  // Level 19
-		630000,  // Level 20
+		0,      // Level 1
+		300,    // Level 2
+		900,    // Level 3
+		2700,   // Level 4
+		6500,   // Level 5
+		14000,  // Level 6
+		23000,  // Level 7
+		34000,  // Level 8
+		48000,  // Level 9
+		64000,  // Level 10
+		85000,  // Level 11
+		100000, // Level 12
+		120000, // Level 13
+		155000, // Level 14
+		195000, // Level 15
+		240000, // Level 16
+		305000, // Level 17
+		385000, // Level 18
+		490000, // Level 19
+		630000, // Level 20
 	}
 }
 
-// Validate checks if the ChapterXPTable is valid according to PHB milestone progression.
+// Validate checks if the ChapterXPTable is valid according to SRD 5e milestone progression.
 func (t *ChapterXPTable) Validate() error {
 	if t.ChapterID == "" {
 		return errors.New("chapter_id is required")
@@ -110,7 +110,7 @@ func ValidateLevelRange(lr LevelRange) error {
 
 // CalculateLevelFromXP calculates the character level from cumulative XP.
 func CalculateLevelFromXP(xp int) int {
-	thresholds := GetPHBMilestoneThresholds()
+	thresholds := GetSRDMilestoneThresholds()
 	for i := len(thresholds) - 1; i >= 0; i-- {
 		if xp >= thresholds[i] {
 			return i + 1
@@ -132,7 +132,7 @@ func GetXPNeededForLevel(level int) int {
 	if level < 1 || level > 20 {
 		return 0
 	}
-	thresholds := GetPHBMilestoneThresholds()
+	thresholds := GetSRDMilestoneThresholds()
 	return thresholds[level-1]
 }
 
@@ -141,6 +141,6 @@ func GetXPNeededForNextLevel(currentLevel int) int {
 	if currentLevel < 1 || currentLevel >= 20 {
 		return 0
 	}
-	thresholds := GetPHBMilestoneThresholds()
+	thresholds := GetSRDMilestoneThresholds()
 	return thresholds[currentLevel] - thresholds[currentLevel-1]
 }

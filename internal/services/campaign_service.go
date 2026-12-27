@@ -171,9 +171,9 @@ func (s *CampaignService) generateSessionZero(campaign *domain.Campaign) error {
 		Tone:                 "heroic",
 		HouseRules:           "Ninguna por defecto. Agregá las reglas de casa de tu mesa aquí.",
 		StartingLevel:        "1",
-		AllowedSources:       "Player's Handbook, Dungeon Master's Guide",
+		AllowedSources:       "SRD 5.2.1, SRD 5.1, original-homebrew",
 		StatMethod:           "Standard Array (15, 14, 13, 12, 10, 8) o Point Buy",
-		SuggestedBackgrounds: "Acolyte, Criminal, Folk Hero, Sage, Soldier",
+		SuggestedBackgrounds: "Acolyte, Criminal, Sage, Soldier",
 		ToneDescription:      "Una aventura épica donde los héroes enfrentan desafíos crecientes mientras descubren secretos del mundo.",
 		ShockPoints: []domain.ShockPoint{
 			{

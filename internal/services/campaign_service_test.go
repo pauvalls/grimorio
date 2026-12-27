@@ -32,7 +32,7 @@ func TestCampaignService_CreateCampaign(t *testing.T) {
 			name:         "create valid campaign",
 			campaignName: "test-campaign",
 			title:        "Test Campaign",
-			setting:      "Forgotten Realms",
+			setting:      "The Sundered Coast",
 			wantErr:      false,
 		},
 		{

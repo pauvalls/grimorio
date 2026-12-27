@@ -116,12 +116,12 @@ func (s *DMContextService) GetContext(ctx context.Context, campaignID string, se
 		}
 	}
 	payload.SessionNum = sessionNum
-	
+
 	// Apply compression if enabled
 	if compressionEnabled && compressionThreshold > 0 {
 		state.SessionLog = s.compressSessionLog(state.SessionLog, sessionNum, compressionThreshold)
 	}
-	
+
 	payload.NarrativeState = buildNarrativeContext(state)
 
 	// Load session prep (optional)
@@ -198,7 +198,7 @@ func (s *DMContextService) GetContext(ctx context.Context, campaignID string, se
 			payload.NPCs[n.Name] = npcCtx
 		}
 	}
-	
+
 	// Fallback: Load NPCs from canon entities if repo returned empty
 	if len(payload.NPCs) == 0 {
 		for _, e := range canonDoc.Entities {
@@ -228,7 +228,7 @@ func (s *DMContextService) GetContext(ctx context.Context, campaignID string, se
 			}
 		}
 	}
-	
+
 	// Warning if NPCs are still empty
 	if len(payload.NPCs) == 0 {
 		warnings = append(warnings, "📜 No NPCs loaded — create NPCs via save_npcs or add to campaign markdown files")
@@ -293,16 +293,16 @@ func (s *DMContextService) GetContext(ctx context.Context, campaignID string, se
 			}
 		}
 	}
-	
+
 	// Fallback: Load monsters from canon entities if repo returned empty
 	if len(payload.Bestiary) == 0 {
 		for _, e := range canonDoc.Entities {
 			if e.Type == domain.EntityTypeMonster {
 				mc := domain.MonsterContext{
-					Name:             e.Name,
-					CR:               "",
-					Tactics:          "",
-					DescriptiveCues:  map[string]string{},
+					Name:            e.Name,
+					CR:              "",
+					Tactics:         "",
+					DescriptiveCues: map[string]string{},
 				}
 				if hp, ok := e.Properties["hp"].(int); ok {
 					mc.HP = hp
@@ -327,7 +327,7 @@ func (s *DMContextService) GetContext(ctx context.Context, campaignID string, se
 			}
 		}
 	}
-	
+
 	// Warning if bestiary is still empty
 	if len(payload.Bestiary) == 0 {
 		warnings = append(warnings, "⚔️ No bestiary loaded — create monsters via save_bestiary or add to campaign markdown files")
@@ -355,8 +355,8 @@ func (s *DMContextService) GetContext(ctx context.Context, campaignID string, se
 			}
 		}
 	}
-	
-	// Fallback: Load WotC-format areas from markdown files (chapters/ or areas/)
+
+	// Fallback: Load SRD-format areas from markdown files (chapters/ or areas/)
 	if len(payload.Areas) == 0 {
 		areas, chapterNPCs, monsterNames, loadWarnings, loadErr := s.loadCampaignAreas(campaignID)
 		if loadErr != nil {
@@ -478,7 +478,7 @@ func (s *DMContextService) GetContext(ctx context.Context, campaignID string, se
 			}
 		}
 	}
-	
+
 	// Fallback: Load factions from canon entities if repo returned empty
 	if len(payload.Factions) == 0 {
 		for _, e := range canonDoc.Entities {
@@ -497,7 +497,7 @@ func (s *DMContextService) GetContext(ctx context.Context, campaignID string, se
 			}
 		}
 	}
-	
+
 	// Warning if factions are still empty
 	if len(payload.Factions) == 0 {
 		warnings = append(warnings, "🏛️ No factions loaded — create factions via save_npcs (includes factions) or add to campaign markdown files")
@@ -625,14 +625,14 @@ func buildCanonContext(doc *domain.CanonDocument) *domain.CanonContext {
 func buildNarrativeContext(state *domain.NarrativeState) *domain.NarrativeContext {
 	if state == nil {
 		return &domain.NarrativeContext{
-			CurrentSession:    0,
-			RevealedClues:     []domain.RevealedClue{},
-			ActiveQuests:      []domain.QuestState{},
-			CompletedQuests:   []domain.QuestState{},
-			FailedQuests:      []domain.QuestState{},
-			DeadNPCs:          []domain.NPCDeathRecord{},
-			KeyItems:          []domain.KeyItem{},
-			SessionLog:        []domain.SessionRecord{},
+			CurrentSession:  0,
+			RevealedClues:   []domain.RevealedClue{},
+			ActiveQuests:    []domain.QuestState{},
+			CompletedQuests: []domain.QuestState{},
+			FailedQuests:    []domain.QuestState{},
+			DeadNPCs:        []domain.NPCDeathRecord{},
+			KeyItems:        []domain.KeyItem{},
+			SessionLog:      []domain.SessionRecord{},
 		}
 	}
 	return &domain.NarrativeContext{
@@ -799,7 +799,7 @@ func orEmptySlice[T any](s []T) []T {
 	return s
 }
 
-// loadAreasFromAreasDir parses WotC-format area files from the legacy areas/ directory.
+// loadAreasFromAreasDir parses SRD-format area files from the legacy areas/ directory.
 // This is a fallback when V3 repository (areas_v3/*.json) is not available.
 func (s *DMContextService) loadAreasFromAreasDir(campaignID string) ([]domain.AreaContext, error) {
 	areasDir := filepath.Join(s.baseDir, campaignID, "areas")
@@ -820,7 +820,7 @@ func (s *DMContextService) loadAreasFromAreasDir(campaignID string) ([]domain.Ar
 		}
 
 		// Parse chapter file to extract areas
-		// WotC format: ## Area X: Title
+		// SRD format: ## Area X: Title
 		lines := strings.Split(string(content), "\n")
 		var currentArea *domain.AreaContext
 		var areaNumber int

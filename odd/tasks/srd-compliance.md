@@ -18,7 +18,7 @@ and publish a roadmap covering the PC-game generation track.
 - Sanitize shipped data/prompts/docs: SRD 5.2.1 feat catalog, rename protected
   item names (`Mysterious Deck`, `Dragon Orb`), remove protected adventure/monster
   references and local copyrighted-source citations, rebrand prompt prose from
-  "WotC" to "SRD 5e"
+  "SRD" to "SRD 5e"
 - Attribution in exported campaigns (markdown/PDF/EPUB)
 - CI compliance gate (Go test + CLI scan) and docs roadmap
   `docs/srd-compliance-roadmap.md` including the PC-game generation track

@@ -13,42 +13,42 @@ func TestValidateAreaMarkdown(t *testing.T) {
 		checks  []string
 	}{
 		{
-			name: "valid chapter with 10 areas",
-			input: generateValidAct(10, 300),
+			name:    "valid chapter with 10 areas",
+			input:   generateValidAct(10, 300),
 			wantErr: false,
 		},
 		{
-			name: "valid chapter with 7 areas (minimum)",
-			input: generateValidAct(7, 300),
+			name:    "valid chapter with 7 areas (minimum)",
+			input:   generateValidAct(7, 300),
 			wantErr: false,
 		},
 		{
-			name: "too few areas (below 7)",
-			input: generateValidAct(5, 300),
+			name:    "too few areas (below 7)",
+			input:   generateValidAct(5, 300),
 			wantErr: true,
 			checks:  []string{"area_count"},
 		},
 		{
-			name: "too many areas (above 15)",
-			input: generateValidAct(20, 300),
+			name:    "too many areas (above 15)",
+			input:   generateValidAct(20, 300),
 			wantErr: true,
 			checks:  []string{"area_count"},
 		},
 		{
-			name: "area too short (below 150)",
-			input: generateValidAct(10, 80),
+			name:    "area too short (below 150)",
+			input:   generateValidAct(10, 80),
 			wantErr: true,
 			checks:  []string{"word_count"},
 		},
 		{
-			name: "area too long (above 600)",
-			input: generateValidAct(10, 700),
+			name:    "area too long (above 600)",
+			input:   generateValidAct(10, 700),
 			wantErr: true,
 			checks:  []string{"word_count"},
 		},
 		{
-			name: "area at 450 words passes (WotC range)",
-			input: generateValidAct(10, 450),
+			name:    "area at 450 words passes (SRD range)",
+			input:   generateValidAct(10, 450),
 			wantErr: false,
 		},
 		{
@@ -375,5 +375,3 @@ func TestValidateChapterWordCount(t *testing.T) {
 		})
 	}
 }
-
-

@@ -93,8 +93,8 @@ const bugbear2014 = `## Bugbear
 **Javelin.** *Melee or Ranged Weapon Attack:* +4 to hit, reach 5 ft. or range 30/120 ft., one target. *Hit:* 9 (2d6 + 2) piercing damage in melee or 5 (1d6 + 2) piercing damage at range.
 `
 
-// beholder2025 is a 2025 MM stat block with the new format.
-const beholder2025 = `## Beholder
+// hollowWatcher2025 is an original SRD 5.2.1-format stat block for tests.
+const hollowWatcher2025 = `## Hollow Watcher
 
 *Large aberration, lawful evil*
 
@@ -117,28 +117,28 @@ const beholder2025 = `## Beholder
 
 ## Combat Highlights
 
-The beholder's central eye projects a 150-foot cone of antimagic. At the start of each of the beholder's turns, it can rotate its central eye in any direction.
+The watcher's central eye emits a 150-foot cone of null magic. At the start of each of its turns, the watcher can aim the cone in any direction.
 
 ## Traits
 
-**Antimagic Cone.** The beholder's central eye projects a 150-foot cone of antimagic. Creatures inside the cone have disadvantage on attack rolls.
+**Null Gaze.** The watcher's central eye emits a 150-foot cone of null magic. Creatures inside the cone have disadvantage on attack rolls.
 
 ## Actions
 
 **Bite.** *Melee Weapon Attack:* +5 to hit, reach 5 ft., one target. *Hit:* 14 (4d6) piercing damage.
 
-**Eye Ray.** The beholder shoots three of the following magical eye rays at random...
+**Binding Ray.** The watcher fires three of its magical rays at random...
 
 ### Bonus Actions
 
-**Eye Ray (3).** The beholder shoots three eye rays.
+**Binding Ray (3).** The watcher fires three rays.
 
 ### Legendary Actions
 
-The beholder can take 3 legendary actions, choosing from the options below.
+The watcher can take 3 legendary actions, choosing from the options below.
 
-**Eye Ray.** The beholder shoots one eye ray.
-**Bite.** The beholder makes one bite attack.
+**Ray.** The watcher fires one ray.
+**Bite.** The watcher makes one bite attack.
 `
 
 func TestParseStatBlock_Goblin2014(t *testing.T) {
@@ -238,7 +238,7 @@ func TestParseStatBlock_Skeleton2014(t *testing.T) {
 		// may not know "poison" as a damage type. Check via damage-immunity
 		// count and ConditionImmunities instead.
 		// Note: the task spec lists poison as a damage type. We have only
-		// the 12 PHB types — poison is included in the design constants.
+		// the 12 SRD 5e types — poison is included in the design constants.
 		if len(m.DamageImmunities) == 0 {
 			t.Error("expected at least 1 damage immunity")
 		}
@@ -272,14 +272,14 @@ func TestParseStatBlock_Bugbear2014(t *testing.T) {
 	}
 }
 
-func TestParseStatBlock_Beholder2025(t *testing.T) {
+func TestParseStatBlock_HollowWatcher2025(t *testing.T) {
 	t.Parallel()
-	m, err := ParseStatBlock(beholder2025)
+	m, err := ParseStatBlock(hollowWatcher2025)
 	if err != nil {
-		t.Fatalf("ParseStatBlock(beholder) returned error: %v", err)
+		t.Fatalf("ParseStatBlock(hollow watcher) returned error: %v", err)
 	}
-	if m.Name != "Beholder" {
-		t.Errorf("Name = %q, want Beholder", m.Name)
+	if m.Name != "Hollow Watcher" {
+		t.Errorf("Name = %q, want Hollow Watcher", m.Name)
 	}
 	if m.Size != rules.SizeLarge {
 		t.Errorf("Size = %q, want Large", m.Size)
@@ -304,7 +304,7 @@ func TestParseStatBlock_Beholder2025(t *testing.T) {
 		t.Errorf("Speed[fly] = %d, want 20", m.Speed[rules.SpeedFly])
 	}
 	if m.Speed[rules.SpeedWalk] != 0 {
-		t.Errorf("Speed[walk] = %d, want 0 (Beholder is immobile)", m.Speed[rules.SpeedWalk])
+		t.Errorf("Speed[walk] = %d, want 0 (Hollow Watcher is immobile)", m.Speed[rules.SpeedWalk])
 	}
 	// Legendary actions parsed.
 	if m.Legendary == nil {

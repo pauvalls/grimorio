@@ -182,7 +182,7 @@ Campaign Validation Report
 Campaign: la-hoja-de-vlad
 Health: fair
 
-❌ [warning] wotc_developments — [chapter_03] Need 3-5 IF-THEN branches
+❌ [warning] format_developments — [chapter_03] Need 3-5 IF-THEN branches
 ✅ [info] faction_reputation_gate — Faction Nobleza: allied (75), consistent
 …
 
@@ -493,7 +493,7 @@ Campaign Validation Report
 Campaign: la-hoja-de-vlad
 Health: fair
 
-❌ [warning] wotc_developments — [chapter_03] Need 3-5 IF-THEN branches
+❌ [warning] format_developments — [chapter_03] Need 3-5 IF-THEN branches
 ✅ [info] faction_reputation_gate — Facción Nobleza: allied (75), consistent
 …
 

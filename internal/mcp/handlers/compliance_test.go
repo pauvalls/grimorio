@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -15,7 +16,7 @@ func TestComplianceCheckHandler(t *testing.T) {
 	if err := os.MkdirAll(campaignDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	content := "# Adventure\n\n" + compliance.SRDAttribution + "\n\nA goblin camp.\n"
+	content := "# Adventure\n\n" + compliance.FullAttribution() + "\n\nA goblin camp.\n"
 	if err := os.WriteFile(filepath.Join(campaignDir, "chapter_01.md"), []byte(content), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +37,8 @@ func TestComplianceCheckHandler(t *testing.T) {
 
 	// Protected term fails and reports the violation.
 	bad := filepath.Join(root, "bad.md")
-	if err := os.WriteFile(bad, []byte("A mind flayer appears.\n"), 0644); err != nil {
+	term := compliance.ProtectedTerms()[0].Term
+	if err := os.WriteFile(bad, []byte(fmt.Sprintf("A %s appears.\n", term)), 0644); err != nil {
 		t.Fatal(err)
 	}
 	out = invokePlay(t, h.HandleComplianceCheck(), "compliance_check", map[string]any{"path": bad})

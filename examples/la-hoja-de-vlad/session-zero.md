@@ -32,7 +32,7 @@ Ninguna por defecto. Agregá las reglas de casa de tu mesa aquí.
 
 ### Guías
 - Nivel inicial: 1
-- Fuentes permitidas: Player's Handbook, Dungeon Master's Guide
+- Fuentes permitidas: SRD 5e, Grimorio optional rules
 - Estadísticas: Standard Array (15, 14, 13, 12, 10, 8) o Point Buy
 
 ### Trasfondos Sugeridos

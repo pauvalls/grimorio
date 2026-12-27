@@ -8,7 +8,7 @@ Mejorar al DM de Grimorio a partir de la revisión de la sesión `ses_d51994e1af
    condiciones, armas/ataques del PJ, espacios/concentración y acciones del monstruo).
 2. Personajes (compañeros/NPCs) que hablen y propongan planes por iniciativa propia.
 3. Combates equilibrados (aviso automático + constructor `encounter_build`); los bichos usan el
-   bestiario en formato Monster Manual 2025 (`monster_lookup`, autocompletado en `combat_start`).
+   bestiario en formato SRD bestiary 2025 (`monster_lookup`, autocompletado en `combat_start`).
 4. Ritmo del modo táctico: 3–5 combates por sesión (la sesión revisada solo tuvo 1, trivial);
    `game_mode` persistido + `session_pacing`.
 5. Roadmap `.md` con opciones y tareas completas, merge a `main` y nueva versión (`v5.10.0`).
@@ -31,9 +31,9 @@ Mejorar al DM de Grimorio a partir de la revisión de la sesión `ses_d51994e1af
 
 ## Tasks
 - [x] T1 — Modelo y journal: `GameMode`, `Combatant` enriquecido, stamp de `SessionNum`, `live_state_patch.game_mode`
-- [x] T2 — `MonsterLibrary` + `monster_lookup` (bestiario MM 2025, JSON, biblioteca externa)
+- [x] T2 — `MonsterLibrary` + `monster_lookup` (bestiario SRD 5.2.1, JSON, biblioteca externa)
 - [x] T3 — Combate enriquecido: autocompletado MM, `balance`, `combat_brief`, `combat_status`/`combat_turn_next` con briefing, vista jugador
-- [x] T4 — `encounter_build` equilibrado por presupuesto DMG y tamaño de grupo
+- [x] T4 — `encounter_build` equilibrado por presupuesto optional rules y tamaño de grupo
 - [x] T5 — `session_pacing` + integración en `combat_start`/`session_briefing`
 - [x] T6 — `party_voice` (ficha de voz + propuestas + NPC aliados)
 - [x] T7 — Prompt `agents/grimorio-dm.md` + docs + tests de prompt

@@ -134,9 +134,7 @@ La Hoja misma, según las profecías, debe cortar siete vínculos específicos p
 | **PJ** | Personaje Jugador |
 | **DM** | Dungeon Master |
 | **NPC** | Personaje No Jugador |
-| **PHB** | Player's Handbook |
-| **DMG** | Dungeon Master's Guide |
-| **MM** | Monster Manual |
+| **SRD** | System Reference Document (rules baseline) |
 | **AC** | Armor Class (Clase de Armadura) |
 | **HP** | Hit Points (Puntos de Golpe) |
 | **DC** | Difficulty Class (Clase de Dificultad) |
@@ -349,12 +347,12 @@ Cada jugador debe crear al menos **un vínculo** y **un gancho** para su persona
 **Método Recomendado:** Standard Array (15, 14, 13, 12, 10, 8)
 
 **Alternativas:**
-- **Point Buy:** 27 puntos (PHB p.13)
+- **Point Buy:** 27 puntos (SRD 5.1/5.2.1)
 - **Rolling:** 4d6 drop lowest (con safety net: si el total de modifiers es menor que Standard Array, usar Standard Array)
 
 ### Race Recommendations
 
-Todas las razas del PHB son válidas. Las siguientes tienen mayor coherencia con el setting:
+Todas las razas del SRD son válidas. Las siguientes tienen mayor coherencia con el setting:
 
 | Raza | Justificación Narrativa |
 |------|------------------------|

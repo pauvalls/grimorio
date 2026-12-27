@@ -56,10 +56,10 @@ func TestDMAgentBilingualLanguageIntake(t *testing.T) {
 		"DM agent glossary table must include the Spanish Iniciativa entry")
 }
 
-// TestDMAgentDocumentsLivePlayAndDMGTools guards that the DM prompt exposes
-// every live-play, DMG optional and PHB reference tool so the agent knows how
+// TestDMAgentDocumentsLivePlayAndOptionalRulesTools guards that the DM prompt exposes
+// every live-play, optional-rules and SRD reference tool so the agent knows how
 // to use the play engine.
-func TestDMAgentDocumentsLivePlayAndDMGTools(t *testing.T) {
+func TestDMAgentDocumentsLivePlayAndOptionalRulesTools(t *testing.T) {
 	root, err := os.Getwd()
 	require.NoError(t, err)
 	data, err := os.ReadFile(filepath.Join(root, "grimorio-dm.md"))
@@ -84,7 +84,7 @@ func TestDMAgentDocumentsLivePlayAndDMGTools(t *testing.T) {
 		"live_checkpoint_restore", "player_sheet_get", "player_party_status", "live_handout",
 		"session_artifacts", "inspiration_award", "combat_morale_check", "madness_roll",
 		"weather_roll", "chase_complication", "rule_lookup",
-		"class_info", "spell_lookup", "generate_spell", "generate_class", "generate_creature", "generate_weapon", "generate_background", "compliance_check",
+		"class_info", "spell_lookup", "generate_spell", "generate_class", "generate_creature", "generate_weapon", "generate_background", "generate_armor", "generate_item", "generate_feat", "compliance_check",
 		"homebrew_list", "spell_add", "cast_spell", "subclass_select",
 		"prepare_spells", "session_briefing",
 		"combat_multiattack", "combat_opportunity_attack",
@@ -106,5 +106,5 @@ func TestDMAgentDocumentsLivePlayAndDMGTools(t *testing.T) {
 	for _, tool := range tools {
 		assert.Contains(t, content, tool, "DM agent prompt must document tool %q", tool)
 	}
-	assert.Contains(t, content, "DMG & PHB mechanics reference", "DM agent prompt must link the DMG/PHB reference")
+	assert.Contains(t, content, "Rules & optional rules reference", "DM agent prompt must link the optional rules/SRD reference")
 }

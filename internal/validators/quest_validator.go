@@ -5,7 +5,7 @@ import (
 	"github.com/pauvalls/grimorio/internal/domain"
 )
 
-// QuestValidator validates quest content according to WotC standards.
+// QuestValidator validates quest content according to SRD standards.
 type QuestValidator struct{}
 
 // NewQuestValidator creates a new QuestValidator.
@@ -35,7 +35,7 @@ func (v *QuestValidator) ValidateApproachSteps(approaches []domain.QuestApproach
 func (v *QuestValidator) ValidateFailureStates(failures []domain.QuestFailure) error {
 	hasSoft := false
 	hasHard := false
-	
+
 	for _, failure := range failures {
 		if failure.Type == "soft" {
 			hasSoft = true
@@ -44,14 +44,14 @@ func (v *QuestValidator) ValidateFailureStates(failures []domain.QuestFailure) e
 			hasHard = true
 		}
 	}
-	
+
 	if !hasSoft {
 		return fmt.Errorf("quest must have soft failure state")
 	}
 	if !hasHard {
 		return fmt.Errorf("quest must have hard failure state")
 	}
-	
+
 	return nil
 }
 

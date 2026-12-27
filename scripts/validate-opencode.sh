@@ -423,12 +423,12 @@ validate_command() {
             print_check "  └─ References templates" "WARN" "No template references"
         fi
         
-        # Check WotC validation
+        # Check SRD validation
         if grep -A 200 '"grimorio"' "$OPENCODE_CONFIG" | grep -q "validate-campaign.sh"; then
-            print_check "  └─ WotC validation included" "PASS"
+            print_check "  └─ SRD validation included" "PASS"
         else
-            print_check "  └─ WotC validation included" "FAIL" "Missing validation script reference"
-            REMEDIATION_STEPS="${REMEDIATION_STEPS}\n- Add WotC validation to /grimorio command"
+            print_check "  └─ SRD validation included" "FAIL" "Missing validation script reference"
+            REMEDIATION_STEPS="${REMEDIATION_STEPS}\n- Add SRD validation to /grimorio command"
         fi
     else
         print_check "Command: /grimorio" "FAIL" "Not defined"

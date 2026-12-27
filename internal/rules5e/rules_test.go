@@ -9,7 +9,7 @@ func TestNormalizeClass(t *testing.T) {
 	cases := map[string]string{
 		"mago": "mago", "Wizard": "mago", "guerrero": "guerrero", "fighter": "guerrero",
 		"clérigo": "clerigo", "cleric": "clerigo", "rogue": "picaro", "warlock": "brujo",
-		"artificer": "artifice", "nope": "",
+		"nope": "",
 	}
 	for in, want := range cases {
 		if got := NormalizeClass(in); got != want {
@@ -39,9 +39,6 @@ func TestSpellSlots(t *testing.T) {
 	}
 	if s := SpellSlots("paladin", 5); s[1] != 4 || s[2] != 2 {
 		t.Errorf("paladin 5 slots = %v", s)
-	}
-	if s := SpellSlots("artifice", 1); s[1] != 2 {
-		t.Errorf("artificer 1 slots = %v", s)
 	}
 	if s := SpellSlots("guerrero", 5); len(s) != 0 {
 		t.Errorf("fighter should have no slots, got %v", s)
@@ -174,10 +171,10 @@ func TestHighLevelSpells(t *testing.T) {
 	if maxLvl != 9 {
 		t.Errorf("cleric spell list max level = %d, want 9", maxLvl)
 	}
-	// Half casters (paladin/ranger/artificer) cap at 5th level spell lists;
+	// Half casters (paladin/ranger) cap at 5th level spell lists;
 	// the warlock list includes Mystic Arcanum spells up to 9th, while its
 	// pact slots remain capped at 5th by MaxSpellLevel.
-	for _, class := range []string{"paladin", "ranger", "artifice"} {
+	for _, class := range []string{"paladin", "ranger"} {
 		list := SpellList(class)
 		max := 0
 		for _, sp := range list {

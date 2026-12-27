@@ -7,8 +7,8 @@ import (
 	"github.com/pauvalls/grimorio/internal/domain"
 )
 
-// ConditionEffects summarizes the mechanical consequences of PHB conditions
-// (Appendix A) and exhaustion (PHB Ch. 8).
+// ConditionEffects summarizes the mechanical consequences of SRD 5e conditions
+// (Appendix A) and exhaustion (SRD 5.1/5.2.1 rules).
 type ConditionEffects struct {
 	AttackAdv         []string // reasons the creature has advantage on its own attacks
 	AttackDis         []string // reasons the creature has disadvantage on its own attacks

@@ -65,7 +65,7 @@ func (s *SessionContextService) GetFullContext(
 	compressionThreshold int,
 ) (*domain.DMContextPayload, []string, error) {
 	warnings := []string{}
-	
+
 	payload := &domain.DMContextPayload{
 		CampaignID:   campaignID,
 		SessionNum:   sessionNum,
@@ -108,12 +108,12 @@ func (s *SessionContextService) GetFullContext(
 		}
 	}
 	payload.SessionNum = sessionNum
-	
+
 	// Apply compression if enabled
 	if compressionEnabled && compressionThreshold > 0 {
 		state.SessionLog = s.compressSessionLog(state.SessionLog, sessionNum, compressionThreshold)
 	}
-	
+
 	payload.NarrativeState = &domain.NarrativeContext{
 		CurrentSession:  state.CurrentSession,
 		RevealedClues:   state.RevealedClues,
@@ -146,7 +146,7 @@ func (s *SessionContextService) GetFullContext(
 	if state.PartyLevel > 0 {
 		expectedLevel := s.getExpectedLevelForChapter(canonDoc, state.CurrentChapter)
 		if expectedLevel > 0 && state.PartyLevel < expectedLevel {
-			warnings = append(warnings, fmt.Sprintf("⚠️ Party level %d is below recommended %d for %s", 
+			warnings = append(warnings, fmt.Sprintf("⚠️ Party level %d is below recommended %d for %s",
 				state.PartyLevel, expectedLevel, state.CurrentChapter))
 		}
 	}
@@ -165,7 +165,7 @@ func (s *SessionContextService) GetFullContext(
 				LikelyScenarios: prep.LikelyScenarios,
 			}
 			warnings = append(warnings, prepWarnings...)
-			
+
 			// Add chapter progress if available
 			if state.CurrentChapter != "" {
 				objectives := GetChapterObjectives(canonDoc, state.CurrentChapter)
@@ -240,7 +240,7 @@ func (s *SessionContextService) GetFullContext(
 			payload.NPCs[n.Name] = npcCtx
 		}
 	}
-	
+
 	// Fallback: Load NPCs from canon entities if repo returned empty
 	if len(payload.NPCs) == 0 {
 		for _, e := range canonDoc.Entities {
@@ -296,7 +296,7 @@ func (s *SessionContextService) GetFullContext(
 	// (implementation similar to NPCs - omitted for brevity)
 
 	// Load areas (optional)
-	// Try V3 repository first, fallback to WotC markdown
+	// Try V3 repository first, fallback to SRD markdown
 	// (implementation similar to NPCs - omitted for brevity)
 
 	// Load factions (optional)
@@ -327,7 +327,7 @@ func (s *SessionContextService) GetFullContext(
 			}
 		}
 	}
-	
+
 	// Fallback: Load factions from canon entities
 	if len(payload.Factions) == 0 {
 		for _, e := range canonDoc.Entities {
@@ -346,7 +346,6 @@ func (s *SessionContextService) GetFullContext(
 			}
 		}
 	}
-
 
 	// Check PDF availability
 	// (implementation omitted - same as existing)
@@ -416,13 +415,13 @@ func (s *SessionContextService) compressSessionLog(
 	}
 
 	result := make([]domain.SessionRecord, 0, threshold)
-	
+
 	// Keep last N sessions detailed
 	startIdx := len(sessionLog) - threshold
 	if startIdx < 0 {
 		startIdx = 0
 	}
-	
+
 	// Condense older sessions into summary
 	if startIdx > 0 {
 		condensed := domain.SessionRecord{
@@ -431,10 +430,10 @@ func (s *SessionContextService) compressSessionLog(
 		}
 		result = append(result, condensed)
 	}
-	
+
 	// Add recent sessions
 	result = append(result, sessionLog[startIdx:]...)
-	
+
 	return result
 }
 
@@ -458,16 +457,16 @@ func (s *SessionContextService) hashCanon(canon *domain.CanonDocument) string {
 // buildReminders creates DM reminders from state
 func (s *SessionContextService) buildReminders(canon *domain.CanonDocument, state *domain.NarrativeState) []string {
 	reminders := []string{}
-	
+
 	// Dead NPCs
 	for _, death := range state.DeadNPCs {
 		reminders = append(reminders, fmt.Sprintf("💀 %s está muerto", death.Name))
 	}
-	
+
 	// Pending effects
 	for _, effect := range state.PendingEffects {
 		reminders = append(reminders, fmt.Sprintf("⏳ Pending: %s", effect.Description))
 	}
-	
+
 	return reminders
 }

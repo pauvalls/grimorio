@@ -45,10 +45,29 @@ func TestHomebrewLegalGeneratorsHandlers(t *testing.T) {
 		t.Fatalf("unexpected background: %+v", bg)
 	}
 
+	armor := toJSONMap(t, invokePlay(t, f.homebrew.HandleGenerateArmor(), "generate_armor", map[string]any{
+		"campaign": c, "category": "medium", "base_ac": float64(14), "theme": "storm",
+	}))
+	if armor["category"] != "medium" || armor["source"] != "original-homebrew" {
+		t.Fatalf("unexpected armor: %+v", armor)
+	}
+	item := toJSONMap(t, invokePlay(t, f.homebrew.HandleGenerateMagicItem(), "generate_item", map[string]any{
+		"campaign": c, "kind": "ring", "rarity": "rare", "theme": "frost",
+	}))
+	if item["kind"] != "ring" || item["rarity"] != "rare" {
+		t.Fatalf("unexpected item: %+v", item)
+	}
+	feat := toJSONMap(t, invokePlay(t, f.homebrew.HandleGenerateFeat(), "generate_feat", map[string]any{
+		"campaign": c, "category": "general", "theme": "shadow",
+	}))
+	if feat["category"] != "general" || feat["source"] != "original-homebrew" {
+		t.Fatalf("unexpected feat: %+v", feat)
+	}
+
 	listed := toJSONMap(t, invokePlay(t, f.homebrew.HandleHomebrewList(), "homebrew_list", map[string]any{
 		"campaign": c,
 	}))
-	for _, key := range []string{"creatures", "weapons", "backgrounds"} {
+	for _, key := range []string{"creatures", "weapons", "backgrounds", "armor", "items", "feats"} {
 		if _, ok := listed[key]; !ok {
 			t.Fatalf("homebrew_list missing %q: %+v", key, listed)
 		}

@@ -32,7 +32,7 @@ func RegisterCustomClass(ci *ClassInfo) error {
 		return fmt.Errorf("hit die must be between 6 and 12")
 	}
 	switch ci.Caster {
-	case CasterNone, CasterFull, CasterHalf, CasterArtificer, CasterPact:
+	case CasterNone, CasterFull, CasterHalf, CasterPact:
 	default:
 		return fmt.Errorf("invalid caster type %q", ci.Caster)
 	}

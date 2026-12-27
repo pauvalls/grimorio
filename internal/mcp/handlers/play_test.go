@@ -23,7 +23,7 @@ type playHandlerFixture struct {
 	session    *SessionToolsHandlers
 	state      *StateHandlers
 	expr       *ExpressionHandlers
-	dmg        *DMGHandlers
+	dmg        *OptionalRulesHandlers
 	homebrew   *HomebrewHandlers
 	spell      *SpellHandlers
 	content    *ContentHandlers
@@ -66,9 +66,9 @@ func setupPlayHandlerFixture(t *testing.T) *playHandlerFixture {
 	playH.SetKnowledgeService(knowledgeService)
 	playH.SetContinuityService(continuityService)
 	rulesSvc := services.NewRulesService()
-	dmgService := services.NewDMGService(roller, store, sheets)
-	dmgService.SetKnowledgeService(knowledgeService)
-	dmgHandlers := NewDMGHandlers(dmgService, rulesSvc)
+	optionalService := services.NewOptionalRulesService(roller, store, sheets)
+	optionalService.SetKnowledgeService(knowledgeService)
+	optionalHandlers := NewOptionalRulesHandlers(optionalService, rulesSvc)
 	homebrewService := services.NewHomebrewService(dir, roller)
 	homebrewService.LoadAll()
 	homebrewHandlers := NewHomebrewHandlers(homebrewService, rulesSvc)
@@ -89,7 +89,7 @@ func setupPlayHandlerFixture(t *testing.T) *playHandlerFixture {
 	if err := canonRepo.Save(campaign, doc); err != nil {
 		t.Fatal(err)
 	}
-	return &playHandlerFixture{play: playH, charLore: charLore, session: session, state: stateHandlers, expr: expressionHandlers, dmg: dmgHandlers, homebrew: homebrewHandlers, spell: spellHandlers, content: contentHandlers, knowledge: knowledgeService, continuity: continuityService, campaign: campaign, dir: dir}
+	return &playHandlerFixture{play: playH, charLore: charLore, session: session, state: stateHandlers, expr: expressionHandlers, dmg: optionalHandlers, homebrew: homebrewHandlers, spell: spellHandlers, content: contentHandlers, knowledge: knowledgeService, continuity: continuityService, campaign: campaign, dir: dir}
 }
 
 func invokePlay(t *testing.T, h server.ToolHandlerFunc, name string, args map[string]any) string {
@@ -340,7 +340,7 @@ func TestPlayToolsPartyVoice(t *testing.T) {
 	})
 	invokePlay(t, f.charLore.HandleCreateCharacterLore(), "create_character_lore", map[string]any{
 		"campaign": c, "name": "Raika", "race": "humano", "class": "druida", "level": float64(1),
-		"background": "ermitano", "alignment": "N", "goal": "Cure her poisoned valley",
+		"background": "acolito", "alignment": "N", "goal": "Cure her poisoned valley",
 		"hook": "Her village water is cursed",
 	})
 	invokePlay(t, f.play.HandleLiveStatePatch(), "live_state_patch", map[string]any{
@@ -523,7 +523,7 @@ func TestPlayToolsExpressionStateCombatExtras(t *testing.T) {
 	}
 }
 
-func TestPlayToolsInspirationMoraleAndDMGReference(t *testing.T) {
+func TestPlayToolsInspirationMoraleAndOptionalRulesReference(t *testing.T) {
 	f := setupPlayHandlerFixture(t)
 	c := f.campaign
 	invokePlay(t, f.charLore.HandleCreateCharacterLore(), "create_character_lore", map[string]any{
@@ -569,7 +569,7 @@ func TestPlayToolsInspirationMoraleAndDMGReference(t *testing.T) {
 	mad := invokePlay(t, f.dmg.HandleMadnessRoll(), "madness_roll", map[string]any{
 		"campaign": c, "kind": "short", "target": "Lyra",
 	})
-	if !strings.Contains(mad, "\"applied\": true") || !strings.Contains(mad, "DMG 2014") {
+	if !strings.Contains(mad, "\"applied\": true") || !strings.Contains(mad, "Grimorio optional rules") {
 		t.Fatalf("madness_roll unexpected:\n%s", mad)
 	}
 	sheet := invokePlay(t, f.play.HandleSheetGet(), "sheet_get", map[string]any{"campaign": c, "name": "Lyra"})

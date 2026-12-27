@@ -49,7 +49,7 @@ func calculateScores(health *HealthReport, consistency *domain.ConsistencyReport
 			CanonCompleteness:  0,
 			NarrativeCoherence: 0,
 			FactionBalance:     0,
-			WotCCompliance:     0,
+			FormatCompliance:   0,
 			HookCoverage:       0,
 			Status:             "unknown",
 		}
@@ -76,17 +76,17 @@ func calculateScores(health *HealthReport, consistency *domain.ConsistencyReport
 		}
 	}
 
-	// WotC compliance: penalize failures
-	wotcFailures := countWotCFailures(consistency)
-	wotcScore := 100 - (wotcFailures * 5)
-	wotcScore = clampScore(wotcScore)
+	// SRD compliance: penalize failures
+	formatFailures := countFormatFailures(consistency)
+	formatScore := 100 - (formatFailures * 5)
+	formatScore = clampScore(formatScore)
 
 	// Faction balance and hook coverage default to coherence when no data
 	factionScore := coherenceScore
 	hookScore := coherenceScore
 
-	// Weighted overall: consistency 30%, coherence 25%, canon 20%, wotc 15%, faction 5%, hook 5%
-	overall := (consistencyScore*30 + coherenceScore*25 + canonScore*20 + wotcScore*15 + factionScore*5 + hookScore*5) / 100
+	// Weighted overall: consistency 30%, coherence 25%, canon 20%, format 15%, faction 5%, hook 5%
+	overall := (consistencyScore*30 + coherenceScore*25 + canonScore*20 + formatScore*15 + factionScore*5 + hookScore*5) / 100
 
 	status := "healthy"
 	switch {
@@ -105,27 +105,27 @@ func calculateScores(health *HealthReport, consistency *domain.ConsistencyReport
 		CanonCompleteness:  canonScore,
 		NarrativeCoherence: coherenceScore,
 		FactionBalance:     factionScore,
-		WotCCompliance:     wotcScore,
+		FormatCompliance:   formatScore,
 		HookCoverage:       hookScore,
 		Status:             status,
 	}
 }
 
-// countWotCFailures counts consistency issues related to WotC format rules.
-func countWotCFailures(r *domain.ConsistencyReport) int {
+// countFormatFailures counts consistency issues related to SRD format rules.
+func countFormatFailures(r *domain.ConsistencyReport) int {
 	count := 0
 	for _, issue := range r.Issues {
-		if !issue.Passed && isWotCRule(issue.Rule) {
+		if !issue.Passed && isFormatRule(issue.Rule) {
 			count++
 		}
 	}
 	return count
 }
 
-func isWotCRule(rule string) bool {
+func isFormatRule(rule string) bool {
 	switch rule {
-	case "wotc_developments", "wotc_multiple_solutions", "wotc_character_hooks",
-		"wotc_boxed_text", "wotc_npc_word_count":
+	case "format_developments", "format_multiple_solutions", "format_character_hooks",
+		"format_boxed_text", "format_npc_word_count":
 		return true
 	}
 	return false

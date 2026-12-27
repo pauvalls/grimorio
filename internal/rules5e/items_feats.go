@@ -169,7 +169,7 @@ func CostGP(cost string) float64 {
 }
 
 // MagicItemPrice returns a default shop price in gold pieces by rarity
-// (DMG rarity value ranges, midpoint-ish).
+// (optional rules rarity value ranges, midpoint-ish).
 func MagicItemPrice(rarity string) float64 {
 	switch strings.ToLower(strings.TrimSpace(rarity)) {
 	case "common":

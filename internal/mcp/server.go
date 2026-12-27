@@ -258,15 +258,15 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	knowledgeHandlers := handlers.NewKnowledgeHandlers(knowledgeService)
 	continuityService := services.NewContinuityService(cfg.OutputDir, loreService, knowledgeService)
 	continuityHandlers := handlers.NewContinuityHandlers(continuityService)
-	dmgService := services.NewDMGService(playRoller, playStore, sheetService)
+	optionalService := services.NewOptionalRulesService(playRoller, playStore, sheetService)
 	loreService.SetKnowledgeService(knowledgeService)
 	stateService.SetKnowledgeService(knowledgeService)
 	stateService.SetContinuityService(continuityService)
 	playHandlers.SetKnowledgeService(knowledgeService)
 	playHandlers.SetContinuityService(continuityService)
-	dmgService.SetKnowledgeService(knowledgeService)
+	optionalService.SetKnowledgeService(knowledgeService)
 	rulesService := services.NewRulesService()
-	dmgHandlers := handlers.NewDMGHandlers(dmgService, rulesService)
+	optionalHandlers := handlers.NewOptionalRulesHandlers(optionalService, rulesService)
 	homebrewService := services.NewHomebrewService(cfg.OutputDir, playRoller)
 	homebrewService.LoadAll()
 	homebrewHandlers := handlers.NewHomebrewHandlers(homebrewService, rulesService)
@@ -288,11 +288,11 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), campaignHandlers.HandleCreateCampaign())
 
 	s.AddTool(mcp.NewTool("save_chapter",
-		mcp.WithDescription("Save a self-contained chapter with inline NPCs, encounters, and areas (WotC format: 10-15 areas per chapter)"),
+		mcp.WithDescription("Save a self-contained chapter with inline NPCs, encounters, and areas (SRD format: 10-15 areas per chapter)"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 		mcp.WithNumber("chapter_number", mcp.Required(), mcp.Description("Chapter number (1, 2, 3...)"), mcp.Title("Chapter Number")),
 		mcp.WithString("title", mcp.Required(), mcp.Description("Chapter title")),
-		mcp.WithString("content", mcp.Required(), mcp.Description("Full Markdown content with inline NPCs, encounters, and numbered areas (WotC format)")),
+		mcp.WithString("content", mcp.Required(), mcp.Description("Full Markdown content with inline NPCs, encounters, and numbered areas (SRD format)")),
 	), handlers.WithMetrics(metricsService, "save_chapter", campaignHandlers.HandleSaveChapter()))
 
 	s.AddTool(mcp.NewTool("save_chapter_part",
@@ -629,9 +629,9 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), canonHandlers.HandleUpdateNarrativeState())
 
 	s.AddTool(mcp.NewTool("check_consistency",
-		mcp.WithDescription("Check campaign consistency across all artifacts. Scopes: full (all checks + analyzers), lore_only, wotc (chapter/WotC format checks)"),
+		mcp.WithDescription("Check campaign consistency across all artifacts. Scopes: full (all checks + analyzers), lore_only, format (chapter/SRD format checks)"),
 		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
-		mcp.WithString("scope", mcp.Description("Scope: full, lore_only, wotc"), mcp.DefaultString("full")),
+		mcp.WithString("scope", mcp.Description("Scope: full, lore_only, format"), mcp.DefaultString("full")),
 	), canonHandlers.HandleCheckConsistency())
 
 	s.AddTool(mcp.NewTool("process_consistency_gate",
@@ -760,7 +760,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 
 	// Fase 3 product feature tools
 	s.AddTool(mcp.NewTool("campaign_health_dashboard",
-		mcp.WithDescription("Compute and return campaign health scores (0-100) for OverallHealth, CanonCompleteness, NarrativeCoherence, FactionBalance, WotCCompliance, and HookCoverage"),
+		mcp.WithDescription("Compute and return campaign health scores (0-100) for OverallHealth, CanonCompleteness, NarrativeCoherence, FactionBalance, FormatCompliance, and HookCoverage"),
 		mcp.WithString("campaign_id", mcp.Required(), mcp.Description("Campaign name (kebab-case)")),
 	), healthHandlers.HandleCampaignHealthDashboard())
 
@@ -1003,7 +1003,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithNumber("dc", mcp.Required(), mcp.Description("Difficulty class")),
 		mcp.WithBoolean("advantage", mcp.Description("Roll with advantage")),
 		mcp.WithBoolean("disadvantage", mcp.Description("Roll with disadvantage")),
-		mcp.WithBoolean("inspiration", mcp.Description("Spend the character's inspiration for advantage (PHB)")),
+		mcp.WithBoolean("inspiration", mcp.Description("Spend the character's inspiration for advantage (SRD 5e)")),
 		mcp.WithString("visibility", mcp.Description("dm or player")),
 		mcp.WithNumber("seed", mcp.Description("Optional deterministic seed")),
 	), playHandlers.HandleCheckResolve())
@@ -1021,7 +1021,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithBoolean("disadvantage", mcp.Description("Roll with disadvantage")),
 		mcp.WithBoolean("apply", mcp.Description("Apply damage to the active combat target")),
 		mcp.WithBoolean("resolve_concentration", mcp.Description("Roll concentration save for a damaged PC")),
-		mcp.WithBoolean("inspiration", mcp.Description("Spend the attacker's inspiration for advantage (PHB)")),
+		mcp.WithBoolean("inspiration", mcp.Description("Spend the attacker's inspiration for advantage (SRD 5e)")),
 		mcp.WithBoolean("melee", mcp.Description("Melee attack (enables auto-crit vs paralyzed/unconscious)")),
 		mcp.WithString("cover", mcp.Description("Target cover: none, half (+2 AC), three_quarters (+5 AC) or total (no hit)")),
 		mcp.WithBoolean("flanking", mcp.Description("Attacker has flanking advantage")),
@@ -1037,7 +1037,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithArray("targets", mcp.Required(), mcp.Description("Character names making the save")),
 		mcp.WithBoolean("advantage", mcp.Description("Roll with advantage")),
 		mcp.WithBoolean("disadvantage", mcp.Description("Roll with disadvantage")),
-		mcp.WithBoolean("inspiration", mcp.Description("Each target with inspiration spends it for advantage on this save (PHB)")),
+		mcp.WithBoolean("inspiration", mcp.Description("Each target with inspiration spends it for advantage on this save (SRD 5e)")),
 		mcp.WithString("visibility", mcp.Description("dm or player")),
 		mcp.WithNumber("seed", mcp.Description("Optional deterministic seed")),
 	), playHandlers.HandleSaveResolve())
@@ -1748,7 +1748,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), playHandlers.HandleCombatStabilize())
 
 	s.AddTool(mcp.NewTool("monster_lookup",
-		mcp.WithDescription("Look up monsters in the campaign bestiary (MM 2025 markdown), monsters/*.json and optional external library (GRIMORIO_MONSTER_LIBRARY). Returns stats plus parsed actions (attack bonus, damage, type) and traits; exact matches include full detail."),
+		mcp.WithDescription("Look up monsters in the campaign bestiary (SRD 5.2.1 markdown), monsters/*.json and optional external library (GRIMORIO_MONSTER_LIBRARY). Returns stats plus parsed actions (attack bonus, damage, type) and traits; exact matches include full detail."),
 		mcp.WithString("campaign", mcp.Description("Campaign id")),
 		mcp.WithString("query", mcp.Description("Name or substring (accent/case-insensitive); empty lists all monsters")),
 		mcp.WithString("name", mcp.Description("Exact monster name (alternative to query)")),
@@ -1756,7 +1756,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), playHandlers.HandleMonsterLookup())
 
 	s.AddTool(mcp.NewTool("encounter_build",
-		mcp.WithDescription("Build balanced encounter options from the monster library using DMG XP budgets and party size. Returns compositions for easy/medium/hard/deadly."),
+		mcp.WithDescription("Build balanced encounter options from the monster library using Grimorio encounter XP budgets and party size. Returns compositions for easy/medium/hard/deadly."),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithArray("party_levels", mcp.Description("Party levels (defaults to campaign PC sheets)")),
 		mcp.WithString("target", mcp.Description("Target difficulty: easy, medium (default), hard or deadly")),
@@ -1773,7 +1773,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), playHandlers.HandleSessionPacing())
 
 	s.AddTool(mcp.NewTool("encounter_check",
-		mcp.WithDescription("Estimate encounter difficulty (easy/medium/hard/deadly) against DMG XP budgets for the party"),
+		mcp.WithDescription("Estimate encounter difficulty (easy/medium/hard/deadly) against Grimorio encounter XP budgets for the party"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithArray("party_levels", mcp.Description("Optional party levels (defaults to campaign characters)")),
 		mcp.WithArray("monsters", mcp.Required(), mcp.Description("Monsters: [{name?, cr, xp?, count?}]")),
@@ -1867,7 +1867,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithNumber("hours", mcp.Description("Hours to advance")),
 		mcp.WithNumber("minutes", mcp.Description("Minutes to advance")),
 		mcp.WithString("reason", mcp.Description("Why time passed")),
-	), dmgHandlers.HandleTimeAdvance())
+	), optionalHandlers.HandleTimeAdvance())
 
 	s.AddTool(mcp.NewTool("travel_day",
 		mcp.WithDescription("Resolve overland travel: weather, pace distance, terrain factor, navigation checks and optional extreme-temperature exhaustion"),
@@ -1877,7 +1877,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithNumber("days", mcp.Description("Number of travel days (default 1)")),
 		mcp.WithNumber("navigator_modifier", mcp.Description("Navigator Wisdom (Survival) modifier")),
 		mcp.WithBoolean("apply_exhaustion", mcp.Description("Apply DC 10 CON saves for extreme temperatures")),
-	), dmgHandlers.HandleTravelDay())
+	), optionalHandlers.HandleTravelDay())
 
 	s.AddTool(mcp.NewTool("downtime",
 		mcp.WithDescription("Resolve a downtime activity (carousing, crafting, research, training, recuperating, working) and advance time"),
@@ -1885,7 +1885,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithString("name", mcp.Description("Character name")),
 		mcp.WithString("activity", mcp.Required(), mcp.Description("carousing, crafting, research, training, recuperating or working")),
 		mcp.WithNumber("days", mcp.Description("Days spent (default 1)")),
-	), dmgHandlers.HandleDowntime())
+	), optionalHandlers.HandleDowntime())
 
 	s.AddTool(mcp.NewTool("chase_start",
 		mcp.WithDescription("Start a chase tracking quarry, pursuers, distance and environment"),
@@ -1894,20 +1894,20 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithArray("pursuers", mcp.Required(), mcp.Description("Pursuer names")),
 		mcp.WithNumber("distance_feet", mcp.Description("Starting distance in feet (default 60)")),
 		mcp.WithString("environment", mcp.Description("urban or wilderness")),
-	), dmgHandlers.HandleChaseStart())
+	), optionalHandlers.HandleChaseStart())
 
 	s.AddTool(mcp.NewTool("chase_round",
 		mcp.WithDescription("Advance the active chase: rolls a complication, reduces distance, checks escape/catch"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithNumber("quarry_modifier", mcp.Description("Quarry Stealth/escape modifier")),
 		mcp.WithNumber("pursuer_passive", mcp.Description("Pursuer passive Perception (default 12)")),
-	), dmgHandlers.HandleChaseRound())
+	), optionalHandlers.HandleChaseRound())
 
 	s.AddTool(mcp.NewTool("chase_end",
 		mcp.WithDescription("End the active chase and report its outcome"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithString("reason", mcp.Description("Why the chase ended")),
-	), dmgHandlers.HandleChaseEnd())
+	), optionalHandlers.HandleChaseEnd())
 
 	s.AddTool(mcp.NewTool("random_encounter",
 		mcp.WithDescription("Roll an environment encounter (forest, dungeon, urban, wilderness, swamp, mountain) and evaluate it with encounter_check"),
@@ -1917,7 +1917,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), playHandlers.HandleRandomEncounter())
 
 	s.AddTool(mcp.NewTool("homebrew_validate",
-		mcp.WithDescription("Validate campaign homebrew spells, classes, creatures, weapons and backgrounds against balance/completeness and SRD 5.2.1 legal compliance rules"),
+		mcp.WithDescription("Validate campaign homebrew spells, classes, creatures, weapons, backgrounds, armor, magic items and feats against balance/completeness and SRD 5.2.1 legal compliance rules"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 	), homebrewHandlers.HandleHomebrewValidate())
 
@@ -1928,17 +1928,17 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), complianceHandlers.HandleComplianceCheck())
 
 	// ------------------------------------------------------------------
-	// DMG optional mechanics & PHB rules reference
+	// Optional table mechanics & SRD rules reference
 	// ------------------------------------------------------------------
 	s.AddTool(mcp.NewTool("inspiration_award",
-		mcp.WithDescription("Award inspiration to a character (PHB/DMG: max 1 at a time; spend via inspiration=true on a check, attack or save)"),
+		mcp.WithDescription("Award inspiration to a character (SRD/optional rules: max 1 at a time; spend via inspiration=true on a check, attack or save)"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithString("name", mcp.Required(), mcp.Description("Character name")),
 		mcp.WithString("reason", mcp.Description("Why inspiration was awarded (roleplaying, heroic act)")),
 	), playHandlers.HandleInspirationAward())
 
 	s.AddTool(mcp.NewTool("combat_morale_check",
-		mcp.WithDescription("Optional morale rule (DMG p. 273): DC 10 Wisdom save; on failure the combatant flees or surrenders"),
+		mcp.WithDescription("Optional morale rule (Grimorio design table): DC 10 Wisdom save; on failure the combatant flees or surrenders"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithString("target", mcp.Required(), mcp.Description("Combatant name or id")),
 		mcp.WithNumber("dc", mcp.Description("DC (default 10)")),
@@ -1950,29 +1950,29 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), playHandlers.HandleCombatMoraleCheck())
 
 	s.AddTool(mcp.NewTool("madness_roll",
-		mcp.WithDescription("Roll on the DMG madness tables (short, long or indefinite); optionally applies a madness condition to a target"),
+		mcp.WithDescription("Roll on the optional rules madness tables (short, long or indefinite); optionally applies a madness condition to a target"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithString("kind", mcp.Description("short (default), long or indefinite")),
 		mcp.WithString("target", mcp.Description("Optional character name to mark with a madness condition")),
-	), dmgHandlers.HandleMadnessRoll())
+	), optionalHandlers.HandleMadnessRoll())
 
 	s.AddTool(mcp.NewTool("weather_roll",
-		mcp.WithDescription("Roll weather with the DMG tables (temperature, wind, precipitation)"),
+		mcp.WithDescription("Roll weather with the optional rules tables (temperature, wind, precipitation)"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithString("season", mcp.Description("Season or climate description")),
-	), dmgHandlers.HandleWeatherRoll())
+	), optionalHandlers.HandleWeatherRoll())
 
 	s.AddTool(mcp.NewTool("chase_complication",
-		mcp.WithDescription("Roll on the DMG urban or wilderness chase complications table (d20)"),
+		mcp.WithDescription("Roll on the optional rules urban or wilderness chase complications table (d20)"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithString("environment", mcp.Description("urban (default) or wilderness")),
-	), dmgHandlers.HandleChaseComplication())
+	), optionalHandlers.HandleChaseComplication())
 
 	s.AddTool(mcp.NewTool("rule_lookup",
-		mcp.WithDescription("Quick reference for PHB conditions, combat actions and core rules (advantage, concentration, death saves, cover, rests...)"),
+		mcp.WithDescription("Quick reference for SRD 5e conditions, combat actions and core rules (advantage, concentration, death saves, cover, rests...)"),
 		mcp.WithString("query", mcp.Description("Topic, condition or action; empty returns the index")),
 		mcp.WithNumber("limit", mcp.Description("Max results (default 10)")),
-	), dmgHandlers.HandleRuleLookup())
+	), optionalHandlers.HandleRuleLookup())
 
 	// ------------------------------------------------------------------
 	// Complete SRD classes & spells + homebrew generation
@@ -2014,7 +2014,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 	), homebrewHandlers.HandleSpellLookup())
 
 	s.AddTool(mcp.NewTool("generate_spell",
-		mcp.WithDescription("Generate a DMG-balanced homebrew spell, persist it for the campaign and return the full spell"),
+		mcp.WithDescription("Generate a balance-checked homebrew spell, persist it for the campaign and return the full spell"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 		mcp.WithString("name", mcp.Description("Optional explicit spell name")),
 		mcp.WithNumber("level", mcp.Description("Spell level 0-9 (default 1)")),
@@ -2031,7 +2031,7 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithString("name", mcp.Description("Optional explicit class name")),
 		mcp.WithString("concept", mcp.Description("Concept, e.g. storm shaman, shadow blade, rune smith")),
 		mcp.WithString("role", mcp.Description("martial, skirmisher, caster or support (inferred from concept if omitted)")),
-		mcp.WithString("magic", mcp.Description("none, half, full, pact or artificer")),
+		mcp.WithString("magic", mcp.Description("none, half, full or pact")),
 		mcp.WithString("theme", mcp.Description("fire, frost, storm, shadow, nature, divine, arcane, blood, psionic")),
 		mcp.WithString("subclass", mcp.Description("Optional subclass name")),
 		mcp.WithString("template_class", mcp.Description("Optional base class for spell list and slot/known progression")),
@@ -2073,8 +2073,41 @@ func NewServer(cfg *config.Config) (*server.MCPServer, func() error) {
 		mcp.WithString("tool", mcp.Description("Tool proficiency (optional)")),
 	), homebrewHandlers.HandleGenerateBackground())
 
+	s.AddTool(mcp.NewTool("generate_armor",
+		mcp.WithDescription("Generate an original balanced armor or shield (light, medium, heavy or shield), persist it in homebrew/armor.json and return it"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Description("Optional explicit armor name (original)")),
+		mcp.WithString("category", mcp.Description("light, medium, heavy or shield (default medium)")),
+		mcp.WithNumber("base_ac", mcp.Description("Optional base AC within the category range (shield uses 2)")),
+		mcp.WithString("theme", mcp.Description("Theme used for name and description")),
+		mcp.WithString("concept", mcp.Description("Optional concept")),
+	), homebrewHandlers.HandleGenerateArmor())
+
+	s.AddTool(mcp.NewTool("generate_item",
+		mcp.WithDescription("Generate an original balanced magic item (wondrous, weapon, armor, ring, wand, staff, rod, potion or scroll), persist it in homebrew/items.json and return it"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Description("Optional explicit magic item name (original)")),
+		mcp.WithString("kind", mcp.Description("wondrous, weapon, armor, ring, wand, staff, rod, potion or scroll (default wondrous)")),
+		mcp.WithString("rarity", mcp.Description("common, uncommon, rare, very rare or legendary (default uncommon)")),
+		mcp.WithString("theme", mcp.Description("Theme used for name and description")),
+		mcp.WithString("concept", mcp.Description("Optional concept")),
+		mcp.WithString("effect", mcp.Description("Optional original magical effect text")),
+		mcp.WithBoolean("requires_attunement", mcp.Description("Override whether the item requires attunement")),
+	), homebrewHandlers.HandleGenerateMagicItem())
+
+	s.AddTool(mcp.NewTool("generate_feat",
+		mcp.WithDescription("Generate an original balanced feat/ability (origin, general, fighting_style or epic_boon), persist it in homebrew/feats.json and return it"),
+		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
+		mcp.WithString("name", mcp.Description("Optional explicit feat name (original)")),
+		mcp.WithString("category", mcp.Description("origin, general, fighting_style or epic_boon (default general)")),
+		mcp.WithString("theme", mcp.Description("Theme used for name and description")),
+		mcp.WithString("concept", mcp.Description("Optional concept")),
+		mcp.WithString("prerequisite", mcp.Description("Optional prerequisite (defaults by category)")),
+		mcp.WithString("ability_increase", mcp.Description("Optional ability score increase text")),
+	), homebrewHandlers.HandleGenerateFeat())
+
 	s.AddTool(mcp.NewTool("homebrew_list",
-		mcp.WithDescription("List homebrew spells, classes, creatures, weapons and backgrounds persisted for a campaign"),
+		mcp.WithDescription("List homebrew spells, classes, creatures, weapons, backgrounds, armor, magic items and feats persisted for a campaign"),
 		mcp.WithString("campaign", mcp.Required(), mcp.Description("Campaign id")),
 	), homebrewHandlers.HandleHomebrewList())
 

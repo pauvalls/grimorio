@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// MagicItemRarity represents item rarity levels following DMG standards.
+// MagicItemRarity represents item rarity levels following optional rules standards.
 type MagicItemRarity string
 
 const (
@@ -21,33 +21,33 @@ const (
 type MagicItemType string
 
 const (
-	ItemTypeWeapon    MagicItemType = "weapon"
-	ItemTypeArmor     MagicItemType = "armor"
-	ItemTypeWondrous  MagicItemType = "wondrous"
-	ItemTypeRing      MagicItemType = "ring"
-	ItemTypeRod       MagicItemType = "rod"
-	ItemTypeStaff     MagicItemType = "staff"
-	ItemTypeWand      MagicItemType = "wand"
-	ItemTypePotion    MagicItemType = "potion"
-	ItemTypeScroll    MagicItemType = "scroll"
-	ItemTypeShield    MagicItemType = "shield"
+	ItemTypeWeapon   MagicItemType = "weapon"
+	ItemTypeArmor    MagicItemType = "armor"
+	ItemTypeWondrous MagicItemType = "wondrous"
+	ItemTypeRing     MagicItemType = "ring"
+	ItemTypeRod      MagicItemType = "rod"
+	ItemTypeStaff    MagicItemType = "staff"
+	ItemTypeWand     MagicItemType = "wand"
+	ItemTypePotion   MagicItemType = "potion"
+	ItemTypeScroll   MagicItemType = "scroll"
+	ItemTypeShield   MagicItemType = "shield"
 )
 
-// MagicItem represents a magic item with full WotC stat block format.
+// MagicItem represents a magic item with full SRD stat block format.
 type MagicItem struct {
-	ID                   string            `json:"id"`
-	Name                 string            `json:"name"`
-	Type                 MagicItemType     `json:"type"`
-	Subtype              string            `json:"subtype,omitempty"` // longsword, plate, etc.
-	Rarity               MagicItemRarity   `json:"rarity"`
-	AttunementRequired   bool              `json:"attunement_required"`
-	AttunementRequirements string          `json:"attunement_requirements,omitempty"`
-	Properties           []MagicItemProperty `json:"properties"`
-	Lore                 string            `json:"lore"`
-	Hooks                []string          `json:"hooks"`
-	Curse                *ItemCurse        `json:"curse,omitempty"`
-	SourceChapter        string            `json:"source_chapter,omitempty"`
-	ValueGP              int               `json:"value_gp,omitempty"`
+	ID                     string              `json:"id"`
+	Name                   string              `json:"name"`
+	Type                   MagicItemType       `json:"type"`
+	Subtype                string              `json:"subtype,omitempty"` // longsword, plate, etc.
+	Rarity                 MagicItemRarity     `json:"rarity"`
+	AttunementRequired     bool                `json:"attunement_required"`
+	AttunementRequirements string              `json:"attunement_requirements,omitempty"`
+	Properties             []MagicItemProperty `json:"properties"`
+	Lore                   string              `json:"lore"`
+	Hooks                  []string            `json:"hooks"`
+	Curse                  *ItemCurse          `json:"curse,omitempty"`
+	SourceChapter          string              `json:"source_chapter,omitempty"`
+	ValueGP                int                 `json:"value_gp,omitempty"`
 }
 
 // MagicItemProperty represents a single property or ability of a magic item.
@@ -69,7 +69,7 @@ type ItemCharges struct {
 
 // DamageDice represents damage dice for weapon properties.
 type DamageDice struct {
-	Dice      string `json:"dice"` // e.g., "1d6", "2d8"
+	Dice       string `json:"dice"`        // e.g., "1d6", "2d8"
 	DamageType string `json:"damage_type"` // e.g., "fire", "force"
 }
 
@@ -82,7 +82,7 @@ type ItemCurse struct {
 	Permanent     bool   `json:"permanent"`
 }
 
-// Validate checks magic item validity according to DMG standards.
+// Validate checks magic item validity according to optional rules standards.
 func (m *MagicItem) Validate() error {
 	if m.ID == "" {
 		return errors.New("id is required")
@@ -136,7 +136,7 @@ func IsValidRarity(rarity MagicItemRarity) bool {
 	}
 }
 
-// GetMaxBonusForRarity returns max bonus for rarity per DMG guidelines.
+// GetMaxBonusForRarity returns max bonus for rarity per optional rules guidelines.
 func GetMaxBonusForRarity(rarity MagicItemRarity) int {
 	switch rarity {
 	case RarityCommon:

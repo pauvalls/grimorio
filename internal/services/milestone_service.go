@@ -31,7 +31,7 @@ func (s *MilestoneService) GenerateChapterTable(ctx context.Context, chapterID s
 		return nil, fmt.Errorf("invalid level range: %w", err)
 	}
 
-	thresholds := domain.GetPHBMilestoneThresholds()
+	thresholds := domain.GetSRDMilestoneThresholds()
 	sessionsNeeded := domain.CalculateSessionsForLevelRange(levelRange)
 
 	// Adjust sessions to fit within level range

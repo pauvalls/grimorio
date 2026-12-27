@@ -678,7 +678,7 @@ func TestCombatDeathSavesStabilizeAndEncounterCheck(t *testing.T) {
 		t.Fatalf("stabilize wrong: conds=%+v saves=%+v notes=%v", b.Conditions, b.DeathSaves, notes)
 	}
 
-	// Encounter budget: 1 level-1 PC vs one CR 1/4 goblin. DMG p. 82: a party
+	// Encounter budget: 1 level-1 PC vs one CR 1/4 goblin. Grimorio design table: a party
 	// of fewer than three uses the next higher multiplier (1 -> 1.5), so
 	// 50 * 1.5 = 75 -> hard threshold (75) for level 1.
 	res, err := f.combat.CheckEncounter(testCampaign, []int{1}, []EncounterMonster{{Name: "Goblin", CR: 0.25}})
@@ -1038,11 +1038,11 @@ func TestInspirationAndMorale(t *testing.T) {
 	}
 }
 
-func TestDMGMechanicsAndRulesReference(t *testing.T) {
+func TestOptionalRulesMechanicsAndRulesReference(t *testing.T) {
 	f := newPlayFixture(t)
 	charSvc := NewCharacterService(f.chars)
 	f.newCharacter(t, charSvc, "Aria", "elfo", "mago", 2)
-	dmg := NewDMGService(dice.NewSeeded(42), f.store, f.sheets)
+	dmg := NewOptionalRulesService(dice.NewSeeded(42), f.store, f.sheets)
 
 	// Madness: short-term applied to target; long/indefinite without target.
 	mad, err := dmg.RollMadness(testCampaign, "short", "Aria")
@@ -1096,7 +1096,7 @@ func TestDMGMechanicsAndRulesReference(t *testing.T) {
 		t.Fatal("expected invalid chase environment error")
 	}
 
-	// PHB rules quick reference.
+	// SRD 5e rules quick reference.
 	rules := NewRulesService()
 	idx := rules.Lookup("", 0)
 	if idx["count"].(int) < 40 {
@@ -1256,7 +1256,7 @@ func TestConditionEffectsRules(t *testing.T) {
 	}
 	unknown := EffectsFromNames([]string{"madness-short", "stable", "fleeing"}, 0)
 	if unknown.HasAny() {
-		t.Fatalf("non-PHB conditions should not add effects: %+v", unknown)
+		t.Fatalf("non-SRD 5e conditions should not add effects: %+v", unknown)
 	}
 }
 
@@ -1858,7 +1858,7 @@ func TestWorldTimeTravelDowntimeChaseRandomEncounter(t *testing.T) {
 	f := newPlayFixture(t)
 	charSvc := NewCharacterService(f.chars)
 	f.newCharacter(t, charSvc, "Aria", "humano", "mago", 1)
-	dmg := NewDMGService(dice.NewSeeded(5), f.store, f.sheets)
+	dmg := NewOptionalRulesService(dice.NewSeeded(5), f.store, f.sheets)
 
 	adv, err := dmg.AdvanceTime(testCampaign, 1, 2, 30, "test")
 	if err != nil {

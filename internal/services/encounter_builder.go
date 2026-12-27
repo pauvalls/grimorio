@@ -35,7 +35,7 @@ type builtCombo struct {
 }
 
 // BuildEncounter proposes balanced encounter compositions from the monster
-// library using DMG XP thresholds and encounter multipliers.
+// library using optional rules XP thresholds and encounter multipliers.
 func (s *CombatService) BuildEncounter(campaign string, opts EncounterBuildOptions) (map[string]any, error) {
 	target := strings.ToLower(strings.TrimSpace(opts.Target))
 	if target == "" {

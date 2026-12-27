@@ -83,7 +83,7 @@ func TestAuditCampaign_Synthetic(t *testing.T) {
 **Speed** 30 ft.
 **Challenge** 1/4 (50 XP)
 
-## Test Beholder
+## Test Watcher
 
 *Large aberration, lawful evil*
 

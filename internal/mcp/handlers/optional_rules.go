@@ -8,20 +8,20 @@ import (
 	"github.com/pauvalls/grimorio/internal/services"
 )
 
-// DMGHandlers exposes optional DMG mechanics and the PHB/SRD rules quick
+// OptionalRulesHandlers exposes optional table mechanics and the SRD rules quick
 // reference.
-type DMGHandlers struct {
-	dmg   *services.DMGService
+type OptionalRulesHandlers struct {
+	dmg   *services.OptionalRulesService
 	rules *services.RulesService
 }
 
-// NewDMGHandlers creates the handlers.
-func NewDMGHandlers(dmg *services.DMGService, rules *services.RulesService) *DMGHandlers {
-	return &DMGHandlers{dmg: dmg, rules: rules}
+// NewOptionalRulesHandlers creates the handlers.
+func NewOptionalRulesHandlers(dmg *services.OptionalRulesService, rules *services.RulesService) *OptionalRulesHandlers {
+	return &OptionalRulesHandlers{dmg: dmg, rules: rules}
 }
 
 // HandleMadnessRoll handles madness_roll.
-func (h *DMGHandlers) HandleMadnessRoll() server.ToolHandlerFunc {
+func (h *OptionalRulesHandlers) HandleMadnessRoll() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := playArgs(request)
 		if !ok {
@@ -36,7 +36,7 @@ func (h *DMGHandlers) HandleMadnessRoll() server.ToolHandlerFunc {
 }
 
 // HandleWeatherRoll handles weather_roll.
-func (h *DMGHandlers) HandleWeatherRoll() server.ToolHandlerFunc {
+func (h *OptionalRulesHandlers) HandleWeatherRoll() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := playArgs(request)
 		if !ok {
@@ -51,7 +51,7 @@ func (h *DMGHandlers) HandleWeatherRoll() server.ToolHandlerFunc {
 }
 
 // HandleChaseComplication handles chase_complication.
-func (h *DMGHandlers) HandleChaseComplication() server.ToolHandlerFunc {
+func (h *OptionalRulesHandlers) HandleChaseComplication() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := playArgs(request)
 		if !ok {
@@ -66,7 +66,7 @@ func (h *DMGHandlers) HandleChaseComplication() server.ToolHandlerFunc {
 }
 
 // HandleRuleLookup handles rule_lookup.
-func (h *DMGHandlers) HandleRuleLookup() server.ToolHandlerFunc {
+func (h *OptionalRulesHandlers) HandleRuleLookup() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := playArgs(request)
 		if !ok {
@@ -78,7 +78,7 @@ func (h *DMGHandlers) HandleRuleLookup() server.ToolHandlerFunc {
 }
 
 // HandleTimeAdvance handles time_advance.
-func (h *DMGHandlers) HandleTimeAdvance() server.ToolHandlerFunc {
+func (h *OptionalRulesHandlers) HandleTimeAdvance() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := playArgs(request)
 		if !ok {
@@ -97,7 +97,7 @@ func (h *DMGHandlers) HandleTimeAdvance() server.ToolHandlerFunc {
 }
 
 // HandleTravelDay handles travel_day.
-func (h *DMGHandlers) HandleTravelDay() server.ToolHandlerFunc {
+func (h *OptionalRulesHandlers) HandleTravelDay() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := playArgs(request)
 		if !ok {
@@ -116,7 +116,7 @@ func (h *DMGHandlers) HandleTravelDay() server.ToolHandlerFunc {
 }
 
 // HandleDowntime handles downtime.
-func (h *DMGHandlers) HandleDowntime() server.ToolHandlerFunc {
+func (h *OptionalRulesHandlers) HandleDowntime() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := playArgs(request)
 		if !ok {
@@ -131,7 +131,7 @@ func (h *DMGHandlers) HandleDowntime() server.ToolHandlerFunc {
 }
 
 // HandleChaseStart handles chase_start.
-func (h *DMGHandlers) HandleChaseStart() server.ToolHandlerFunc {
+func (h *OptionalRulesHandlers) HandleChaseStart() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := playArgs(request)
 		if !ok {
@@ -150,7 +150,7 @@ func (h *DMGHandlers) HandleChaseStart() server.ToolHandlerFunc {
 }
 
 // HandleChaseRound handles chase_round.
-func (h *DMGHandlers) HandleChaseRound() server.ToolHandlerFunc {
+func (h *OptionalRulesHandlers) HandleChaseRound() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := playArgs(request)
 		if !ok {
@@ -169,7 +169,7 @@ func (h *DMGHandlers) HandleChaseRound() server.ToolHandlerFunc {
 }
 
 // HandleChaseEnd handles chase_end.
-func (h *DMGHandlers) HandleChaseEnd() server.ToolHandlerFunc {
+func (h *OptionalRulesHandlers) HandleChaseEnd() server.ToolHandlerFunc {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := playArgs(request)
 		if !ok {

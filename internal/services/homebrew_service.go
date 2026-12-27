@@ -18,7 +18,7 @@ import (
 	"github.com/pauvalls/grimorio/internal/rules5e"
 )
 
-// HomebrewSpell is a generated, DMG-balanced homebrew spell persisted under
+// HomebrewSpell is a generated, balance-checked homebrew spell persisted under
 // <campaign>/homebrew/spells.json.
 type HomebrewSpell struct {
 	ID            string    `json:"id"`
@@ -552,7 +552,7 @@ func extraDice(diceExpr string) string {
 	return "1" + diceExpr[idx:]
 }
 
-// GenerateSpell creates a DMG-balanced homebrew spell, persists it for the
+// GenerateSpell creates a balance-checked homebrew spell, persists it for the
 // campaign and returns it ready for play.
 func (s *HomebrewService) GenerateSpell(campaign string, opts SpellGenOptions) (*HomebrewSpell, error) {
 	if campaign == "" {
@@ -670,7 +670,7 @@ func (s *HomebrewService) GenerateSpell(campaign string, opts SpellGenOptions) (
 		case "Conjuration":
 			spellClasses = []string{"mago", "hechicero", "druida"}
 		default:
-			spellClasses = []string{"mago", "druida", "artifice"}
+			spellClasses = []string{"mago", "druida", "hechicero"}
 		}
 	}
 	normalizedClasses := make([]string, 0, len(spellClasses))
@@ -865,8 +865,6 @@ func templateFor(casting string, role, theme string) (string, string) {
 		}
 	case "pact":
 		return "brujo", "cha"
-	case "artificer":
-		return "artifice", "int"
 	default:
 		return "", ""
 	}
@@ -882,8 +880,6 @@ func castingTypeFromString(s string) (rules5e.CastingType, string) {
 		return rules5e.CasterFull, "full"
 	case "pact":
 		return rules5e.CasterPact, "pact"
-	case "artificer":
-		return rules5e.CasterArtificer, "artifice"
 	}
 	return rules5e.CasterNone, "none"
 }
@@ -2335,8 +2331,6 @@ func (s *HomebrewService) registerClassInfo(hb *HomebrewClass) *rules5e.ClassInf
 		ct = rules5e.CasterFull
 	case string(rules5e.CasterHalf):
 		ct = rules5e.CasterHalf
-	case string(rules5e.CasterArtificer):
-		ct = rules5e.CasterArtificer
 	case string(rules5e.CasterPact):
 		ct = rules5e.CasterPact
 	}
@@ -2392,12 +2386,26 @@ func (s *HomebrewService) ListHomebrew(campaign string) (map[string]any, error) 
 	if err != nil {
 		return nil, err
 	}
+	armor, err := s.loadArmor(campaign)
+	if err != nil {
+		return nil, err
+	}
+	items, err := s.loadMagicItems(campaign)
+	if err != nil {
+		return nil, err
+	}
+	feats, err := s.loadFeats(campaign)
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
 		"campaign": campaign,
 		"spells":   spells, "classes": classes,
 		"creatures": creatures, "weapons": weapons, "backgrounds": backgrounds,
+		"armor": armor, "items": items, "feats": feats,
 		"spell_count": len(spells), "class_count": len(classes),
 		"creature_count": len(creatures), "weapon_count": len(weapons), "background_count": len(backgrounds),
+		"armor_count": len(armor), "item_count": len(items), "feat_count": len(feats),
 	}, nil
 }
 
@@ -2525,7 +2533,7 @@ func appendHomebrewProvenanceIssue(kind, name, source string, issues *[]string) 
 	}
 }
 
-// Validate checks persisted homebrew content against DMG balance, completeness,
+// Validate checks persisted homebrew content against optional rules balance, completeness,
 // provenance and legal compliance rules.
 func (s *HomebrewService) Validate(campaign string) (map[string]any, error) {
 	if campaign == "" {
@@ -2551,6 +2559,18 @@ func (s *HomebrewService) Validate(campaign string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	armorEntries, err := s.loadArmor(campaign)
+	if err != nil {
+		return nil, err
+	}
+	itemEntries, err := s.loadMagicItems(campaign)
+	if err != nil {
+		return nil, err
+	}
+	featEntries, err := s.loadFeats(campaign)
+	if err != nil {
+		return nil, err
+	}
 	issues := []string{}
 	for _, sp := range spells {
 		if strings.TrimSpace(sp.Name) == "" {
@@ -2567,7 +2587,7 @@ func (s *HomebrewService) Validate(campaign string) (map[string]any, error) {
 			if m := regexp.MustCompile(`\d+d\d+(?:\+\d+)?`).FindString(sp.Description); m != "" {
 				actual := diceExpressionAverage(m)
 				if actual > expected*1.75 || actual < expected*0.35 {
-					issues = append(issues, fmt.Sprintf("spell %q damage %s (avg %.1f) deviates from DMG level %d baseline (avg %.1f)", sp.Name, m, actual, sp.Level, expected))
+					issues = append(issues, fmt.Sprintf("spell %q damage %s (avg %.1f) deviates from design level %d baseline (avg %.1f)", sp.Name, m, actual, sp.Level, expected))
 				}
 			}
 		}
@@ -2625,12 +2645,12 @@ func (s *HomebrewService) Validate(campaign string) (map[string]any, error) {
 			issues = append(issues, fmt.Sprintf("creature %q has invalid CR %v", name, cr.CR))
 		} else {
 			if cr.AC < stats.AC-2 || cr.AC > stats.AC+2 {
-				issues = append(issues, fmt.Sprintf("creature %q AC %d deviates from DMG expected AC %d", name, cr.AC, stats.AC))
+				issues = append(issues, fmt.Sprintf("creature %q AC %d deviates from design expected AC %d", name, cr.AC, stats.AC))
 			}
 			minHP := int(math.Floor(float64(stats.HPMin) * 0.9))
 			maxHP := int(math.Ceil(float64(stats.HPMax) * 1.1))
 			if cr.HP < minHP || cr.HP > maxHP {
-				issues = append(issues, fmt.Sprintf("creature %q HP %d deviates from DMG HP range %d-%d", name, cr.HP, stats.HPMin, stats.HPMax))
+				issues = append(issues, fmt.Sprintf("creature %q HP %d deviates from design HP range %d-%d", name, cr.HP, stats.HPMin, stats.HPMax))
 			}
 		}
 		text := strings.Join([]string{
@@ -2704,10 +2724,82 @@ func (s *HomebrewService) Validate(campaign string) (map[string]any, error) {
 		appendHomebrewComplianceIssues("background", name, text, &issues)
 		appendHomebrewProvenanceIssue("background", name, bg.Source, &issues)
 	}
+	for _, a := range armorEntries {
+		name := a.Name
+		if strings.TrimSpace(name) == "" {
+			issues = append(issues, "armor with empty name")
+		}
+		if strings.TrimSpace(a.Description) == "" {
+			issues = append(issues, fmt.Sprintf("armor %q has empty description", name))
+		}
+		if !homebrewArmorCategories[a.Category] {
+			issues = append(issues, fmt.Sprintf("armor %q has invalid category %q", name, a.Category))
+		} else {
+			lo, hi := armorBaseACRange(a.Category)
+			if a.BaseAC < lo || a.BaseAC > hi {
+				issues = append(issues, fmt.Sprintf("armor %q base AC %d is outside %s range %d-%d", name, a.BaseAC, a.Category, lo, hi))
+			}
+		}
+		appendHomebrewComplianceIssues("armor", name, name+"\n"+a.Description, &issues)
+		appendHomebrewProvenanceIssue("armor", name, a.Source, &issues)
+	}
+	for _, it := range itemEntries {
+		name := it.Name
+		if strings.TrimSpace(name) == "" {
+			issues = append(issues, "magic item with empty name")
+		}
+		if strings.TrimSpace(it.Description) == "" {
+			issues = append(issues, fmt.Sprintf("magic item %q has empty description", name))
+		}
+		if !homebrewMagicItemKinds[it.Kind] {
+			issues = append(issues, fmt.Sprintf("magic item %q has invalid kind %q", name, it.Kind))
+		}
+		if !homebrewRarities[it.Rarity] {
+			issues = append(issues, fmt.Sprintf("magic item %q has invalid rarity %q", name, it.Rarity))
+		}
+		maxBonus := 0
+		switch it.Rarity {
+		case "uncommon":
+			maxBonus = 1
+		case "rare":
+			maxBonus = 2
+		case "very rare", "legendary":
+			maxBonus = 3
+		}
+		if it.Bonus < 0 || it.Bonus > maxBonus {
+			issues = append(issues, fmt.Sprintf("magic item %q bonus %d exceeds %s rarity limit %d", name, it.Bonus, it.Rarity, maxBonus))
+		}
+		if it.Charges < 0 {
+			issues = append(issues, fmt.Sprintf("magic item %q has negative charges", name))
+		}
+		if (it.Kind == "potion" || it.Kind == "scroll") && it.RequiresAttunement {
+			issues = append(issues, fmt.Sprintf("magic item %q is consumable and should not require attunement", name))
+		}
+		appendHomebrewComplianceIssues("magic item", name, name+"\n"+it.Description, &issues)
+		appendHomebrewProvenanceIssue("magic item", name, it.Source, &issues)
+	}
+	for _, f := range featEntries {
+		name := f.Name
+		if strings.TrimSpace(name) == "" {
+			issues = append(issues, "feat with empty name")
+		}
+		if strings.TrimSpace(f.Description) == "" {
+			issues = append(issues, fmt.Sprintf("feat %q has empty description", name))
+		}
+		if !homebrewFeatCategories[f.Category] {
+			issues = append(issues, fmt.Sprintf("feat %q has invalid category %q", name, f.Category))
+		}
+		if (f.Category == "general" || f.Category == "epic_boon") && strings.TrimSpace(f.AbilityIncrease) == "" {
+			issues = append(issues, fmt.Sprintf("feat %q must declare an ability score increase", name))
+		}
+		appendHomebrewComplianceIssues("feat", name, name+"\n"+f.Description, &issues)
+		appendHomebrewProvenanceIssue("feat", name, f.Source, &issues)
+	}
 	return map[string]any{
 		"campaign": campaign, "valid": len(issues) == 0, "issues": issues,
 		"spells_checked": len(spells), "classes_checked": len(classes),
 		"creatures_checked": len(creatures), "weapons_checked": len(weapons),
-		"backgrounds_checked": len(backgrounds),
+		"backgrounds_checked": len(backgrounds), "armor_checked": len(armorEntries),
+		"items_checked": len(itemEntries), "feats_checked": len(featEntries),
 	}, nil
 }

@@ -267,8 +267,8 @@ func TestCSSRegression_CoverWrapper(t *testing.T) {
 	}
 }
 
-// TestCSSRegression_StatBlockClassic tests the WotC stat-block CSS rules
-// (REQ-2.9, 4.7): column-span: all, page-break-inside: avoid, WotC red
+// TestCSSRegression_StatBlockClassic tests the SRD stat-block CSS rules
+// (REQ-2.9, 4.7): column-span: all, page-break-inside: avoid, SRD red
 // borders, and all new sub-classes (.stat-line, .stat-label, .stat-value,
 // .ability-scores, .property-line, .monster-type, .trait, .action,
 // .actions-heading).
@@ -277,7 +277,7 @@ func TestCSSRegression_StatLineNoFlex(t *testing.T) {
 	// must NOT use `display: flex` or `justify-content`. The v5.4.2 flex
 	// layout pushed long values into a narrow right column when the parser
 	// over-split a trait line into 3 .stat-line rows (Bug A from PR #17).
-	// The WotC look is bold label + space + value flowing inline, so
+	// The SRD look is bold label + space + value flowing inline, so
 	// `display: block` with inline label/value spans is the correct rule.
 	css, err := compiler.GetTemplate("dnd-style")
 	if err != nil {
@@ -306,7 +306,7 @@ func TestCSSRegression_StatLineNoFlex(t *testing.T) {
 	}
 
 	// The label/value spans must remain, and the stat-label should still
-	// be bold (the WotC convention). We don't assert `display: block`
+	// be bold (the SRD convention). We don't assert `display: block`
 	// directly because the fix uses block; the negative assertions above
 	// are the contract.
 	if !strings.Contains(css, ".stat-block .stat-label") {
@@ -430,7 +430,7 @@ func TestCSSRegression_StatBlockClassic(t *testing.T) {
 		t.Fatal("CSS regression: '.stat-block' class not found in CSS")
 	}
 
-	// Required properties for the faithful WotC stat block
+	// Required properties for the faithful SRD stat block
 	checks := []struct {
 		prop string
 		desc string

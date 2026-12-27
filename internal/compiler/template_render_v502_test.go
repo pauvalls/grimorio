@@ -84,7 +84,7 @@ func TestChapterTemplateSpanishStruct(t *testing.T) {
 }
 
 // TestChapterTemplateSevenPlaceholders asserts that the embedded
-// chapterTemplate references the seven WotC block hooks. The check is
+// chapterTemplate references the seven SRD block hooks. The check is
 // permissive: it accepts the placeholder as a top-level field reference
 // (`{{.X}}`, `{{.X ...}}`, `{{.X}}`, `{{range .X}}`, `{{with .X}}`, etc.).
 func TestChapterTemplateSevenPlaceholders(t *testing.T) {

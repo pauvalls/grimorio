@@ -289,7 +289,7 @@ em {
   font-style: italic;
 }
 
-/* WotC run-in heading style for ***bold-italic*** sub-features */
+/* SRD run-in heading style for ***bold-italic*** sub-features */
 strong em {
   font-style: italic;
   font-weight: 700;
@@ -415,10 +415,10 @@ tbody tr:nth-child(odd) {
   border: 2px solid #c9ad6a;
   border-top: 4px solid #7a2e1a; /* reddish-brown top border */
   border-bottom: 4px solid #7a2e1a; /* reddish-brown bottom border */
-  border-radius: 0; /* faithful WotC: no rounded corners */
+  border-radius: 0; /* faithful SRD: no rounded corners */
   padding: 12px 16px;
   margin: 14px 0;
-  column-span: all; /* WotC stat blocks span both columns */
+  column-span: all; /* SRD stat blocks span both columns */
   column-break-inside: avoid;
   page-break-inside: avoid;
   break-inside: avoid;
@@ -456,7 +456,7 @@ tbody tr:nth-child(odd) {
 /* FIX: v5.4.2 used `display: flex; justify-content: space-between` on
  * .stat-line, which pushed long values into a narrow right column when
  * the parser over-split a trait line into 3 .stat-line rows (Bug A from
- * PR #17). The WotC convention is bold label + space + value flowing
+ * PR #17). The SRD convention is bold label + space + value flowing
  * inline; `display: block` with inline label/value spans is the
  * correct rule. */
 .stat-block .stat-line {

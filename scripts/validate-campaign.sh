@@ -8,12 +8,12 @@
 # REMOVED in v5.0.0.
 #
 # Migration:
-#   scripts/validate-campaign.sh /path/to/campaign --check=wotc
+#   scripts/validate-campaign.sh /path/to/campaign --check=format
 #                                 ↓
-#   grimorio validate --scope=wotc <campaign-name>
+#   grimorio validate --scope=format <campaign-name>
 #
 # Flags:
-#   --check=structure|wotc|references|all  →  --scope=structure|wotc|references|all
+#   --check=structure|format|references|all  →  --scope=structure|format|references|all
 #   campaign-path (positional)             →  campaign name (basename of path)
 #===============================================================================
 
@@ -35,7 +35,7 @@ for arg in "$@"; do
 Usage: grimorio validate [options] <campaign-name>
 
 Options:
-  --scope=structure|wotc|references|all   Validation scope (default: all)
+  --scope=structure|format|references|all   Validation scope (default: all)
   --json                                  Emit machine-readable JSON
   -h, --help                              Show this help
 USAGE

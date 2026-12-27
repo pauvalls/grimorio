@@ -49,7 +49,7 @@ func TestHomebrewValidateDetectsImbalancesAndGaps(t *testing.T) {
 	for _, i := range issues {
 		joined += i + "\n"
 	}
-	for _, want := range []string{"invalid level", "empty description", "deviates from DMG level 1 baseline", "invalid hit die", "no subclass", "no feature at level 1"} {
+	for _, want := range []string{"invalid level", "empty description", "deviates from design level 1 baseline", "invalid hit die", "no subclass", "no feature at level 1"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("issues missing %q: %s", want, joined)
 		}

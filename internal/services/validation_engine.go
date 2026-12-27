@@ -63,9 +63,9 @@ func (e *ValidationEngine) ValidateQuest(ctx context.Context, campaignID string,
 // CheckConsistency performs a campaign-wide consistency check
 func (e *ValidationEngine) CheckConsistency(ctx context.Context, campaignID string, scope domain.ConsistencyScope) (*domain.ConsistencyReport, error) {
 	switch scope {
-	case domain.ConsistencyScopeFull, domain.ConsistencyScopeLoreOnly, domain.ConsistencyScopeWotc:
+	case domain.ConsistencyScopeFull, domain.ConsistencyScopeLoreOnly, domain.ConsistencyScopeFormat:
 	default:
-		return nil, fmt.Errorf("invalid consistency scope %q: valid scopes are full, lore_only, wotc", scope)
+		return nil, fmt.Errorf("invalid consistency scope %q: valid scopes are full, lore_only, format", scope)
 	}
 	doc, err := e.canonService.LoadCanon(ctx, campaignID)
 	if err != nil {
@@ -164,7 +164,7 @@ func (e *ValidationEngine) CheckConsistency(ctx context.Context, campaignID stri
 
 	// Rule 3: lore_rule_compliance — check if any active quests violate rules (simplified)
 	// For full scope, validate across all campaign artifacts
-	if scope == domain.ConsistencyScopeFull || scope == domain.ConsistencyScopeWotc {
+	if scope == domain.ConsistencyScopeFull || scope == domain.ConsistencyScopeFormat {
 		// Full-scope cross-reference validation
 		// Check that all NPCs referenced in quests exist and are alive
 		if stateErr == nil {
@@ -240,8 +240,8 @@ func (e *ValidationEngine) CheckConsistency(ctx context.Context, campaignID stri
 			})
 		}
 
-		// WotC Format Validations — run on all act/chapter files
-		e.runWotCConsistencyChecks(report, campaignID)
+		// SRD Format Validations — run on all act/chapter files
+		e.runFormatConsistencyChecks(report, campaignID)
 
 		// SRD 5.2.1 / CC-BY-4.0 content compliance: protected terms in any
 		// campaign markdown/JSON artifact (including homebrew) are errors.
@@ -302,8 +302,8 @@ func (e *ValidationEngine) runSRDComplianceChecks(report *domain.ConsistencyRepo
 	}
 }
 
-// runWotCConsistencyChecks runs the chapter/area format validations on all act files when scope=full.
-func (e *ValidationEngine) runWotCConsistencyChecks(report *domain.ConsistencyReport, campaignID string) {
+// runFormatConsistencyChecks runs the chapter/area format validations on all act files when scope=full.
+func (e *ValidationEngine) runFormatConsistencyChecks(report *domain.ConsistencyReport, campaignID string) {
 	scanDirs := []string{
 		filepath.Join(e.campaignDir, campaignID, "areas"),
 		filepath.Join(e.campaignDir, campaignID, "chapters"),
@@ -345,7 +345,7 @@ func (e *ValidationEngine) runWotCConsistencyChecks(report *domain.ConsistencyRe
 		devResult := validators.ValidateDevelopments(string(content))
 		for _, verr := range devResult.Errors {
 			report.Issues = append(report.Issues, domain.CheckResult{
-				Rule:     "wotc_developments",
+				Rule:     "format_developments",
 				Passed:   false,
 				Severity: "warning",
 				Message:  fmt.Sprintf("[%s] %s", chapterName, verr.Message),
@@ -357,7 +357,7 @@ func (e *ValidationEngine) runWotCConsistencyChecks(report *domain.ConsistencyRe
 		solResult := validators.ValidateMultipleSolutions(string(content))
 		for _, verr := range solResult.Errors {
 			report.Issues = append(report.Issues, domain.CheckResult{
-				Rule:     "wotc_multiple_solutions",
+				Rule:     "format_multiple_solutions",
 				Passed:   false,
 				Severity: "warning",
 				Message:  fmt.Sprintf("[%s] %s", chapterName, verr.Message),
@@ -369,7 +369,7 @@ func (e *ValidationEngine) runWotCConsistencyChecks(report *domain.ConsistencyRe
 		hooksResult := validators.ValidateCharacterHooks(string(content))
 		for _, verr := range hooksResult.Errors {
 			report.Issues = append(report.Issues, domain.CheckResult{
-				Rule:     "wotc_character_hooks",
+				Rule:     "format_character_hooks",
 				Passed:   false,
 				Severity: "warning",
 				Message:  fmt.Sprintf("[%s] %s", chapterName, verr.Message),
@@ -381,7 +381,7 @@ func (e *ValidationEngine) runWotCConsistencyChecks(report *domain.ConsistencyRe
 		boxedResult := validators.ValidateBoxedText(string(content))
 		for _, verr := range boxedResult.Errors {
 			report.Issues = append(report.Issues, domain.CheckResult{
-				Rule:     "wotc_boxed_text",
+				Rule:     "format_boxed_text",
 				Passed:   false,
 				Severity: "warning",
 				Message:  fmt.Sprintf("[%s] %s", chapterName, verr.Message),
@@ -406,7 +406,7 @@ func (e *ValidationEngine) runWotCConsistencyChecks(report *domain.ConsistencyRe
 			npcResult := validators.ValidateNPCWordCount(string(npcContent))
 			for _, verr := range npcResult.Errors {
 				report.Issues = append(report.Issues, domain.CheckResult{
-					Rule:     "wotc_npc_word_count",
+					Rule:     "format_npc_word_count",
 					Passed:   false,
 					Severity: "warning",
 					Message:  fmt.Sprintf("[%s] %s", f.Name(), verr.Message),
@@ -415,7 +415,7 @@ func (e *ValidationEngine) runWotCConsistencyChecks(report *domain.ConsistencyRe
 			}
 			for _, warn := range npcResult.Warnings {
 				report.Issues = append(report.Issues, domain.CheckResult{
-					Rule:     "wotc_npc_word_count",
+					Rule:     "format_npc_word_count",
 					Passed:   false,
 					Severity: "warning",
 					Message:  fmt.Sprintf("[%s] %s", f.Name(), warn),
@@ -801,46 +801,46 @@ func (e *ValidationEngine) validate(ctx context.Context, campaignID string, prop
 		}
 	}
 
-	// WotC Format Validations (NEW)
+	// SRD Format Validations (NEW)
 	if proposal.Type == "act" {
-		e.validateWotCFormat(report, proposal.Content, proposal.Type)
+		e.validateFormat(report, proposal.Content, proposal.Type)
 	}
 
 	report.ComputeOverallStatus()
 	return report, nil
 }
 
-// validateWotCFormat applies WotC professional format validations
-func (e *ValidationEngine) validateWotCFormat(report *domain.ValidationReport, content string, proposalType string) {
+// validateFormat applies SRD professional format validations
+func (e *ValidationEngine) validateFormat(report *domain.ValidationReport, content string, proposalType string) {
 	// Validation 1: Developments structure (3-5 branches with IF-THEN)
 	devResult := validators.ValidateDevelopments(content)
 	if !devResult.Valid {
 		for _, err := range devResult.Errors {
-			report.AddCheck("wotc_developments", false, "error", err.Message, "")
+			report.AddCheck("format_developments", false, "error", err.Message, "")
 		}
 		report.AddSuggestion(
 			"Developments section incomplete",
 			"Add 3-5 decision branches with **If [condition]**: structure, **Consequence:**, and **Recovery:** paths",
-			"WotC standards require multiple decision branches per area")
+			"SRD standards require multiple decision branches per area")
 	}
 
 	// Validation 2: Multiple solution paths (stealth/social/combat)
 	solutionsResult := validators.ValidateMultipleSolutions(content)
 	if !solutionsResult.Valid {
 		for _, err := range solutionsResult.Errors {
-			report.AddCheck("wotc_multiple_solutions", false, "error", err.Message, "")
+			report.AddCheck("format_multiple_solutions", false, "error", err.Message, "")
 		}
 		report.AddSuggestion(
 			"Insufficient solution variety",
 			"Add at least 2 different solution types per obstacle: Stealth (DC X), Social (DC Y Persuasion), or Combat",
-			"WotC adventures offer multiple paths through encounters")
+			"SRD adventures offer multiple paths through encounters")
 	}
 
 	// Validation 3: Character hooks (2-3 per area)
 	hooksResult := validators.ValidateCharacterHooks(content)
 	if !hooksResult.Valid {
 		for _, err := range hooksResult.Errors {
-			report.AddCheck("wotc_character_hooks", false, "warning", err.Message, "")
+			report.AddCheck("format_character_hooks", false, "warning", err.Message, "")
 		}
 		report.AddSuggestion(
 			"Character hooks missing or insufficient",
@@ -852,7 +852,7 @@ func (e *ValidationEngine) validateWotCFormat(report *domain.ValidationReport, c
 	boxedResult := validators.ValidateBoxedText(content)
 	if !boxedResult.Valid {
 		for _, err := range boxedResult.Errors {
-			report.AddCheck("wotc_boxed_text", false, "warning", err.Message, "")
+			report.AddCheck("format_boxed_text", false, "warning", err.Message, "")
 		}
 		report.AddSuggestion(
 			"Boxed text needs improvement",
@@ -865,12 +865,12 @@ func (e *ValidationEngine) validateWotCFormat(report *domain.ValidationReport, c
 		npcResult := validators.ValidateNPCWordCount(content)
 		if !npcResult.Valid {
 			for _, err := range npcResult.Errors {
-				report.AddCheck("wotc_npc_word_count", false, "error", err.Message, "")
+				report.AddCheck("format_npc_word_count", false, "error", err.Message, "")
 			}
 			report.AddSuggestion(
 				"NPC descriptions too short",
 				"Major NPCs need 500-800 words (appearance, personality, voice, secrets, hooks, dialogue)",
-				"WotC NPCs have detailed descriptions for DM reference")
+				"SRD NPCs have detailed descriptions for DM reference")
 		}
 	}
 }

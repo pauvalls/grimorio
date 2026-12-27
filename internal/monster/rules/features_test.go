@@ -50,10 +50,10 @@ func TestFeatureFor_UndeadFortitude_CR4Bands(t *testing.T) {
 		cr   float64
 		want int
 	}{
-		{1, 7},   // CR 1-4 band
+		{1, 7}, // CR 1-4 band
 		{3, 7},
 		{4, 7},
-		{5, 14},  // CR 5-10 band
+		{5, 14}, // CR 5-10 band
 		{8, 14},
 		{10, 14},
 		{11, 21}, // CR 11-16 band
@@ -88,9 +88,9 @@ func TestFeatureFor_LegendaryResistance_CR3Bands(t *testing.T) {
 		cr   float64
 		want int
 	}{
-		{1, 10},  // CR 1-4
+		{1, 10}, // CR 1-4
 		{4, 10},
-		{5, 20},  // CR 5-10
+		{5, 20}, // CR 5-10
 		{10, 20},
 		{11, 30}, // CR 11+
 		{30, 30},
@@ -277,7 +277,7 @@ func TestFeatureFor_Unknown(t *testing.T) {
 
 func TestFeatureFor_DashOnly(t *testing.T) {
 	t.Parallel()
-	// Features marked with "—" in the DMG table should return ok=false.
+	// Features marked with "—" in the optional rules table should return ok=false.
 	// Test a handful of known dash-only features.
 	for _, name := range []string{"Amorphous", "Charm", "Etherealness", "Keen Senses", "Mimicry", "Sunlight Sensitivity"} {
 		name := name

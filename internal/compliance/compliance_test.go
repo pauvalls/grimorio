@@ -19,6 +19,9 @@ func TestPolicyInfo(t *testing.T) {
 		{"url", policy.URL, SRDURL},
 		{"license url", policy.LicenseURL, SRDLicenseURL},
 		{"attribution", policy.Attribution, SRDAttribution},
+		{"srd 5.1 attribution", policy.SRD51Attribution, SRD51Attribution},
+		{"srd 5.1 version", policy.SRD51Version, SRD51Version},
+		{"srd 5.1 url", policy.SRD51URL, SRD51URL},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -40,6 +43,9 @@ func TestPolicyInfo(t *testing.T) {
 		if !strings.Contains(SRDAttribution, want) {
 			t.Errorf("SRDAttribution does not contain %q", want)
 		}
+	}
+	if !strings.Contains(FullAttribution(), SRD51Attribution) || !strings.Contains(FullAttribution(), SRDAttribution) {
+		t.Error("FullAttribution must include both official statements")
 	}
 	if CompatiblePhrase != "compatible with fifth edition" {
 		t.Errorf("unexpected compatible phrase %q", CompatiblePhrase)
@@ -162,7 +168,7 @@ func TestScanText(t *testing.T) {
 	})
 
 	t.Run("attribution allowed", func(t *testing.T) {
-		text := SRDAttribution + "\nAn owlbear appears."
+		text := FullAttribution() + "\nAn owlbear appears."
 		if got := ScanText(text); len(got) != 0 {
 			t.Fatalf("attribution should be stripped, got %+v", got)
 		}
@@ -172,11 +178,12 @@ func TestScanText(t *testing.T) {
 	})
 
 	t.Run("wrapped curly attribution allowed", func(t *testing.T) {
-		text := "> This work includes material from the System Reference Document 5.2.1\n" +
-			"> (“SRD 5.2.1”) by Wizards of the Coast LLC, available at\n" +
-			"> https://dndbeyond.com/srd. The SRD 5.2.1 is licensed under the\n" +
-			"> Creative Commons Attribution 4.0 International License, available at\n" +
-			"> https://creativecommons.org/licenses/by/4.0/legalcode.\n"
+		curly := strings.ReplaceAll(FullAttribution(), `"`, "\u201c")
+		lines := strings.Split(curly, "\n")
+		for i := range lines {
+			lines[i] = "> " + lines[i]
+		}
+		text := strings.Join(lines, "\n") + "\nAn owlbear appears.\n"
 		if got := ScanText(text); len(got) != 0 {
 			t.Fatalf("wrapped attribution should be stripped, got %+v", got)
 		}
@@ -186,7 +193,7 @@ func TestScanText(t *testing.T) {
 	})
 
 	t.Run("urls allowed", func(t *testing.T) {
-		text := "See " + SRDURL + " and " + SRDLicenseURL + " for details."
+		text := "See " + SRDURL + ", " + SRD51URL + " and " + SRDLicenseURL + " for details."
 		if got := ScanText(text); len(got) != 0 {
 			t.Fatalf("SRD URLs should be ignored, got %+v", got)
 		}
@@ -260,20 +267,23 @@ func TestScanText(t *testing.T) {
 }
 
 func TestHasAttribution(t *testing.T) {
+	full := FullAttribution()
 	firstSentence := "This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://dndbeyond.com/srd."
 	tests := []struct {
 		name string
 		text string
 		want bool
 	}{
-		{"exact", SRDAttribution, true},
-		{"wrapped whitespace", strings.Join(strings.Fields(SRDAttribution), "\n   "), true},
-		{"curly quotes", strings.ReplaceAll(SRDAttribution, `"`, "\u201c"), true},
-		{"blockquote", "> " + strings.ReplaceAll(SRDAttribution, ". ", ".\n> "), true},
-		{"first sentence", firstSentence, true},
+		{"exact full", full, true},
+		{"wrapped whitespace", strings.Join(strings.Fields(full), "\n   "), true},
+		{"curly quotes", strings.ReplaceAll(full, `"`, "\u201c"), true},
+		{"blockquote", "> " + strings.ReplaceAll(full, ". ", ".\n> "), true},
+		{"first sentence 5.2 + full 5.1", firstSentence + "\n" + SRD51Attribution, true},
+		{"only 5.2 statement", SRDAttribution, false},
+		{"only 5.1 statement", SRD51Attribution, false},
 		{"missing", "Original homebrew compatible with fifth edition.", false},
 		{"truncated", "This work includes material from the System Reference Document 5.2.1.", false},
-		{"wrong version", strings.Replace(SRDAttribution, "5.2.1", "5.1", 1), false},
+		{"wrong version", strings.Replace(full, "5.2.1", "5.9", 1), false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -340,7 +350,7 @@ func TestScanDir(t *testing.T) {
 
 	t.Run("clean with attribution", func(t *testing.T) {
 		root := t.TempDir()
-		write(t, root, "README.md", "# Homebrew\n\n"+SRDAttribution+"\n")
+		write(t, root, "README.md", "# Homebrew\n\n"+FullAttribution()+"\n")
 		write(t, root, "notes/extra.txt", "An owlbear.\n")
 		report, err := ScanDir(root, ScanOptions{RequireAttribution: true})
 		if err != nil {
@@ -483,17 +493,19 @@ func TestScanRepo(t *testing.T) {
 
 	t.Run("mini repo layout", func(t *testing.T) {
 		root := t.TempDir()
-		write(t, root, "README.md", "# Repo\n\n"+SRDAttribution+"\n")
+		write(t, root, "README.md", "# Repo\n\n"+FullAttribution()+"\n")
 		write(t, root, "README.es.md", "Homebrew compatible with fifth edition.\n")
 		write(t, root, "skills/good/SKILL.md", "Original homebrew.\n")
 		write(t, root, "skills/bad/SKILL.md", "Use a beholder here.\n")
 		write(t, root, "agents/clean.md", "Owlbear.\n")
 		write(t, root, "docs/guide.md", "Tarrasque and aboleth.\n")
-		write(t, root, "docs/srd-compliance-roadmap.md", "Mentions beholder, vecna, Waterdeep and Wizards of the Coast.\n")
+		write(t, root, "docs/srd-compliance-roadmap.md", "Clean policy document.\n")
 		write(t, root, "internal/rules5e/data/items.json", "{\n  \"name\": \"Dragon Orb\"\n}\n")
-		write(t, root, "internal/rules5e/data/notes.txt", "tiamat must be skipped because only json is scanned\n")
-		write(t, root, "standalone.md", "Strahd outside scan targets should be ignored.\n")
-		write(t, root, "NOTICE", "Wizards of the Coast LLC\n")
+		write(t, root, "internal/rules5e/data/notes.txt", "clean notes\n")
+		write(t, root, "internal/compliance/blocklist.go", "// excluded allowlist file: beholder\n")
+		write(t, root, "standalone.md", "Strahd outside scan targets should now be flagged.\n")
+		write(t, root, "src/notes.go", "package src\n// forbidden tiamat mention\n")
+		write(t, root, "NOTICE", "Attribution notice.\n")
 
 		report, err := ScanRepo(root)
 		if err != nil {
@@ -506,20 +518,22 @@ func TestScanRepo(t *testing.T) {
 			t.Errorf("Policy mismatch: %+v", report.Policy)
 		}
 		if report.Passed {
-			t.Fatal("report should fail due to skills/bad/SKILL.md")
+			t.Fatal("report should fail due to flagged files")
 		}
 		if !report.AttributionPresent {
 			t.Error("AttributionPresent should be true from README.md")
 		}
-		if report.FilesScanned != 7 {
-			t.Errorf("FilesScanned = %d, want 7", report.FilesScanned)
+		if len(report.Violations) != 3 {
+			t.Fatalf("got %d violations, want 3: %+v", len(report.Violations), report.Violations)
 		}
-		if len(report.Violations) != 1 {
-			t.Fatalf("got %d violations, want 1: %+v", len(report.Violations), report.Violations)
+		gotFiles := map[string]bool{}
+		for _, v := range report.Violations {
+			gotFiles[v.File] = true
 		}
-		v := report.Violations[0]
-		if v.File != "skills/bad/SKILL.md" || v.Term != "beholder" || v.Line != 1 {
-			t.Errorf("unexpected violation: %+v", v)
+		for _, want := range []string{"skills/bad/SKILL.md", "standalone.md", "src/notes.go"} {
+			if !gotFiles[want] {
+				t.Errorf("missing violation for %s: %+v", want, report.Violations)
+			}
 		}
 	})
 

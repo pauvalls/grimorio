@@ -80,7 +80,7 @@ For each chapter (typically 3):
 - save_chapter(chapter_number, title, content)
 - generate_map + generate_divider for this chapter
 - GATE: narrative-custodian validation (BLOCKING)
-- GATE: WotC format validation (BLOCKING)
+- GATE: SRD format validation (BLOCKING)
 ```
 
 **Why chapters first?** Chapters define the spatial and narrative skeleton.
@@ -118,7 +118,8 @@ resolve.
 
 ```
 - grimorio validate {name} --scope=all (BLOCKING CLI gate)
-- compliance_check(campaign="{name}") (BLOCKING SRD 5.2.1 legal gate)
+- Load skills/grimorio-srd-compliance/SKILL.md
+- compliance_check + validate --scope=srd + homebrew_validate (BLOCKING final SRD gate)
 - export_campaign --format=pdf (default) | --format=markdown | --format=epub
 - generate_session_prep + generate_flowchart (optional)
 - Final report to user

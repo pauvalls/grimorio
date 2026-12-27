@@ -83,7 +83,7 @@ func TestRenderStatBlock_Initiative2025(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderStatBlock returned error: %v", err)
 	}
-	// Per MM 2025 p. 9, Initiative is emitted as "+4 (+14)".
+	// Per SRD 5.2.1 p. 9, Initiative is emitted as "+4 (+14)".
 	if !strings.Contains(rendered, "+4 (+14)") {
 		t.Errorf("rendered output missing '+4 (+14)' (2025 Initiative format)\n--- output ---\n%s", rendered)
 	}
@@ -203,15 +203,15 @@ func TestRenderStatBlock_RoundTrip(t *testing.T) {
 func TestRenderStatBlock_WithLegendary(t *testing.T) {
 	t.Parallel()
 	m := &rules.Monster{
-		Name:       "Ancient Black Dragon",
-		Size:       rules.SizeGargantuan,
-		Type:       rules.TypeDragon,
-		Alignment:  rules.AlignCE,
-		AC:         22,
-		HP:         367,
-		Speed:      map[rules.SpeedKind]int{rules.SpeedWalk: 40, rules.SpeedFly: 80, rules.SpeedSwim: 40},
-		CR:         21,
-		XP:         33000,
+		Name:      "Ancient Black Dragon",
+		Size:      rules.SizeGargantuan,
+		Type:      rules.TypeDragon,
+		Alignment: rules.AlignCE,
+		AC:        22,
+		HP:        367,
+		Speed:     map[rules.SpeedKind]int{rules.SpeedWalk: 40, rules.SpeedFly: 80, rules.SpeedSwim: 40},
+		CR:        21,
+		XP:        33000,
 		Legendary: &rules.LegendaryGroup{
 			Uses: 3,
 			Actions: []rules.Action{
@@ -234,15 +234,15 @@ func TestRenderStatBlock_WithLegendary(t *testing.T) {
 func TestRenderStatBlock_WithReactions(t *testing.T) {
 	t.Parallel()
 	m := &rules.Monster{
-		Name:       "Foo",
-		Size:       rules.SizeMedium,
-		Type:       rules.TypeHumanoid,
-		Alignment:  rules.AlignTN,
-		AC:         12,
-		HP:         10,
-		Speed:      map[rules.SpeedKind]int{rules.SpeedWalk: 30},
-		CR:         0,
-		XP:         10,
+		Name:      "Foo",
+		Size:      rules.SizeMedium,
+		Type:      rules.TypeHumanoid,
+		Alignment: rules.AlignTN,
+		AC:        12,
+		HP:        10,
+		Speed:     map[rules.SpeedKind]int{rules.SpeedWalk: 30},
+		CR:        0,
+		XP:        10,
 		Reactions: []rules.Reaction{
 			{Action: rules.Action{Name: "Parry", Description: "Add +2 to AC against one attack."}},
 		},
@@ -261,15 +261,15 @@ func TestRenderStatBlock_WithReactions(t *testing.T) {
 func TestRenderStatBlock_WithBonusActions(t *testing.T) {
 	t.Parallel()
 	m := &rules.Monster{
-		Name:        "Foo",
-		Size:        rules.SizeMedium,
-		Type:        rules.TypeHumanoid,
-		Alignment:   rules.AlignTN,
-		AC:          12,
-		HP:          10,
-		Speed:       map[rules.SpeedKind]int{rules.SpeedWalk: 30},
-		CR:          0,
-		XP:          10,
+		Name:         "Foo",
+		Size:         rules.SizeMedium,
+		Type:         rules.TypeHumanoid,
+		Alignment:    rules.AlignTN,
+		AC:           12,
+		HP:           10,
+		Speed:        map[rules.SpeedKind]int{rules.SpeedWalk: 30},
+		CR:           0,
+		XP:           10,
 		BonusActions: []rules.Action{{Name: "Hide", Description: "Hide as a bonus action."}},
 	}
 	rendered, err := RenderStatBlock(m)
@@ -284,15 +284,15 @@ func TestRenderStatBlock_WithBonusActions(t *testing.T) {
 func TestRenderStatBlock_WithAllResistances(t *testing.T) {
 	t.Parallel()
 	m := &rules.Monster{
-		Name:      "Foo",
-		Size:      rules.SizeMedium,
-		Type:      rules.TypeUndead,
-		Alignment: rules.AlignLE,
-		AC:        13,
-		HP:        13,
-		Speed:     map[rules.SpeedKind]int{rules.SpeedWalk: 30},
-		CR:        0.25,
-		XP:        50,
+		Name:                  "Foo",
+		Size:                  rules.SizeMedium,
+		Type:                  rules.TypeUndead,
+		Alignment:             rules.AlignLE,
+		AC:                    13,
+		HP:                    13,
+		Speed:                 map[rules.SpeedKind]int{rules.SpeedWalk: 30},
+		CR:                    0.25,
+		XP:                    50,
 		DamageVulnerabilities: []rules.DamageType{rules.DmgBludgeon},
 		DamageResistances:     []rules.DamageType{rules.DmgPierce, rules.DmgSlash},
 		DamageImmunities:      []rules.DamageType{rules.DmgPoison},
@@ -376,9 +376,9 @@ func TestRenderStatBlock_NoSize(t *testing.T) {
 
 func TestRenderStatBlock_SpeedZeroWalk(t *testing.T) {
 	t.Parallel()
-	// Beholder-style: walk 0, fly 20.
+	// Hovering creature: walk 0, fly 20.
 	m := &rules.Monster{
-		Name:      "Beholder",
+		Name:      "Hollow Watcher",
 		Size:      rules.SizeLarge,
 		Type:      rules.TypeAberration,
 		Alignment: rules.AlignLE,
@@ -393,7 +393,7 @@ func TestRenderStatBlock_SpeedZeroWalk(t *testing.T) {
 		t.Fatalf("RenderStatBlock returned error: %v", err)
 	}
 	if !strings.Contains(rendered, "0 ft.") {
-		t.Errorf("rendered output missing '0 ft.' for Beholder walk speed\n--- output ---\n%s", rendered)
+		t.Errorf("rendered output missing '0 ft.' for Hollow Watcher walk speed\n--- output ---\n%s", rendered)
 	}
 	if !strings.Contains(rendered, "fly 20 ft.") {
 		t.Errorf("rendered output missing 'fly 20 ft.'")

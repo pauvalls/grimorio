@@ -5,14 +5,14 @@ import (
 )
 
 // TestXPTable_AllRows asserts the XP-for-CR table for every CR row.
-// Source: DMG p. 282 / MM 2025 pp. 214-250 / SRD 5.1.
+// Source: Grimorio design table / SRD 5.2.1 pp. 214-250 / SRD 5.1.
 func TestXPTable_AllRows(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		cr   float64
 		want int
 	}{
-		{0, 10},     // CR 0 with stat block (DMG p. 282)
+		{0, 10},     // CR 0 with stat block (Grimorio design table)
 		{0.125, 25}, // 1/8
 		{0.25, 50},  // 1/4
 		{0.5, 100},  // 1/2
@@ -126,19 +126,19 @@ func TestHitDiceBySize(t *testing.T) {
 }
 
 // TestCRMasterTable_AllRows asserts every column for every CR row.
-// This is the canonical 31-row table from DMG p. 274.
+// This is the canonical 31-row table from Grimorio design table.
 func TestCRMasterTable_AllRows(t *testing.T) {
 	t.Parallel()
 	type row struct {
-		cr   float64
-		pb   int
-		ac   int
-		hpLo int
-		hpHi int
-		atk  int
+		cr    float64
+		pb    int
+		ac    int
+		hpLo  int
+		hpHi  int
+		atk   int
 		dprLo float64
 		dprHi float64
-		dc   int
+		dc    int
 	}
 	rows := []row{
 		{0, 2, 13, 1, 6, 3, 0, 1, 13},
@@ -225,7 +225,7 @@ func TestGetStatsForCR_OutOfRange(t *testing.T) {
 	}
 }
 
-// TestHPMultipliers asserts the Effective HP table (DMG p. 278) for all 4
+// TestHPMultipliers asserts the Effective HP table (Grimorio design table) for all 4
 // CR bands and both multiplier types.
 func TestHPMultipliers(t *testing.T) {
 	t.Parallel()
@@ -234,7 +234,7 @@ func TestHPMultipliers(t *testing.T) {
 		wantResistances float64
 		wantImmunities  float64
 	}{
-		{1, 2, 2},   // CR 1-4 band
+		{1, 2, 2}, // CR 1-4 band
 		{4, 2, 2},
 		{5, 1.5, 2}, // CR 5-10 band
 		{6, 1.5, 2},

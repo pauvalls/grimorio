@@ -28,6 +28,8 @@ Every generated campaign must pass `compliance_check` (or `grimorio validate
 
 This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
+This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
 ## 1. Adventure Structure Patterns (Original Design Guidance)
 
 These are generic structural patterns for original adventures compatible with the SRD 5.2.1. They describe craft structure only, not any published product.
@@ -349,9 +351,9 @@ Every session should touch at least 2 of the 3 D&D pillars:
 Plant seeds for future plot points 2-3 sessions ahead. Every major revelation should have been hinted at earlier.
 
 ### 6.6 Loot Guidelines
-- Use Treasure Tables in the DMG
+- Use Treasure Tables in the optional rules
 - Magic items should feel earned, not random
-- Economic balance: don't break the gold curve (refer to DMG tables)
+- Economic balance: don't break the gold curve (refer to optional rules tables)
 
 ---
 

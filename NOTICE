@@ -6,15 +6,19 @@ Grimorio's source code is licensed under the Mozilla Public License 2.0
 
 Rules and reference content generated or embedded by Grimorio are limited to
 the System Reference Document 5.2.1 (and the compatible SRD 5.1 dataset) plus
-original homebrew content. The SRD is provided by Wizards of the Coast LLC
-under the Creative Commons Attribution 4.0 International License (CC-BY-4.0).
+original homebrew content, released under the Creative Commons Attribution
+4.0 International License (CC-BY-4.0).
 
 Required attribution statement:
 
 This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
-SRD 5.1 material (used by the embedded spell/class/item dataset) is also
-available under CC-BY-4.0. Generated homebrew content is original work owned
+SRD 5.1 attribution:
+
+This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+The embedded spell/class/item dataset adapts SRD 5.1 material under CC-BY-4.0;
+local modifications rename protected item names and remove named lore examples. Generated homebrew content is original work owned
 by its author, marked with `source: original-homebrew`.
 
 Works produced with Grimorio may state they are "compatible with fifth

@@ -80,9 +80,9 @@ func ValidateChapterProgression(
 	return true, warnings
 }
 
-// CalculatePartyLevel calculates party level from total XP using PHB table
+// CalculatePartyLevel calculates party level from total XP using SRD 5e table
 func CalculatePartyLevel(xpTotal int) int {
-	// PHB Experience Points Thresholds by Level
+	// SRD 5e Experience Points Thresholds by Level
 	thresholds := []int{
 		0,      // Level 1
 		300,    // Level 2

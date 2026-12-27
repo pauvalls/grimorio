@@ -314,7 +314,7 @@ func TestKnowledgePropagationHooksAndBriefingSummary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dmg := NewDMGService(dice.NewSeeded(3), f.lore.store, nil)
+	dmg := NewOptionalRulesService(dice.NewSeeded(3), f.lore.store, nil)
 	dmg.SetKnowledgeService(f.svc)
 	if _, err := dmg.AdvanceTime(knowledgeCampaign, 1, 0, 0, "test day"); err != nil {
 		t.Fatalf("AdvanceTime: %v", err)

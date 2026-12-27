@@ -27,16 +27,16 @@ func NewSessionZeroService(sessionRepo SessionZeroRepository) *SessionZeroServic
 // GenerateGuide generates a complete Session Zero guide for a campaign.
 func (s *SessionZeroService) GenerateGuide(ctx context.Context, campaignID string, campaignName string, tone string, themes []string) (*domain.SessionZeroGuide, error) {
 	guide := &domain.SessionZeroGuide{
-		CampaignID:    campaignID,
-		CampaignPitch: generateCampaignPitch(campaignName, tone),
-		Tone:          tone,
-		Themes:        themes,
+		CampaignID:      campaignID,
+		CampaignPitch:   generateCampaignPitch(campaignName, tone),
+		Tone:            tone,
+		Themes:          themes,
 		ContentWarnings: generateContentWarnings(themes),
 		SessionExpectations: domain.SessionExpectations{
-			SessionLength:   "3-4 hours",
-			Frequency:       "Weekly",
+			SessionLength:    "3-4 hours",
+			Frequency:        "Weekly",
 			AttendancePolicy: "24-hour notice required",
-			TableEtiquette:  []string{"Be respectful", "No phones at table", "Collaborative storytelling"},
+			TableEtiquette:   []string{"Be respectful", "No phones at table", "Collaborative storytelling"},
 		},
 		SafetyTools:       generateSafetyTools(),
 		CharacterCreation: generateCharacterCreationGuide(),
@@ -136,7 +136,7 @@ func generateCharacterCreationGuide() domain.CharacterCreationGuide {
 	return domain.CharacterCreationGuide{
 		Level:              1,
 		AbilityScoreMethod: "4d6 drop lowest",
-		AllowedSources:     []string{"PHB", "XGtE", "TCoE"},
+		AllowedSources:     []string{"SRD 5.2.1", "SRD 5.1", "original-homebrew"},
 		BannedSources:      []string{},
 		BackgroundGuidance: "Choose a background that ties you to the campaign world",
 		BondPrompts: []string{

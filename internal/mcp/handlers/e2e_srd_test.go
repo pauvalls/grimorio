@@ -33,13 +33,13 @@ func setupE2ETestHandlers(tmpDir string) (*CampaignHandlers, func()) {
 	return handlers, cleanup
 }
 
-func TestE2E_WotCProfessionalFormat(t *testing.T) {
+func TestE2E_SRDProfessionalFormat(t *testing.T) {
 	tmpDir := t.TempDir()
 	handlers, cleanup := setupE2ETestHandlers(tmpDir)
 	defer cleanup()
 
-	campaignName := "wotc-test-campaign"
-	campaignTitle := "WotC Test Campaign"
+	campaignName := "srd-test-campaign"
+	campaignTitle := "SRD Test Campaign"
 
 	// Step 1: Create campaign
 	t.Log("Step 1: Creating campaign...")
@@ -100,8 +100,8 @@ Varias facciones compiten por el control.
 	}
 	t.Log("Lore saved successfully")
 
-	// Step 3: Save Introduction (NEW WotC feature)
-	t.Log("Step 3: Saving Introduction (NEW WotC feature)...")
+	// Step 3: Save Introduction (NEW SRD feature)
+	t.Log("Step 3: Saving Introduction (NEW SRD feature)...")
 	introHandler := handlers.HandleSaveIntroduction()
 	introContent := `# Introduction
 
@@ -167,10 +167,10 @@ Characters begin at **level 1**.
 	if result.IsError {
 		t.Fatalf("save_introduction returned error: %v", result.Content)
 	}
-	t.Log("Introduction saved successfully (NEW WotC feature)")
+	t.Log("Introduction saved successfully (NEW SRD feature)")
 
-	// Step 4: Save Setting Guide (NEW WotC feature)
-	t.Log("Step 4: Saving Setting Guide (NEW WotC feature)...")
+	// Step 4: Save Setting Guide (NEW SRD feature)
+	t.Log("Step 4: Saving Setting Guide (NEW SRD feature)...")
 	sgHandler := handlers.HandleSaveSettingGuide()
 	sgContent := `# Setting Guide
 *DM-only — contains spoilers*
@@ -223,7 +223,7 @@ La verdadera amenaza no viene de esta dimensión.`
 	if result.IsError {
 		t.Fatalf("save_setting_guide returned error: %v", result.Content)
 	}
-	t.Log("Setting Guide saved successfully (NEW WotC feature)")
+	t.Log("Setting Guide saved successfully (NEW SRD feature)")
 
 	// Step 5: Save NPCs
 	t.Log("Step 5: Saving NPCs...")
@@ -284,8 +284,8 @@ Un viejo soldado que ahora trabaja como herrero. Conoce los secretos de la ciuda
 	}
 	t.Log("Bestiary saved successfully")
 
-	// Step 7: Save Appendices (NEW WotC feature)
-	t.Log("Step 7: Saving Appendices (NEW WotC feature)...")
+	// Step 7: Save Appendices (NEW SRD feature)
+	t.Log("Step 7: Saving Appendices (NEW SRD feature)...")
 	appHandler := handlers.HandleSaveAppendices()
 	appContent := `# Appendices
 
@@ -357,7 +357,7 @@ Una llave de plata que brilla con luz propia. Abre cualquier cerradura de plata 
 	if result.IsError {
 		t.Fatalf("save_appendices returned error: %v", result.Content)
 	}
-	t.Log("Appendices saved successfully (NEW WotC feature)")
+	t.Log("Appendices saved successfully (NEW SRD feature)")
 
 	// Step 8: Verify files exist
 	t.Log("Step 8: Verifying files exist...")
@@ -405,8 +405,8 @@ Una llave de plata que brilla con luz propia. Abre cualquier cerradura de plata 
 			htmlStr := string(htmlContent)
 
 			sections := []struct {
-				name     string
-				search   string
+				name   string
+				search string
 			}{
 				{"Introduction section", "Introduction"},
 				{"Setting Guide section", "Setting Guide"},
@@ -455,7 +455,7 @@ Una llave de plata que brilla con luz propia. Abre cualquier cerradura de plata 
 		t.Logf("  ✓ get_template(%s) succeeded", tmplType)
 	}
 
-	t.Log("\n=== E2E WotC Professional Format Test COMPLETE ===")
+	t.Log("\n=== E2E SRD Professional Format Test COMPLETE ===")
 	t.Log("New features verified:")
 	t.Log("  - Introduction (Foreword, Story Overview, Adventure Background, Running the Adventure)")
 	t.Log("  - Setting Guide (DM-only, Geography, History, Factions, Secrets)")

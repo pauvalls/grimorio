@@ -21,7 +21,7 @@ func makeTestBestiaryFile(content string) consolidation.CampaignFile {
 	}
 }
 
-// goodGoblinBlock is a canonical WotC stat block at CR 1/4.
+// goodGoblinBlock is a canonical SRD stat block at CR 1/4.
 const goodGoblinBlock = `## Goblin
 
 *Small humanoid, neutral evil*
