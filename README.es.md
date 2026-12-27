@@ -54,8 +54,9 @@ tono, duración) y genera la campaña capítulo por capítulo. Todo queda en
 
 **Modo one-shot** — si elegís one-shot en el intake, Grimorio cambia a un camino compacto para una
 sola sesión: un capítulo autocontenido (5-8 áreas, 1200-3500 palabras) con NPCs, criaturas,
-encuentros, pistas y tesoro inline, PJs pre-generados opcionales y un gate `check_oneshot` antes de
-exportar. Sin biblia del mundo, prólogo, capítulos extra, apéndices, batch de arte ni fase de
+encuentros, pistas y tesoro inline, cierre después de las áreas con resolución/consecuencias/
+recompensas/epílogo (>=100 palabras), PJs pre-generados opcionales y un gate `check_oneshot` antes
+de exportar. Sin biblia del mundo, prólogo, capítulos extra, apéndices, batch de arte ni fase de
 consolidación. Ver el [Roadmap de Modo One-Shot](docs/oneshot-mode-roadmap.md).
 
 **Dirigir una sesión en vivo** — cambia al agente `grimorio-dm` dentro del directorio de la campaña.

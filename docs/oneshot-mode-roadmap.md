@@ -39,8 +39,11 @@ appendices, art) is never used at a single table.
    pools, prologue, extra chapters, campaign appendices, art batch, living-world
    tables, consolidation, health dashboard, session prep or flowchart.
 4. One-shot content stays self-contained: NPCs, creatures, encounters, clues,
-   treasure and ending live inline inside `chapters/chapter_01.md`.
-5. Campaign mode behavior remains unchanged (backward compatible).
+   treasure and the closing live inline inside `chapters/chapter_01.md`.
+5. One-shots always end with a real closing: a level-2 section after the last
+   area (resolution, consequences, rewards & advancement, epilogue) enforced
+   by `finalize_chapter`, `lint_chapter` and `check_oneshot`.
+6. Campaign mode behavior remains unchanged (backward compatible).
 
 ### Non-goals
 
@@ -87,7 +90,7 @@ Intake (language + idea/level/tone; defaults for the rest)
   -> generate_adventure_bible (minimal brief)
   -> save_chapter_outline(1, 5-8 areas)
   -> one chapter writer (grimorio-chapters):
-       save_chapter_part(1, opener|areas-1|closing)   (inline NPCs, creatures, encounters)
+       save_chapter_part(1, opener | areas-1 | closing LAST after the areas)
        finalize_chapter(1, auto_fix=true)
   -> check_oneshot (BLOCKING)  -> optional pre-gens only if requested
   -> export_campaign (pdf | markdown | epub)
@@ -98,6 +101,12 @@ One chapter (`chapters/chapter_01.md`) is mandatory. No prologue
 writer follows the one-shot profile: 5-8 areas, 100-300 words per area,
 1200-3500 words total, with compact inline NPC/creature stat blocks, numeric
 DCs and XP lines when creatures appear.
+
+The adventure closes with a dedicated level-2 section **after the last area**
+(e.g. `## Closing` / `## Cierre` / `## Consecuencias y transición`, >=100
+words) covering resolution (success/partial/failure), consequences, rewards &
+advancement and epilogue/loose ends. Area parsing stops at the next `##`
+heading, so the closing is not counted in any area's word budget.
 
 ### 3.3 Deterministic enforcement
 
@@ -112,6 +121,13 @@ DCs and XP lines when creatures appear.
   single final gate: reports mode, finalized chapter, areas, word count,
   budget, blocking `issues` and non-blocking `warnings`, plus consistency
   errors/criticals. `ready=true` means no blocking issues.
+- **Closing enforcement (review follow-up):** one-shot chapters must end with
+  a level-2 closing section after the last area (`## Closing` / `## Cierre` /
+  `## Consecuencias y transición`, >=100 words). Missing or short closings
+  block `finalize_chapter`, `lint_chapter` and `check_oneshot` with
+  `oneshot_closing_missing` / `oneshot_closing_too_short`. Area content parsing
+  stops at the next `##` heading, so the closing is not counted against the
+  last area's word budget.
 - `export_campaign` already skips missing optional sections; a golden test
   locks in markdown export for a minimal one-shot.
 
@@ -137,6 +153,13 @@ DCs and XP lines when creatures appear.
 - [x] **T6 — Verification, merge and changelog**: full Go test suite, race run
   on touched packages, build, merge branch into `main`, update CHANGELOG and
   install the rebuilt binary/agents for local use.
+- [x] **T7 — Review of first real one-shot run and closing fix**: stop area
+  parsing at the next `##` heading; require a closing section after the last
+  area (`oneshot_closing_missing` / `oneshot_closing_too_short`); update
+  one-shot prompts and docs so `closing` is saved last with resolution,
+  consequences, rewards & advancement and epilogue. Tests.
+- [x] **T8 — Follow-up verification and merge**: full tests, race, build,
+  merge into `main` and changelog.
 
 ## 5. Acceptance criteria
 
@@ -164,3 +187,66 @@ Executed 2026-12-26 on the merged tree:
   `architect_config_get|set`, `check_oneshot`, `export_campaign`).
 - Merge commit on `main`: `feat(oneshot): compact one-shot mode with budgets,
   chapter guards and readiness gate`.
+
+## 7. Review of the first real one-shot run (Vesper Hollow) — closing fix
+
+Session reviewed: `ses_d4a036e0dffe3e5lXrT71LFUyx` (OpenCode, `/grimorio` →
+`grimorio-architect`, one-shot `vesper-hollow`).
+
+### Observed evidence
+
+- The outline, chapter and gate completed: `check_oneshot` returned
+  `ready: true`, 7 areas, 3005 words; PDF exported (9 pages). The compact
+  pipeline worked as designed.
+- **The ending was displaced.** The `closing` content (`## Consecuencias y
+  transición` + `## ¿Qué pasa después?`, Faction Tracker) was saved **before**
+  `## Áreas` inside the `encounters` part, and `chapters/chapter_01.md` had
+  `### Área 7` followed only by `**Fin de la aventura.**`, with no closing
+  section after the last area.
+- The run documented the workaround: "no se guardó la parte `closing` tras
+  las áreas. El validador cuenta todo lo que va detrás del último `### Área N`
+  como contenido de esa área, y en one-shot el máximo es 300 palabras". The
+  same bug affected campaign chapters (e.g. `la-fosa-de-mithral`, where the
+  closing pushed Area 12 to 600 words including 211 closing words).
+- **Root cause:** `internal/validators/area.go` `parseAreas` appended every
+  line until EOF into the last area, so a level-2 closing section after the
+  areas counted toward that area's word budget and triggered the one-shot
+  300-word limit. `check_oneshot`/`finalize_chapter` did not require any
+  closing section, so the displaced ending passed the gate.
+- Secondary effect: the one-shot had no enforced resolution/rewards/epilogue
+  block; the ending was split and read before the areas in the PDF.
+
+### Fix
+
+- `parseAreas` and `parseAreasIntegration` end the current area at the next
+  level-1/2 (`# ` / `## `) heading. `###`/`####` headings stay inside an area.
+  A closing section after the last area is excluded from every area's word
+  budget and still counted in the chapter's total words.
+- New `validators.ValidateOneShotClosing` (bilingual ES/EN) requires a level-2
+  closing heading after the last area (`Closing`, `Cierre`, `Consecuencias`,
+  `Consequences`, `Desenlace`, `Ending`, `Epílogo`, `Epilogue`, `Resolución`,
+  `Resolution`, `Final`, `Aftermath`, `¿Qué pasa después?`, `What's Next?`)
+  with at least 100 words. Missing/short are blocking issues
+  (`oneshot_closing_missing` / `oneshot_closing_too_short`) surfaced by
+  `ValidateChapterContentWithConfig`, so `finalize_chapter`, `lint_chapter`
+  and `check_oneshot` all fail closed.
+- Prompts now state the required part order (`opener` → `areas-1` → `closing`
+  LAST) and the one-shot closing contents: resolution (success/partial/
+  failure), consequences (NPCs/location/factions, optional Faction Tracker),
+  rewards & advancement (XP total, treasure, level-up/milestone) and
+  epilogue/loose ends, ending with `**End of the adventure.**` /
+  `**Fin de la aventura.**`. Closing before `## Areas` does not satisfy the
+  gate.
+
+### Follow-up verification (2026-12-27)
+
+- `go test ./internal/validators -run 'OneShot|ParseAreas' -count=1` → PASS
+  (`TestParseAreasStopsAtClosingSection`,
+  `TestValidateOneShotClosingRequiresClosingAfterLastArea`).
+- `go test ./internal/services -run 'OneShotClosing' -count=1` → PASS
+  (`TestOneShotClosingEnforcedAfterAreas`, `TestOneShotClosingTooShortFailsLint`)
+  — finalize fails without closing, fails when closing is before areas, passes
+  when closing is saved last and `check_oneshot` is ready; exported closing
+  follows the last area.
+- `go test ./internal/mcp/handlers -run 'OneShot' -count=1` → PASS.
+- Full suite/race/build and merge recorded in `odd/tasks/oneshot-mode.md`.

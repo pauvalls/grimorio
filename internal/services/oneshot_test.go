@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -330,5 +331,128 @@ func TestOneShotCheckRejectsCampaignMode(t *testing.T) {
 	}
 	if res.Ready || len(res.Issues) == 0 || res.Issues[0].Code != "oneshot_mode_required" {
 		t.Fatalf("expected oneshot_mode_required, got %+v", res)
+	}
+}
+
+func TestOneShotClosingEnforcedAfterAreas(t *testing.T) {
+	svc, baseDir := newOneShotTestService(t, "closing-run")
+	if _, err := svc.SaveChapterOutline(oneShotOutline("closing-run", 5)); err != nil {
+		t.Fatal(err)
+	}
+	opener, areas, closing := oneShotChapterParts()
+	if _, err := svc.SaveChapterPart("closing-run", 1, "opener", opener); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SaveChapterPart("closing-run", 1, "areas-1", areas); err != nil {
+		t.Fatal(err)
+	}
+
+	// Without a closing part after the areas, finalize must fail with a structured issue.
+	_, err := svc.FinalizeChapterWithOptions("closing-run", 1, "The Salt Lantern", FinalizeChapterOptions{AutoFix: true})
+	if err == nil {
+		t.Fatal("expected finalize to fail without a one-shot closing section")
+	}
+	var valErr *ChapterValidationError
+	if !errors.As(err, &valErr) {
+		t.Fatalf("expected ChapterValidationError, got %T: %v", err, err)
+	}
+	foundMissing := false
+	for _, issue := range valErr.Issues {
+		if issue.Code == "oneshot_closing_missing" {
+			foundMissing = true
+		}
+	}
+	if !foundMissing {
+		t.Fatalf("expected oneshot_closing_missing, got %+v", valErr.Issues)
+	}
+	if _, statErr := os.Stat(filepath.Join(baseDir, "closing-run", "chapters", "chapter_01.md")); !os.IsNotExist(statErr) {
+		t.Fatalf("failed finalize must not write chapter_01.md (stat err: %v)", statErr)
+	}
+
+	// Saving the closing part last produces an ending after the areas.
+	if _, err := svc.SaveChapterPart("closing-run", 1, "closing", closing); err != nil {
+		t.Fatal(err)
+	}
+	finalRes, err := svc.FinalizeChapterWithOptions("closing-run", 1, "The Salt Lantern", FinalizeChapterOptions{AutoFix: true})
+	if err != nil {
+		t.Fatalf("finalize with closing: %v", err)
+	}
+	if !finalRes.Valid || finalRes.WordCount < 1200 || finalRes.WordCount > 3500 {
+		t.Fatalf("unexpected finalize result: %+v", finalRes)
+	}
+	chapter, err := os.ReadFile(filepath.Join(baseDir, "closing-run", "chapters", "chapter_01.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeIdx := strings.Index(string(chapter), "## Closing")
+	lastAreaIdx := strings.LastIndex(string(chapter), "### Area")
+	if closeIdx < 0 || lastAreaIdx < 0 || closeIdx < lastAreaIdx {
+		t.Fatalf("closing must come after the last area (closing=%d, last area=%d)", closeIdx, lastAreaIdx)
+	}
+	check, err := svc.CheckOneShot("closing-run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !check.Ready {
+		t.Fatalf("expected ready one-shot with closing, got %+v", check.Issues)
+	}
+
+	// A closing chapter section placed before the areas does not satisfy the gate.
+	svc2, _ := newOneShotTestService(t, "closing-before")
+	if _, err := svc2.SaveChapterOutline(oneShotOutline("closing-before", 5)); err != nil {
+		t.Fatal(err)
+	}
+	earlyOpener := "# Chapter 1: The Salt Lantern\n\n" + closing + "\n\n" +
+		strings.TrimPrefix(opener, "# Chapter 1: The Salt Lantern\n\n")
+	if _, err := svc2.SaveChapterPart("closing-before", 1, "opener", earlyOpener); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc2.SaveChapterPart("closing-before", 1, "areas-1", areas); err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc2.FinalizeChapterWithOptions("closing-before", 1, "The Salt Lantern", FinalizeChapterOptions{AutoFix: true})
+	if err == nil || !errors.As(err, &valErr) {
+		t.Fatalf("expected closing-before-areas to fail finalize, got %v", err)
+	}
+	foundMissing = false
+	for _, issue := range valErr.Issues {
+		if issue.Code == "oneshot_closing_missing" {
+			foundMissing = true
+		}
+	}
+	if !foundMissing {
+		t.Fatalf("expected oneshot_closing_missing for closing before areas, got %+v", valErr.Issues)
+	}
+}
+
+func TestOneShotClosingTooShortFailsLint(t *testing.T) {
+	svc, baseDir := newOneShotTestService(t, "closing-short")
+	if _, err := svc.SaveChapterOutline(oneShotOutline("closing-short", 5)); err != nil {
+		t.Fatal(err)
+	}
+	opener, areas, _ := oneShotChapterParts()
+	writeFile(t, filepath.Join(baseDir, "closing-short", "chapters", "chapter_01.md"), opener+"\n"+areas+"\n## Closing\n\nShort.\n")
+	lint, err := svc.LintChapter("closing-short", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lint.Valid {
+		t.Fatalf("expected invalid lint for short closing: %+v", lint)
+	}
+	found := false
+	for _, issue := range lint.Issues {
+		if issue.Code == "oneshot_closing_too_short" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected oneshot_closing_too_short, got %+v", lint.Issues)
+	}
+	check, err := svc.CheckOneShot("closing-short")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if check.Ready {
+		t.Fatalf("expected not ready for short closing: %+v", check.Issues)
 	}
 }

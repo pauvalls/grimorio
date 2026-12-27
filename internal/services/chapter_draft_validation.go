@@ -73,6 +73,10 @@ func suggestionForField(field string) string {
 		return "Add the required ***Sub-trait.*** markers"
 	case "faction_tracker_mismatch":
 		return "Recompute Delta = Current - Starting and align Trend with the delta sign"
+	case "oneshot_closing_missing":
+		return "Add a level-2 closing section after the last area ('## Closing' / '## Cierre') with resolution, consequences, rewards/XP and epilogue"
+	case "oneshot_closing_too_short":
+		return "Expand the one-shot closing to at least 100 words covering resolution, consequences, rewards and epilogue"
 	default:
 		return ""
 	}
@@ -356,6 +360,16 @@ func ValidateChapterContentWithConfig(content string, chapterNum int, isPrologue
 			Message:      fmt.Sprintf("chapter has %d words; configured range is %d-%d", words, cfg.ChapterMinWords, cfg.ChapterMaxWords),
 			SuggestedFix: suggestionForField("chapter_word_count"),
 		})
+	}
+	if cfg.IsOneShot() {
+		closing := validators.ValidateOneShotClosing(content)
+		for _, verr := range closing.Errors {
+			issues = append(issues, domain.CheckResult{
+				Rule: "oneshot_closing", Passed: false, Severity: "error",
+				Code: verr.Field, Message: verr.Message,
+				SuggestedFix: suggestionForField(verr.Field),
+			})
+		}
 	}
 	return issues
 }

@@ -134,9 +134,9 @@ Exact sequence:
    total_word_budget=1200..3500, npcs=[few names], encounters=[few names])` and
    resolve `validation.issues`.
 4. One `grimorio-chapters` subagent call using the compact chapter profile
-   (inline NPCs, creatures, encounters, clues, treasure and ending inside the
-   chapter; parts `opener`, `areas-1`, `closing`; finalize with
-   `auto_fix=true`):
+   (inline NPCs, creatures, encounters, clues and treasure inside the chapter;
+   parts `opener`, `areas-1`, `closing` with the closing saved LAST after the
+   areas; finalize with `auto_fix=true`):
 
 ```
 subagent(agent="grimorio-chapters", prompt="LANG: en
@@ -151,14 +151,21 @@ and architect_config_get (mode=oneshot). Write ONLY chapter 1:
 - Numeric DCs only; include a **Clue:** / **Treasure:** / trap or NPC per area.
 - Creatures inline as compact stat blocks with **Creatures:** and **XP:** lines.
 - Standalone '***Sub-trait.***' lines (minimum 1).
-- Save parts opener, areas-1, closing with save_chapter_part; patch issues with
-  patch_chapter_part; finish with finalize_chapter(chapter_number=1, title=..., auto_fix=true).")
+- Save parts opener, areas-1, closing (in that order; closing LAST after the
+  last area, never before '## Areas').
+- Closing = level-2 section '## Closing' or '## Cierre' (>=100 words) with
+  resolution (success/partial/failure), consequences, rewards/XP and
+  epilogue; end with '**End of the adventure.**' / '**Fin de la aventura.**'.
+- Patch issues with patch_chapter_part; finish with
+  finalize_chapter(chapter_number=1, title=..., auto_fix=true).")
 ```
 
 5. Optional pre-gens only if the user asks: one `grimorio-characters` call for
    3-4 level-appropriate characters.
 6. **Blocking gate:** `check_oneshot(campaign)` must return `ready: true`. Fix
    blocking `issues` with `patch_chapter_part` and re-finalize (max 2 rounds).
+   A one-shot without a closing section after the last area fails with
+   `oneshot_closing_missing` / `oneshot_closing_too_short`.
 7. `export_campaign(campaign, format="pdf"|"markdown"|"epub")` and report the
    artifact path plus areas/words from `check_oneshot`.
 

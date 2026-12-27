@@ -8,7 +8,7 @@ and in its handler file under `internal/mcp/handlers/`.
 
 ### Campaign Generation (`grimorio-architect`)
 - `grimorio_create_campaign` — initialize a new campaign directory; `mode="oneshot"` persists one-shot budgets (5-8 areas, 100-300 words/area, 1200-3500 words/chapter) and skips `session-zero.md`
-- `check_oneshot` — blocking one-shot readiness gate: oneshot mode, single finalized `chapters/chapter_01.md`, one-shot budget lint and consistency errors/criticals; returns `{ready, issues, warnings, areas, word_count, budget}`
+- `check_oneshot` — blocking one-shot readiness gate: oneshot mode, single finalized `chapters/chapter_01.md`, one-shot budget lint, required closing section after the last area (`## Closing` / `## Cierre`, >=100 words), and consistency errors/criticals; returns `{ready, issues, warnings, areas, word_count, budget}`
 - `grimorio_generate_adventure_bible` — canon + bible in one batch
 - `grimorio_save_lore`, `grimorio_save_npcs`, `grimorio_save_bestiary`,
   `grimorio_save_encounters`, `grimorio_save_introduction`,

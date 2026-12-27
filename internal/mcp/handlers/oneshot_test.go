@@ -230,4 +230,9 @@ func TestCheckOneShotHandlerGateAndExport(t *testing.T) {
 	if !strings.Contains(string(exported), "The Salt Lantern") || !strings.Contains(string(exported), "Area 3") {
 		t.Fatalf("exported one-shot missing chapter content: %s", exported)
 	}
+	closeIdx := strings.Index(string(exported), "## Closing")
+	lastAreaIdx := strings.LastIndex(string(exported), "### Area")
+	if closeIdx < 0 || lastAreaIdx < 0 || closeIdx < lastAreaIdx {
+		t.Fatalf("exported one-shot closing must follow the last area (closing=%d, last area=%d)", closeIdx, lastAreaIdx)
+	}
 }

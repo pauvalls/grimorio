@@ -37,3 +37,15 @@ See `docs/oneshot-mode-roadmap.md`.
 - One-shot rejects chapter 0 / chapter 2 and extra chapter files.
 - Campaign default behavior tests unchanged and passing.
 - Merged to `main` via `7c99578`; CHANGELOG updated to v5.11.0.
+
+## Follow-up — Review of first real one-shot run (closing closure)
+
+Reviewed session `ses_d4a036e0dffe3e5lXrT71LFUyx` (`vesper-hollow`): the closing
+was saved before `## Áreas` because `parseAreas` counted everything after the
+last area as area content, and neither finalize nor `check_oneshot` required a
+closing section. See `docs/oneshot-mode-roadmap.md` §7.
+
+- [ ] T7 — Fix area parsing boundary (`##` ends an area); enforce one-shot
+  closing after last area (`oneshot_closing_missing` /
+  `oneshot_closing_too_short`); update prompts/docs. Tests.
+- [ ] T8 — Full verification, merge to main and changelog (`v5.11.1`).

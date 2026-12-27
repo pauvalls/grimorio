@@ -17,15 +17,25 @@ total, one H1.
 - Keep it self-contained: inline NPCs, compact creature stat blocks
   (`**Creatures:**` + `**XP:**` lines), encounters, clues, treasure and ending
   all live in the chapter. Do not write separate NPC/bestiary/encounter files.
-- Save only the parts `opener`, `areas-1` and `closing`. Start the areas with an
+- Save parts in order `opener`, `areas-1`, `closing`. Start the areas with an
   `## Areas` section; use `### Area N: Name`, bidirectional `→ Area N` /
   `← Area M` connections, numeric DCs only, and standalone `***Sub-trait.***`
   lines.
+- **The `closing` part goes LAST, after the last area** — never before
+  `## Areas`. Each area ends at the next `##` heading, so a closing section
+  after the last area is excluded from every area's word budget.
+- The one-shot closing is required by the gate: a level-2 heading
+  (`## Closing` / `## Cierre` / `## Consecuencias y transición`) with at least
+  100 words covering resolution/ending (success, partial, failure),
+  consequences for NPCs/location/factions, rewards & advancement (XP total,
+  treasure, level-up/milestone) and an epilogue or loose ends, ending with
+  `**End of the adventure.**` / `**Fin de la aventura.**`.
 - One-shots have no prologue (chapter 0) and no chapter 2+; the engine rejects
   them.
 - Finish with `finalize_chapter(chapter_number=1, title, auto_fix=true)` and fix
   structured issues with `patch_chapter_part`. `check_oneshot` must return
-  `ready: true`.
+  `ready: true`; a missing or too-short closing fails with
+  `oneshot_closing_missing` / `oneshot_closing_too_short`.
 
 ## Template Requerido
 

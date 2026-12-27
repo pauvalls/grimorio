@@ -59,10 +59,23 @@ chapter 1 (never chapter 0 or chapter 2+ — the engine rejects them):
   `**Creatures:**` and `**XP:**` lines, encounters, clues, treasure and ending
   all live inside `chapter_01.md`. Do NOT write separate NPC/bestiary/encounter
   files.
-- Save only `opener`, `areas-1` and `closing` parts. Start the areas with an
-  `## Areas` section; use `### Area N: Name`, bidirectional `→ Area N` /
+- Save parts in order: `opener` → `areas-1` → `closing`. Start the areas with
+  an `## Areas` section; use `### Area N: Name`, bidirectional `→ Area N` /
   `← Area M` connections, numeric DCs only, and standalone `***Sub-trait.***`
   lines.
+- **The `closing` part goes LAST, after the last area** (never before
+  `## Areas`). Each area ends at the next `##` heading, so a closing section
+  after the last area is not counted in any area's word budget.
+- The one-shot closing is required by the gate: a level-2 section
+  (`## Closing` / `## Cierre` / `## Consecuencias y transición`) with at least
+  100 words covering:
+  - **Resolution / Ending**: success, partial and failure outcomes
+  - **Consequences**: what changes for NPCs, location and factions (optional
+    Faction Tracker table)
+  - **Rewards & advancement**: XP total from the inline encounters, treasure
+    and level-up/milestone
+  - **Epilogue / loose ends**: closing image or optional hook, ending with
+    `**End of the adventure.**` / `**Fin de la aventura.**`
 - Finish with `finalize_chapter(chapter_number=1, title=..., auto_fix=true)` and
   fix structured issues with `patch_chapter_part`. Keep `check_oneshot`
   returning `ready: true`.

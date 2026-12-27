@@ -67,9 +67,14 @@ compact one-shot mode (`create_campaign(..., mode="oneshot")`):
 
 - **One self-contained chapter** (`chapters/chapter_01.md`): 5-8 areas, 100-300
   words per area, 1200-3500 words total.
-- **Inline cast**: NPCs, compact creature stat blocks, encounters, clues,
-  treasure and the ending live in that chapter — no separate bestiary, NPC,
-  encounter, quest or appendix files.
+- **Inline cast**: NPCs, compact creature stat blocks, encounters, clues and
+  treasure live in that chapter — no separate bestiary, NPC, encounter, quest
+  or appendix files.
+- **Proper closure**: the chapter ends after the areas with a level-2 closing
+  section (`## Closing` / `## Cierre`, >=100 words) covering resolution
+  (success/partial/failure), consequences, rewards & advancement and an
+  epilogue. `finalize_chapter` and `check_oneshot` reject a missing or too-short
+  closing.
 - **Optional pre-gens**: only generated if you ask for them.
 - **One blocking gate**: `check_oneshot` must report `ready: true`; then export
   to PDF, Markdown or EPUB as usual.
@@ -241,8 +246,13 @@ one-shot compacto (`create_campaign(..., mode="oneshot")`):
 - **Un solo capítulo autocontenido** (`chapters/chapter_01.md`): 5-8 áreas,
   100-300 palabras por área, 1200-3500 palabras en total.
 - **Elenco inline**: NPCs, stat blocks compactos de criaturas, encuentros,
-  pistas, tesoro y desenlace viven en ese capítulo — sin archivos separados de
-  bestiario, NPCs, encuentros, quests ni apéndices.
+  pistas y tesoro viven en ese capítulo — sin archivos separados de bestiario,
+  NPCs, encuentros, quests ni apéndices.
+- **Cierre real**: el capítulo termina después de las áreas con una sección de
+  cierre de nivel 2 (`## Cierre` / `## Closing`, >=100 palabras) que cubre
+  resolución (éxito/parcial/fracaso), consecuencias, recompensas y avance, y
+  epílogo. `finalize_chapter` y `check_oneshot` rechazan un cierre ausente o
+  demasiado corto.
 - **PJs pre-generados opcionales**: solo si los pedís.
 - **Un gate bloqueante**: `check_oneshot` debe devolver `ready: true`; después
   exportás a PDF, Markdown o EPUB como siempre.
