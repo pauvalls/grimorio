@@ -33,17 +33,18 @@ func (h *CampaignHandlers) HandleCreateCampaign() server.ToolHandlerFunc {
 		setting := getStringArg(args, "setting")
 		template := getStringArg(args, "template")
 		mode := getStringArg(args, "mode")
+		format := getStringArg(args, "format")
 
 		if name == "" {
 			return mcp.NewToolResultError("campaign name is required"), nil
 		}
 
-		campaign, err := h.service.CreateCampaignWithMode(name, title, setting, template, mode)
+		campaign, err := h.service.CreateCampaignWithFormat(name, title, setting, template, mode, format)
 		if err != nil {
 			return ToToolResult(err), nil
 		}
 
-		return mcp.NewToolResultText(fmt.Sprintf("Campaign '%s' created successfully (mode: %s)", campaign.Name, campaign.Mode)), nil
+		return mcp.NewToolResultText(fmt.Sprintf("Campaign '%s' created successfully (mode: %s, format: %s)", campaign.Name, campaign.Mode, campaign.Format)), nil
 	}
 }
 

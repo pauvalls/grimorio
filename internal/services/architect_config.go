@@ -14,6 +14,9 @@ import (
 // profiles. Zero values are normalized to documented defaults.
 type ArchitectConfig struct {
 	Mode            string            `json:"mode,omitempty"`
+	Format          string            `json:"format,omitempty"`
+	ChapterCountMin int               `json:"chapter_count_min,omitempty"`
+	ChapterCountMax int               `json:"chapter_count_max,omitempty"`
 	SessionLanguage string            `json:"session_language,omitempty"`
 	ChapterMinAreas int               `json:"chapter_min_areas,omitempty"`
 	ChapterMaxAreas int               `json:"chapter_max_areas,omitempty"`
@@ -26,10 +29,15 @@ type ArchitectConfig struct {
 	OutlineRequired bool              `json:"outline_required,omitempty"`
 }
 
-// DefaultArchitectConfig returns the normative defaults for full campaigns.
+// DefaultArchitectConfig returns the normative defaults for the default
+// campaign format (short: 2-5 chapters, 7-15 areas, 150-600 words/area,
+// 3000-16000 words/chapter).
 func DefaultArchitectConfig() ArchitectConfig {
 	return ArchitectConfig{
 		Mode:            domain.ModeCampaign,
+		Format:          domain.FormatShort,
+		ChapterCountMin: 2,
+		ChapterCountMax: 5,
 		ChapterMinAreas: 7,
 		ChapterMaxAreas: 15,
 		AreaMinWords:    150,
@@ -47,6 +55,9 @@ func DefaultArchitectConfig() ArchitectConfig {
 func DefaultOneShotArchitectConfig() ArchitectConfig {
 	return ArchitectConfig{
 		Mode:            domain.ModeOneShot,
+		Format:          domain.FormatOneShot,
+		ChapterCountMin: 1,
+		ChapterCountMax: 1,
 		ChapterMinAreas: 5,
 		ChapterMaxAreas: 8,
 		AreaMinWords:    100,
@@ -59,18 +70,43 @@ func DefaultOneShotArchitectConfig() ArchitectConfig {
 	}
 }
 
-// DefaultArchitectConfigForMode returns the normative defaults for a mode.
-func DefaultArchitectConfigForMode(mode string) ArchitectConfig {
-	normalized, err := domain.NormalizeMode(mode)
-	if err == nil && normalized == domain.ModeOneShot {
-		return DefaultOneShotArchitectConfig()
+// DefaultArchitectConfigForFormat returns the normative defaults for a format.
+// Empty or invalid formats fall back to the default campaign format (short).
+func DefaultArchitectConfigForFormat(format string) ArchitectConfig {
+	canonical, err := domain.NormalizeFormat(format)
+	if err != nil || canonical == "" {
+		canonical = domain.FormatShort
 	}
-	return DefaultArchitectConfig()
+	spec := domain.FormatSpecFor(canonical)
+	var cfg ArchitectConfig
+	if spec.Mode == domain.ModeOneShot {
+		cfg = DefaultOneShotArchitectConfig()
+	} else {
+		cfg = DefaultArchitectConfig()
+	}
+	cfg.Format = canonical
+	cfg.Mode = spec.Mode
+	cfg.ChapterCountMin = spec.ChapterCountMin
+	cfg.ChapterCountMax = spec.ChapterCountMax
+	return cfg
 }
 
-// NormalizeMode returns the canonical mode value, defaulting unknown/empty
-// values to campaign mode.
+// DefaultArchitectConfigForMode returns the normative defaults for a mode.
+func DefaultArchitectConfigForMode(mode string) ArchitectConfig {
+	format, _, err := domain.ResolveFormat(mode, "")
+	if err != nil {
+		return DefaultArchitectConfig()
+	}
+	return DefaultArchitectConfigForFormat(format)
+}
+
+// NormalizeMode returns the canonical mode value. A non-empty valid Format
+// takes precedence over Mode; otherwise unknown/empty modes default to
+// campaign mode.
 func (c ArchitectConfig) NormalizeMode() string {
+	if format, err := domain.NormalizeFormat(c.Format); err == nil && format != "" {
+		return domain.ModeForFormat(format)
+	}
 	normalized, err := domain.NormalizeMode(c.Mode)
 	if err != nil {
 		return domain.ModeCampaign
@@ -78,15 +114,39 @@ func (c ArchitectConfig) NormalizeMode() string {
 	return normalized
 }
 
-// IsOneShot reports whether the config targets the one-shot profile.
+// NormalizeFormat returns the canonical format value. A non-empty valid Format
+// wins; otherwise it derives from Mode (campaign/empty -> short, oneshot -> oneshot).
+func (c ArchitectConfig) NormalizeFormat() string {
+	if format, err := domain.NormalizeFormat(c.Format); err == nil && format != "" {
+		return format
+	}
+	mode, err := domain.NormalizeMode(c.Mode)
+	if err != nil {
+		return domain.FormatShort
+	}
+	return domain.FormatForMode(mode)
+}
+
+// IsOneShot reports whether the config targets a one-shot profile.
 func (c ArchitectConfig) IsOneShot() bool {
 	return c.NormalizeMode() == domain.ModeOneShot
 }
 
-// Normalize fills zero/invalid fields with defaults for the configured mode.
+// Normalize fills zero/invalid fields with defaults for the configured format.
 func (c ArchitectConfig) Normalize() ArchitectConfig {
-	c.Mode = c.NormalizeMode()
-	d := DefaultArchitectConfigForMode(c.Mode)
+	format := c.NormalizeFormat()
+	c.Format = format
+	c.Mode = domain.ModeForFormat(format)
+	d := DefaultArchitectConfigForFormat(format)
+	if c.ChapterCountMin <= 0 {
+		c.ChapterCountMin = d.ChapterCountMin
+	}
+	if c.ChapterCountMax <= 0 {
+		c.ChapterCountMax = d.ChapterCountMax
+	}
+	if c.ChapterCountMax < c.ChapterCountMin {
+		c.ChapterCountMax = c.ChapterCountMin
+	}
 	if c.ChapterMinAreas <= 0 {
 		c.ChapterMinAreas = d.ChapterMinAreas
 	}
@@ -179,29 +239,71 @@ func SaveArchitectConfig(baseDir, campaignID string, cfg ArchitectConfig) (Archi
 }
 
 // SetArchitectConfig loads, merges non-zero update fields and saves.
+// Changing format or mode resets unspecified budgets and chapter counts to the
+// target format defaults while preserving session language and phase models,
+// then applies explicit overrides from the update.
 func SetArchitectConfig(baseDir, campaignID string, update ArchitectConfig, replaceModels bool) (ArchitectConfig, error) {
 	cfg, err := LoadArchitectConfig(baseDir, campaignID)
 	if err != nil {
 		return cfg, err
 	}
-	if strings.TrimSpace(update.Mode) != "" {
+
+	currentFormat := cfg.NormalizeFormat()
+	currentMode := cfg.NormalizeMode()
+	targetFormat := currentFormat
+	targetMode := currentMode
+
+	hasFormat := strings.TrimSpace(update.Format) != ""
+	hasMode := strings.TrimSpace(update.Mode) != ""
+
+	if hasFormat {
+		format, ferr := domain.NormalizeFormat(update.Format)
+		if ferr != nil {
+			return cfg, ferr
+		}
+		targetFormat = format
+		targetMode = domain.ModeForFormat(format)
+	}
+	if hasMode {
 		mode, merr := domain.NormalizeMode(update.Mode)
 		if merr != nil {
 			return cfg, merr
 		}
-		if mode != cfg.NormalizeMode() {
-			// Switching mode resets unspecified budgets to the new mode's
-			// defaults while preserving language and model profiles.
-			prevLang := cfg.SessionLanguage
-			prevModels := cfg.PhaseModels
-			cfg = DefaultArchitectConfigForMode(mode)
-			cfg.SessionLanguage = prevLang
-			cfg.PhaseModels = prevModels
+		if hasFormat {
+			if mode != targetMode {
+				return cfg, domain.NewValidationError("format", fmt.Sprintf(
+					"mode %q is incompatible with format %q (requires mode %q)",
+					mode, targetFormat, targetMode,
+				))
+			}
+		} else if mode != currentMode {
+			targetMode = mode
+			targetFormat = domain.FormatForMode(mode)
+		} else {
+			targetMode = mode
 		}
-		cfg.Mode = mode
 	}
+
+	if targetFormat != currentFormat || targetMode != currentMode {
+		// Switching format/mode resets unspecified budgets to the target
+		// defaults while preserving language and model profiles.
+		prevLang := cfg.SessionLanguage
+		prevModels := cfg.PhaseModels
+		cfg = DefaultArchitectConfigForFormat(targetFormat)
+		cfg.SessionLanguage = prevLang
+		cfg.PhaseModels = prevModels
+	}
+	cfg.Format = targetFormat
+	cfg.Mode = targetMode
+
 	if update.SessionLanguage != "" {
 		cfg.SessionLanguage = update.SessionLanguage
+	}
+	if update.ChapterCountMin > 0 {
+		cfg.ChapterCountMin = update.ChapterCountMin
+	}
+	if update.ChapterCountMax > 0 {
+		cfg.ChapterCountMax = update.ChapterCountMax
 	}
 	if update.ChapterMinAreas > 0 {
 		cfg.ChapterMinAreas = update.ChapterMinAreas
@@ -226,6 +328,9 @@ func SetArchitectConfig(baseDir, campaignID string, update ArchitectConfig, repl
 	}
 	if update.PhaseModels != nil {
 		if replaceModels {
+			cfg.PhaseModels = map[string]string{}
+		}
+		if cfg.PhaseModels == nil {
 			cfg.PhaseModels = map[string]string{}
 		}
 		for k, v := range update.PhaseModels {
