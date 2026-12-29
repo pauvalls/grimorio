@@ -77,10 +77,23 @@ func ValidateChapterOutline(outline *ChapterOutline, cfg ArchitectConfig) *Chapt
 	if strings.TrimSpace(outline.Title) == "" {
 		add("error", "outline_title", "outline title is required", "Set a chapter title", "")
 	}
-	if cfg.IsOneShot() && outline.ChapterNum != 1 {
-		add("error", "oneshot_chapter_number",
-			fmt.Sprintf("one-shot campaigns only support chapter 1; got chapter %d", outline.ChapterNum),
-			"Use chapter_number=1 for one-shots", "")
+	if cfg.IsOneShot() {
+		if outline.ChapterNum != 1 {
+			add("error", "oneshot_chapter_number",
+				fmt.Sprintf("one-shot campaigns only support chapter 1; got chapter %d", outline.ChapterNum),
+				"Use chapter_number=1 for one-shots", "")
+		}
+	} else {
+		format := cfg.NormalizeFormat()
+		maxChapters := cfg.ChapterCountMax
+		if maxChapters <= 0 {
+			maxChapters = domain.FormatSpecFor(format).ChapterCountMax
+		}
+		if outline.ChapterNum < 0 || outline.ChapterNum > maxChapters {
+			add("error", "chapter_number_out_of_range",
+				fmt.Sprintf("chapter %d is out of range for campaign format %q; allowed chapters are 0 (prologue) and 1-%d", outline.ChapterNum, format, maxChapters),
+				suggestionForField("chapter_number_out_of_range"), "")
+		}
 	}
 	res.AreaCount = len(outline.Areas)
 	if res.AreaCount < cfg.ChapterMinAreas || res.AreaCount > cfg.ChapterMaxAreas {

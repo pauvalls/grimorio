@@ -24,6 +24,7 @@ type OneShotBudget struct {
 type OneShotCheckResult struct {
 	CampaignID string               `json:"campaign"`
 	Mode       string               `json:"mode"`
+	Format     string               `json:"format,omitempty"`
 	Ready      bool                 `json:"ready"`
 	Chapter    string               `json:"chapter,omitempty"`
 	Areas      int                  `json:"areas"`
@@ -50,14 +51,8 @@ func (s *CampaignService) CheckOneShot(campaignID string) (*OneShotCheckResult, 
 	res := &OneShotCheckResult{
 		CampaignID: campaignID,
 		Mode:       cfg.NormalizeMode(),
-		Budget: OneShotBudget{
-			ChapterMinAreas: cfg.ChapterMinAreas,
-			ChapterMaxAreas: cfg.ChapterMaxAreas,
-			AreaMinWords:    cfg.AreaMinWords,
-			AreaMaxWords:    cfg.AreaMaxWords,
-			ChapterMinWords: cfg.ChapterMinWords,
-			ChapterMaxWords: cfg.ChapterMaxWords,
-		},
+		Format:     cfg.NormalizeFormat(),
+		Budget:     oneShotBudgetFromConfig(cfg),
 	}
 
 	addIssue := func(sev, code, message, fix string) {

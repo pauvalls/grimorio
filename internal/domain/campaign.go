@@ -32,6 +32,7 @@ type Campaign struct {
 	Name        string    `json:"name"`               // kebab-case identifier
 	Title       string    `json:"title"`              // Display title
 	Mode        string    `json:"mode,omitempty"`     // campaign (default) or oneshot
+	Format      string    `json:"format,omitempty"`   // campaign format: oneshot, oneshot-continuable, short, short-cliffhanger, long
 	Setting     string    `json:"setting"`            // Brief setting description
 	Description string    `json:"description"`        // Full description
 	Status      string    `json:"status"`             // active, paused, completed, archived
@@ -53,11 +54,12 @@ func (c *Campaign) Validate() error {
 	if !IsValidKebabCase(c.Name) {
 		return NewValidationError("name", "campaign name must be kebab-case (lowercase letters, numbers, and hyphens only)")
 	}
-	mode, err := NormalizeMode(c.Mode)
+	format, mode, err := ResolveFormat(c.Mode, c.Format)
 	if err != nil {
 		return err
 	}
 	c.Mode = mode
+	c.Format = format
 	if c.Title == "" {
 		c.Title = c.Name
 	}

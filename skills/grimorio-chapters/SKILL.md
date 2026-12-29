@@ -13,9 +13,9 @@ description: Generate self-contained SRD-fidelity chapters with DM sidebars, rol
 
 ## One-Shot Profile (architect config mode = oneshot)
 
-When `architect_config_get` reports `mode: "oneshot"`, generate ONLY chapter 1
-with the compact budget: 5-8 areas, 100-300 words per area, 1200-3500 words
-total, one H1.
+When `architect_config_get` reports `mode: "oneshot"`, the format is `oneshot`
+or `oneshot-continuable`. Generate ONLY chapter 1 with the compact budget:
+5-8 areas, 100-300 words per area, 1200-3500 words total, one H1.
 
 - Keep it self-contained: inline NPCs, compact creature stat blocks
   (`**Creatures:**` + `**XP:**` lines), encounters, clues, treasure and ending
@@ -27,18 +27,48 @@ total, one H1.
 - **The `closing` part goes LAST, after the last area** — never before
   `## Areas`. Each area ends at the next `##` heading, so a closing section
   after the last area is excluded from every area's word budget.
-- The one-shot closing is required by the gate: a level-2 heading
-  (`## Closing` / `## Cierre` / `## Consecuencias y transición`) with at least
-  100 words covering resolution/ending (success, partial, failure),
+- The one-shot closing is required by the gate for BOTH formats: a level-2
+  heading (`## Closing` / `## Cierre` / `## Consecuencias y transición`) with at
+  least 100 words covering resolution/ending (success, partial, failure),
   consequences for NPCs/location/factions, rewards & advancement (XP total,
   treasure, level-up/milestone) and an epilogue or loose ends, ending with
   `**End of the adventure.**` / `**Fin de la aventura.**`.
-- One-shots have no prologue (chapter 0) and no chapter 2+; the engine rejects
-  them.
+- **`oneshot-continuable` additionally requires a continuation hook** in the
+  same `closing` part saved last: a level-2 or level-3 heading such as
+  `## Continuation Hook` / `## Gancho de continuación` (also `## Cliffhanger`,
+  `## Cómo continuar`, `## To Be Continued`) with at least 50 words before the
+  next same-or-higher heading. Plain `oneshot` has only the closing check.
+  Missing or short hooks fail with `continuation_hook_missing` /
+  `continuation_hook_too_short`.
+- One-shot formats have no prologue (chapter 0) and no chapter 2+; the engine
+  rejects them.
 - Finish with `finalize_chapter(chapter_number=1, title, auto_fix=true)` and fix
   structured issues with `patch_chapter_part`. `check_oneshot` must return
-  `ready: true`; a missing or too-short closing fails with
-  `oneshot_closing_missing` / `oneshot_closing_too_short`.
+  `ready: true` (`check_campaign_format` delegates to it for one-shot formats);
+  a missing or too-short closing fails with `oneshot_closing_missing` /
+  `oneshot_closing_too_short`.
+
+## Campaign Formats
+
+For campaign formats (`short`, `short-cliffhanger`, `long`), call
+`architect_config_get` and read `format` and
+`chapter_count_min`/`chapter_count_max`. Respect the format maximum: the engine
+rejects chapters above the max (prologue chapter 0 is allowed for campaign
+formats and excluded from chapter counts).
+
+- `short` (2-5 chapters): deliver a complete arc; the final chapter resolves the
+  main plot and major threads with no dangling main plot.
+- `short-cliffhanger` (2-5 chapters): the highest-numbered/final chapter ends
+  on an explicit cliffhanger/continuation hook section (`## Continuation Hook` /
+  `## Gancho de continuación`, level 2 or 3, >=50 words before the next
+  same-or-higher heading) so the campaign can continue into `long`.
+  `check_campaign_format` enforces the hook on the last chapter.
+- `long` (6-12 chapters): structure the campaign in multi-arc milestones
+  roughly every 2-3 chapters; carry narrative seeds/payoffs across arcs and
+  keep continuity with the campaign canon, bible and earlier chapters.
+
+Keep the existing narrative seed/payoff planting, canon validation,
+`check_consistency scope=format` and narrative consistency rules intact.
 
 ## Template Requerido
 
@@ -617,7 +647,8 @@ Este skill REEMPLAZA a `grimorio-areas` para nuevas campañas. Las campañas exi
 
 ## v5.6 Addendum: Outline, Config, Lint & Auto-Fix
 
-- Read the approved outline with `get_chapter_outline` and budgets with
+- Read the approved outline with `get_chapter_outline` and `format`,
+  `chapter_count_min`/`chapter_count_max` plus budgets with
   `architect_config_get` before writing.
 - Save parts via `save_chapter_part` (or `content_path`), fix with
   `patch_chapter_part`, validate with `lint_chapter`, and finalize with

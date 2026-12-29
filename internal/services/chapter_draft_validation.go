@@ -77,6 +77,14 @@ func suggestionForField(field string) string {
 		return "Add a level-2 closing section after the last area ('## Closing' / '## Cierre') with resolution, consequences, rewards/XP and epilogue"
 	case "oneshot_closing_too_short":
 		return "Expand the one-shot closing to at least 100 words covering resolution, consequences, rewards and epilogue"
+	case "continuation_hook_missing":
+		return "Add a level-2 or level-3 continuation hook section ('## Continuation Hook' / '## Gancho de continuación' / '## Cliffhanger')"
+	case "continuation_hook_too_short":
+		return "Expand the continuation hook to at least 50 words describing the unresolved threads or cliffhanger"
+	case "chapter_number_out_of_range":
+		return "Use chapter 0 (prologue) or a chapter within the configured format range"
+	case "oneshot_chapter_number":
+		return "Use chapter_number=1 for one-shot campaigns"
 	default:
 		return ""
 	}
@@ -366,6 +374,16 @@ func ValidateChapterContentWithConfig(content string, chapterNum int, isPrologue
 		for _, verr := range closing.Errors {
 			issues = append(issues, domain.CheckResult{
 				Rule: "oneshot_closing", Passed: false, Severity: "error",
+				Code: verr.Field, Message: verr.Message,
+				SuggestedFix: suggestionForField(verr.Field),
+			})
+		}
+	}
+	if cfg.NormalizeFormat() == domain.FormatOneShotContinuable {
+		hook := validators.ValidateContinuationHook(content)
+		for _, verr := range hook.Errors {
+			issues = append(issues, domain.CheckResult{
+				Rule: "continuation_hook", Passed: false, Severity: "error",
 				Code: verr.Field, Message: verr.Message,
 				SuggestedFix: suggestionForField(verr.Field),
 			})

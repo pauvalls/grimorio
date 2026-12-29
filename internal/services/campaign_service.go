@@ -96,7 +96,16 @@ func (s *CampaignService) CreateCampaign(name, title, setting, templateName stri
 // ("campaign" or "oneshot"). One-shots persist one-shot budgets in the
 // architect config and skip the session-zero scaffold.
 func (s *CampaignService) CreateCampaignWithMode(name, title, setting, templateName, mode string) (*domain.Campaign, error) {
-	normalizedMode, err := domain.NormalizeMode(mode)
+	return s.CreateCampaignWithFormat(name, title, setting, templateName, mode, "")
+}
+
+// CreateCampaignWithFormat creates a campaign with an explicit generation mode
+// and/or campaign format. Mode and format are resolved together; one-shot
+// formats (oneshot, oneshot-continuable) skip the session-zero scaffold and
+// persist compact budgets, while campaign formats keep session-zero and
+// campaign budgets.
+func (s *CampaignService) CreateCampaignWithFormat(name, title, setting, templateName, mode, format string) (*domain.Campaign, error) {
+	canonicalFormat, canonicalMode, err := domain.ResolveFormat(mode, format)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +116,8 @@ func (s *CampaignService) CreateCampaignWithMode(name, title, setting, templateN
 	campaign := &domain.Campaign{
 		Name:    name,
 		Title:   title,
-		Mode:    normalizedMode,
+		Mode:    canonicalMode,
+		Format:  canonicalFormat,
 		Setting: setting,
 		Status:  "active",
 	}
@@ -125,13 +135,13 @@ func (s *CampaignService) CreateCampaignWithMode(name, title, setting, templateN
 		return nil, fmt.Errorf("failed to create campaign: %w", err)
 	}
 
-	if normalizedMode != domain.ModeOneShot {
+	if canonicalMode != domain.ModeOneShot {
 		if err := s.generateSessionZero(campaign); err != nil {
 			return campaign, fmt.Errorf("campaign created but session-zero generation failed: %w", err)
 		}
 	}
 
-	if _, err := SaveArchitectConfig(s.baseDir, campaign.Name, DefaultArchitectConfigForMode(normalizedMode)); err != nil {
+	if _, err := SaveArchitectConfig(s.baseDir, campaign.Name, DefaultArchitectConfigForFormat(canonicalFormat)); err != nil {
 		return campaign, fmt.Errorf("campaign created but architect config generation failed: %w", err)
 	}
 
@@ -444,8 +454,9 @@ func (s *CampaignService) SaveChapter(campaignID string, chapterNum int, title, 
 	if !s.campaignRepo.Exists(campaignID) {
 		return fmt.Errorf("campaign not found: %s", campaignID)
 	}
-	if cfg, _ := LoadArchitectConfig(s.baseDir, campaignID); cfg.Normalize().IsOneShot() && chapterNum != 1 {
-		return fmt.Errorf("one-shot campaigns only support chapter 1 (got chapter %d)", chapterNum)
+	guardCfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
+	if err := validateChapterNumberForConfig(guardCfg, chapterNum); err != nil {
+		return err
 	}
 
 	// 1. Parse markdown to extract inline entities

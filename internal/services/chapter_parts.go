@@ -238,8 +238,8 @@ func (s *CampaignService) SaveChapterPart(campaignID string, chapterNum int, par
 		return nil, fmt.Errorf("campaign not found: %s", campaignID)
 	}
 	cfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
-	if cfg.Normalize().IsOneShot() && chapterNum != 1 {
-		return nil, fmt.Errorf("one-shot campaigns only support chapter 1 (got chapter %d)", chapterNum)
+	if err := validateChapterNumberForConfig(cfg, chapterNum); err != nil {
+		return nil, err
 	}
 	order, ok := partOrder[partName]
 	if !ok {
@@ -294,6 +294,10 @@ func (s *CampaignService) SaveChapterPart(campaignID string, chapterNum int, par
 func (s *CampaignService) SaveChapterPartFromFile(campaignID string, chapterNum int, partName, contentPath string) (*ChapterPartResult, error) {
 	if !s.campaignRepo.Exists(campaignID) {
 		return nil, fmt.Errorf("campaign not found: %s", campaignID)
+	}
+	guardCfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
+	if err := validateChapterNumberForConfig(guardCfg, chapterNum); err != nil {
+		return nil, err
 	}
 	campaignDir := filepath.Join(s.baseDir, campaignID)
 	full := contentPath
@@ -477,8 +481,8 @@ func (s *CampaignService) FinalizeChapterWithOptions(campaignID string, chapterN
 		return nil, fmt.Errorf("campaign not found: %s", campaignID)
 	}
 	guardCfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
-	if guardCfg.Normalize().IsOneShot() && chapterNum != 1 {
-		return nil, fmt.Errorf("one-shot campaigns only support chapter 1 (got chapter %d)", chapterNum)
+	if err := validateChapterNumberForConfig(guardCfg, chapterNum); err != nil {
+		return nil, err
 	}
 
 	draftDir := filepath.Join(s.baseDir, campaignID, "chapters", ".draft", fmt.Sprintf("chapter_%02d", chapterNum))
@@ -615,8 +619,8 @@ func (s *CampaignService) LintChapter(campaignID string, chapterNum int) (*Chapt
 		return nil, fmt.Errorf("campaign not found: %s", campaignID)
 	}
 	guardCfg, _ := LoadArchitectConfig(s.baseDir, campaignID)
-	if guardCfg.Normalize().IsOneShot() && chapterNum != 1 {
-		return nil, fmt.Errorf("one-shot campaigns only support chapter 1 (got chapter %d)", chapterNum)
+	if err := validateChapterNumberForConfig(guardCfg, chapterNum); err != nil {
+		return nil, err
 	}
 	campaignDir := filepath.Join(s.baseDir, campaignID)
 	relFile := fmt.Sprintf("chapters/chapter_%02d.md", chapterNum)

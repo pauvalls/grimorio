@@ -34,7 +34,7 @@ Generate chapters in 7 parts using `save_chapter_part`, then assemble with `fina
 
 ### Steps
 
-1. Read context: canon.json, lore.md, previous chapter, narrative_state.json, and the approved chapter outline (`get_chapter_outline`); call `architect_config_get` for budgets
+1. Read context: canon.json, lore.md, previous chapter, narrative_state.json, and the approved chapter outline (`get_chapter_outline`); call `architect_config_get` for budgets, `format`, and `chapter_count_min`/`chapter_count_max`
 2. Read template: `get_template(type="chapter")`
 3. Generate each part sequentially:
    - Call `save_chapter_part(campaign, chapter_number, part_name, content)` for each part
@@ -51,8 +51,9 @@ Generate chapters in 7 parts using `save_chapter_part`, then assemble with `fina
 
 ### One-Shot Profile (architect config mode = oneshot)
 
-When `architect_config_get` reports `mode: "oneshot"`, write a single compact
-chapter 1 (never chapter 0 or chapter 2+ — the engine rejects them):
+When `architect_config_get` reports `mode: "oneshot"`, the campaign format is
+`oneshot` or `oneshot-continuable`. Both write a single compact chapter 1
+(never chapter 0 or chapter 2+ — the engine rejects them):
 
 - 5-8 areas, 100-300 words per area, 1200-3500 words total, one H1.
 - Self-contained: inline NPCs, compact creature stat blocks with
@@ -76,9 +77,39 @@ chapter 1 (never chapter 0 or chapter 2+ — the engine rejects them):
     and level-up/milestone
   - **Epilogue / loose ends**: closing image or optional hook, ending with
     `**End of the adventure.**` / `**Fin de la aventura.**`
+- **`oneshot-continuable` adds a continuation hook** in the same `closing`
+  part saved last: a level-2 or level-3 heading such as
+  `## Continuation Hook` / `## Gancho de continuación` (also `## Cliffhanger`,
+  `## Cómo continuar`, `## To Be Continued`) with at least 50 words before the
+  next same-or-higher heading. This hook enables `continue_campaign` later.
+  Plain `oneshot` keeps only the closing check.
 - Finish with `finalize_chapter(chapter_number=1, title=..., auto_fix=true)` and
   fix structured issues with `patch_chapter_part`. Keep `check_oneshot`
-  returning `ready: true`.
+  returning `ready: true` (`check_campaign_format` delegates to it for one-shot
+  formats). Missing or too-short closing fails with `oneshot_closing_missing` /
+  `oneshot_closing_too_short`; missing or too-short continuation hook fails
+  with `continuation_hook_missing` / `continuation_hook_too_short`.
+
+### Campaign Formats
+
+For campaign formats (`short`, `short-cliffhanger`, `long`), call
+`architect_config_get` and read `format` and
+`chapter_count_min`/`chapter_count_max`. Write only chapters the architect
+assigns, within the format maximum (the engine rejects chapters above the max;
+prologue chapter 0 is allowed for campaign formats and excluded from counts):
+
+- `short` (2-5 chapters): complete arc — resolve the main plot and major
+  threads in the final chapter; no dangling main plot.
+- `short-cliffhanger` (2-5 chapters): on the highest-numbered/final chapter,
+  include an explicit cliffhanger/continuation hook section (`## Continuation
+  Hook` / `## Gancho de continuación`, level 2 or 3, >=50 words) so it can be
+  continued into a `long` campaign. `check_campaign_format` enforces it.
+- `long` (6-12 chapters): multi-arc campaign with milestones roughly every
+  2-3 chapters; carry seeds/payoffs across arcs and keep continuity with the
+  campaign bible and earlier chapters.
+
+Keep narrative seed/payoff planting, canon validation, `check_consistency`
+scope=format, and the existing consistency rules intact.
 
 ### Prologue Chapter (chapter_00)
 
