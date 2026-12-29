@@ -95,7 +95,7 @@ only gaps. Same Story Brief approval gate before generation.
 - [x] T3 — Update docs (`docs/story-definition-roadmap.md`,
   `docs/getting-started.md`, README.md, README.es.md) and add root prompt test.
 - [x] T4 — Verification: root prompt/compliance tests, full Go suite, vet/build.
-- [ ] T5 — Release: merge branch to main, update CHANGELOG to v5.13.0, create
+- [x] T5 — Release: merge branch to main, update CHANGELOG to v5.13.0, create
   and push tag v5.13.0, install locally.
 
 ## Acceptance criteria
@@ -123,3 +123,9 @@ Executed 2026-12-29 on `feat/story-definition`:
 - `gofmt -l story_definition_test.go` → empty.
 - `grep -rnw -i gnp` over agents/skills/docs/README/.claude-plugin/test → no matches.
 - New root test `story_definition_test.go` asserts both modes, 10-item Story Solidity Checklist, guided loop rules and Story Brief Approval Gate across agent, skill and `/grimorio` command.
+
+## Release
+
+- Merged `feat/story-definition` (includes `feat/campaign-formats`) into `main` at `36106eb`.
+- Changelog updated to `v5.13.0`; annotated tag `v5.13.0` created at `d6a4f77` and pushed to origin; `main` pushed to origin.
+- Installed locally: `~/.local/bin/grimorio` reports `version v5.13.0 (commit: d6a4f77)`; updated `~/.config/opencode/agents/grimorio-architect.md`, `grimorio-chapters.md`, skills and `commands/grimorio.md` (verified `Story Solidity Checklist` present).
