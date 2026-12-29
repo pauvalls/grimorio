@@ -48,7 +48,7 @@ skills `grimorio-*` y el comando `/grimorio`.
 /grimorio Una ciudad hundida donde los nobles son vampiros acuáticos
 ```
 
-El arquitecto pregunta el idioma, luego hace un intake compacto (nombre, formato, idea breve, rango de nivel, tono y capítulos opcionales dentro del rango), y genera la campaña capítulo por capítulo. Los cinco formatos son `oneshot` (1 capítulo), `oneshot-continuable` (1 capítulo + gancho de continuación), `short` (2-5 capítulos, por defecto), `short-cliffhanger` (2-5 capítulos terminando en un gancho) y `long` (6-12 capítulos, multi-arco). Todo queda en `~/campaigns/<nombre-campaña>/` y termina en un PDF. Ver el
+El arquitecto pregunta el idioma, luego cómo definir la historia — **Guiada por IA** (una entrevista en rondas de preguntas enfocadas hasta que la premisa sea sólida según un Story Solidity Checklist) o **Pegar un párrafo** (extrae el brief de un resumen existente y solo pregunta lo faltante) —, muestra un Story Brief para aprobación, y después hace un intake compacto (nombre, formato, rango de nivel, tono y capítulos opcionales dentro del rango) y genera la campaña capítulo por capítulo. Los cinco formatos son `oneshot` (1 capítulo), `oneshot-continuable` (1 capítulo + gancho de continuación), `short` (2-5 capítulos, por defecto), `short-cliffhanger` (2-5 capítulos terminando en un gancho) y `long` (6-12 capítulos, multi-arco). Todo queda en `~/campaigns/<nombre-campaña>/` y termina en un PDF. Ver el
 [Roadmap de Formatos de Campaña](docs/campaign-formats-roadmap.md).
 
 **Modo one-shot** — si elegís el formato `oneshot` o `oneshot-continuable` en el intake, Grimorio cambia a un camino compacto para una
@@ -104,6 +104,7 @@ con `sh -s -- --update`.
 | Documento | Qué cubre |
 |-----------|-----------|
 | [Referencia de herramientas MCP](docs/features/mcp-tools.md) | Todas las herramientas, agrupadas por tarea |
+| [Roadmap de Definición de Historia](docs/story-definition-roadmap.md) | Entrevista guiada por IA o párrafo pegado, gate de aprobación del Story Brief |
 | [Roadmap de Formatos de Campaña](docs/campaign-formats-roadmap.md) | Cinco formatos, guards, gates y continuación |
 | [Roadmap de Modo One-Shot](docs/oneshot-mode-roadmap.md) | Modo compacto de un capítulo, presupuestos y gate de cierre |
 | [Compilador PDF](docs/features/pdf-compiler.md) | Layout, CSS, secciones, control de salida |

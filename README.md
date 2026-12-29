@@ -49,7 +49,7 @@ Inside OpenCode you should also see the `grimorio-architect` and `grimorio-dm` a
 /grimorio A sunken city where the nobles are aquatic vampires
 ```
 
-The architect asks for language, then a compact intake (name, format, brief idea, level range, tone, optional chapter count inside the range), and generates the campaign chapter by chapter. The five formats are `oneshot` (1 chapter), `oneshot-continuable` (1 chapter + continuation hook), `short` (2-5 chapters, default), `short-cliffhanger` (2-5 chapters ending on a hook) and `long` (6-12 chapters, multi-arc). Everything lands in `~/campaigns/<campaign-name>/` and ends as a PDF. See the
+The architect asks for language, then how to define the story — **Guided by AI** (an interview of focused question rounds until the premise is solid against a Story Solidity Checklist) or **Paste a paragraph** (extract the brief from an existing summary, asking only for missing essentials) — shows a Story Brief for approval, then runs a compact intake (name, format, level range, tone, optional chapter count inside the range) and generates the campaign chapter by chapter. The five formats are `oneshot` (1 chapter), `oneshot-continuable` (1 chapter + continuation hook), `short` (2-5 chapters, default), `short-cliffhanger` (2-5 chapters ending on a hook) and `long` (6-12 chapters, multi-arc). Everything lands in `~/campaigns/<campaign-name>/` and ends as a PDF. See the
 [Campaign Formats Roadmap](docs/campaign-formats-roadmap.md).
 
 **One-shot mode** — pick format `oneshot` or `oneshot-continuable` at intake and Grimorio switches to a compact single-session path:
@@ -103,6 +103,7 @@ that is not theirs. Re-run the installer with `sh -s -- --update` if an update e
 | Doc | What it covers |
 |-----|----------------|
 | [MCP Tools Reference](docs/features/mcp-tools.md) | Every tool, grouped by job |
+| [Story Definition Roadmap](docs/story-definition-roadmap.md) | Guided AI interview or pasted paragraph, Story Brief approval gate |
 | [Campaign Formats Roadmap](docs/campaign-formats-roadmap.md) | Five formats, guards, gates and continuation |
 | [One-Shot Mode Roadmap](docs/oneshot-mode-roadmap.md) | Compact single-chapter mode, budgets and closing gate |
 | [PDF Compiler](docs/features/pdf-compiler.md) | Layout, CSS, sections, output control |

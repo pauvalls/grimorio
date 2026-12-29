@@ -50,10 +50,24 @@ The `grimorio-architect` agent will first ask you to pick your language (English
    - `short` — 2-5 chapters, complete arc (recommended 3; default campaign format)
    - `short-cliffhanger` — 2-5 chapters ending on a continuation hook (recommended 3)
    - `long` — 6-12 chapters, multi-arc (recommended 8)
-3. Brief idea?
+3. **Story definition** — choose **Guided by AI** or **Paste a paragraph**:
+   - **Guided by AI** — the architect interviews you in compact rounds of
+     focused questions until the premise passes the Story Solidity Checklist
+     (premise, setting, conflict, stakes, hook, player hooks, tone, scope,
+     level and legality) with no gaps or contradictions.
+   - **Paste a paragraph** — paste an existing paragraph or summary; the
+     architect extracts the same Story Brief and asks only for missing or
+     contradictory essentials.
 4. Player level range?
 5. Desired tone?
 6. Optional chapter count inside the format range (defaults to the recommended target)
+
+The Story definition choice comes right after language (the old plain "Brief
+idea" field is gone). Both modes end at a **Story Brief** approval step: review
+the compact structured brief (name, logline, setting, tone, level, format,
+conflict, stakes, hook, player hooks, unique angle, seeds/arcs plan and legal
+note) and confirm or edit it before anything is generated. The one-shot fast
+path uses the same choice and approval gate.
 
 Then it generates everything automatically:
 - Lore, NPCs, bestiary, encounters, maps
@@ -262,10 +276,25 @@ El agente `grimorio-architect` primero te preguntará el idioma (inglés o espa�
    - `short` — 2-5 capítulos, arco completo (recomendado 3; formato de campaña por defecto)
    - `short-cliffhanger` — 2-5 capítulos que terminan en un gancho de continuación (recomendado 3)
    - `long` — 6-12 capítulos, multi-arco (recomendado 8)
-3. ¿Idea breve?
+3. **Definición de la historia** — elegí **Guiada por IA** o **Pegar un párrafo**:
+   - **Guiada por IA** — el arquitecto te entrevista en rondas compactas de
+     preguntas enfocadas hasta que la premisa cumpla el Story Solidity Checklist
+     (premisa, ambientación, conflicto, apuestas, gancho, ganchos de
+     personajes, tono, alcance, nivel y legalidad) sin huecos ni
+     contradicciones.
+   - **Pegar un párrafo** — pegá un párrafo o resumen existente; el arquitecto
+     extrae el mismo Story Brief y solo pregunta lo faltante o contradictorio.
 4. ¿Rango de nivel de jugadores?
 5. ¿Tono deseado?
 6. Capítulos opcionales dentro del rango (por defecto el objetivo recomendado)
+
+La elección de definición de la historia va justo después del idioma (ya no
+existe el viejo campo "Idea breve"). Ambos modos terminan en un paso de
+aprobación del **Story Brief**: revisá el brief estructurado compacto (nombre,
+logline, ambientación, tono, nivel, formato, conflicto, apuestas, gancho,
+ganchos de personajes, ángulo único, plan de semillas/arcos y nota legal) y
+confirmalo o editalo antes de que se genere cualquier cosa. El camino rápido de
+one-shot usa la misma elección y el mismo gate de aprobación.
 
 Luego genera todo automáticamente:
 - Trasfondo, NPCs, bestiario, encuentros, mapas
