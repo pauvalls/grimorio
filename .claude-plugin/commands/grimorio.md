@@ -30,7 +30,11 @@ and offer "use defaults"):
    - `short` — short campaign, 2-5 chapters, complete arc (recommended 3; default campaign format)
    - `short-cliffhanger` — short campaign, 2-5 chapters, ends on an explicit cliffhanger/continuation hook that can continue into a long campaign (recommended 3)
    - `long` — long campaign, 6-12 chapters, multi-arc (recommended 8)
-3. **Brief idea** — 2-3 sentence story description
+3. **Story definition** — first, right after language, ask the two-option
+   **Story Definition** choice (see below): **Guided by AI** (interview until
+   the premise is solid) or **Paste a paragraph** (extract the brief from an
+   existing paragraph). The old plain "Brief idea" field is replaced by this
+   step; the idea now comes from the guided interview or the pasted paragraph.
 4. **Player level** — 1-3, 4-6, 7-10, 11-15, 16-20
 5. **Tone** — heroic, dark, humorous, political intrigue, horror, mystery
 6. **Optional chapter count** — inside the format's range; defaults to the recommended target (1/1/3/3/8)
@@ -38,12 +42,79 @@ and offer "use defaults"):
 **Optional**: Offer 5 campaign templates that pre-fill defaults:
 - Urban Fantasy · Gothic Horror · Maritime Adventure · Dungeon Crawl · Political Intrigue
 
+### Story Definition
+
+Ask how the story is defined immediately after language, before any other
+question or generation:
+
+- **Guided by AI** — the architect interviews the user with focused question
+  rounds until the premise is complete, solid, valid and high quality (every
+  Story Solidity Checklist item passes with no gaps or contradictions), then
+  shows a Story Brief for approval.
+- **Paste a paragraph** — the user pastes an existing paragraph or summary; the
+  architect extracts the same Story Brief, asks only for missing or
+  contradictory essentials (never re-asks what the paragraph already states),
+  and flags protected names or generic premises with an original SRD-safe
+  alternative.
+
+#### Story Solidity Checklist (both modes)
+
+All items must be concrete, defined and non-contradictory:
+
+1. **Premise & logline** — who the PCs are, what they must achieve, why now
+2. **Setting & time** — place, era, mood, one distinctive world detail
+3. **Central conflict & opposing force** — goal, resources, leverage
+4. **Stakes & urgency** — failure consequence plus deadline/pressure
+5. **Inciting incident & opening hook** — first scene/quest
+6. **Player role & hooks** — why characters care; 2-3 personal/background hooks
+7. **Tone, themes & content boundaries**
+8. **Scope & ending** — one of the five formats (`oneshot`,
+   `oneshot-continuable`, `short`, `short-cliffhanger`, `long`), chapter count
+   inside range, ending type
+9. **Player level & mechanics** — level range, magic level, homebrew needs
+10. **Quality & legality** — original or SRD 5.2.1-safe, no protected names,
+    distinct twist/angle instead of generic cliché
+
+#### Guided loop rules
+
+- Start from any seed (even "I don't know" or a single image).
+- Ask compact rounds of at most 3-4 focused questions only for missing, vague
+  or contradictory checklist items; offer 2-3 concrete options or a sensible
+  default when helpful and mark proposed defaults clearly.
+- Re-check the whole checklist after each answer and stop only when every item
+  passes and no contradiction remains.
+- Never repeat answered questions; resolve contradictions with the user.
+- If the user says "use defaults" or wants speed, fill remaining gaps with
+  coherent proposed defaults marked in the brief for approval.
+- Paragraph mode asks only missing/contradictory essentials and flags protected
+  names or generic premises with an original SRD-safe alternative.
+- Do not create the campaign or call `generate_adventure_bible` before the
+  Story Brief is explicitly approved.
+
+#### Story Brief Approval Gate
+
+Show this compact structured brief before generation: campaign name/title,
+logline, setting & time, tone/themes/content boundaries, level & mechanics,
+format + chapter count + ending type, central conflict/opposing force/stakes/
+urgency, inciting incident/opening hook, 2-3 player hooks, unique angle,
+seeds/arcs plan (for continuable/cliffhanger/long), legal note (original or
+SRD 5.2.1-safe).
+
+The user confirms or edits. Never create the campaign or generate canon before
+explicit approval. The approved brief is authoritative for
+`generate_adventure_bible`, `campaign_brief`, chapter outlines and subagent
+prompts; any edit re-checks the affected Story Solidity Checklist items.
+
 ---
 
 ## 1.1 One-Shot Fast Path (Format = oneshot or oneshot-continuable)
 
 For `oneshot` or `oneshot-continuable`, do NOT run the 5-macro-phase campaign
-pipeline. Ask only language + idea, level and tone, then:
+pipeline. After language, apply the same Story Definition choice (**Guided by
+AI** or **Paste a paragraph**) and Story Brief Approval Gate: guided mode asks
+only the minimum questions needed for a solid one-shot and defaults the rest;
+paragraph mode extracts the brief and asks only gaps. Ask level and tone
+alongside, then (only after approval):
 
 ```
 - create_campaign(name, setting, title, format="oneshot"|"oneshot-continuable")
