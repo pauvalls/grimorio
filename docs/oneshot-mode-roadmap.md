@@ -4,6 +4,14 @@ Status: Implemented
 Scope: `grimorio-architect` one-shot generation pipeline, MCP tools, validation profile and docs  
 Last updated: 2026-12-26
 
+> **Extended by campaign formats:** one-shot mode is now part of the five
+> campaign formats (`oneshot`, `oneshot-continuable`, `short`,
+> `short-cliffhanger`, `long`). `oneshot-continuable` adds a required
+> continuation hook and can grow into a campaign with `continue_campaign`, and
+> campaign lengths use the same format range/gate machinery. See the
+> [Campaign Formats Roadmap](campaign-formats-roadmap.md). The history below is
+> kept unchanged.
+
 ## 1. Problem
 
 Grimorio treats "one-shot" only as an intake answer. Nothing in the engine or the

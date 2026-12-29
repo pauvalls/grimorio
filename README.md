@@ -49,16 +49,16 @@ Inside OpenCode you should also see the `grimorio-architect` and `grimorio-dm` a
 /grimorio A sunken city where the nobles are aquatic vampires
 ```
 
-The architect asks for language, then six questions (name, one-shot or campaign, level range, tone,
-duration), and generates the campaign chapter by chapter. Everything lands in
-`~/campaigns/<campaign-name>/` and ends as a PDF.
+The architect asks for language, then a compact intake (name, format, brief idea, level range, tone, optional chapter count inside the range), and generates the campaign chapter by chapter. The five formats are `oneshot` (1 chapter), `oneshot-continuable` (1 chapter + continuation hook), `short` (2-5 chapters, default), `short-cliffhanger` (2-5 chapters ending on a hook) and `long` (6-12 chapters, multi-arc). Everything lands in `~/campaigns/<campaign-name>/` and ends as a PDF. See the
+[Campaign Formats Roadmap](docs/campaign-formats-roadmap.md).
 
-**One-shot mode** — pick one-shot at intake and Grimorio switches to a compact single-session path:
+**One-shot mode** — pick format `oneshot` or `oneshot-continuable` at intake and Grimorio switches to a compact single-session path:
 one self-contained chapter (5-8 areas, 1200-3500 words) with inline NPCs, creatures, encounters,
 clues and treasure, closing after the areas with a resolution/consequences/rewards/epilogue section
-(>=100 words), an optional pre-gen party, and a `check_oneshot` gate before export. No world
+(>=100 words), an optional pre-gen party, and a `check_oneshot` gate before export. `oneshot-continuable` also requires a continuation hook so it can later grow into `short`, `short-cliffhanger` or `long` with `continue_campaign`. No world
 bible, prologue, extra chapters, appendices, art batch or consolidation phase. See the
-[One-Shot Mode Roadmap](docs/oneshot-mode-roadmap.md).
+[One-Shot Mode Roadmap](docs/oneshot-mode-roadmap.md) and the
+[Campaign Formats Roadmap](docs/campaign-formats-roadmap.md).
 
 **Run a live session** — switch to the `grimorio-dm` agent inside a campaign directory. It loads
 canon, areas, NPCs and bestiary, tracks session state, hides enemy HP/AC, and keeps narration
@@ -103,6 +103,8 @@ that is not theirs. Re-run the installer with `sh -s -- --update` if an update e
 | Doc | What it covers |
 |-----|----------------|
 | [MCP Tools Reference](docs/features/mcp-tools.md) | Every tool, grouped by job |
+| [Campaign Formats Roadmap](docs/campaign-formats-roadmap.md) | Five formats, guards, gates and continuation |
+| [One-Shot Mode Roadmap](docs/oneshot-mode-roadmap.md) | Compact single-chapter mode, budgets and closing gate |
 | [PDF Compiler](docs/features/pdf-compiler.md) | Layout, CSS, sections, output control |
 | [PDF Compiler Enhancements](docs/pdf-compiler-enhancements.md) | Newer layout features |
 | [Save Command Format](docs/SAVE_COMMANDS_FORMAT.md) | Markdown shape each `save_*` tool expects |

@@ -41,13 +41,19 @@ Once installed, type in your AI assistant chat:
 /grimorio A sunken city where the nobles are aquatic vampires
 ```
 
-The `grimorio-architect` agent will first ask you to pick your language (English or Spanish), then ask 6 more questions:
+The `grimorio-architect` agent will first ask you to pick your language (English or Spanish), then ask a compact intake batch:
 0. **Language** (English or Spanish, default English)
 1. Campaign name (kebab-case, e.g., "sunken-city")
-2. One-shot or full campaign?
-3. Player level range?
-4. Desired tone?
-5. Duration?
+2. **Format** — one of:
+   - `oneshot` — 1 self-contained compact chapter (recommended 1)
+   - `oneshot-continuable` — 1 compact chapter + continuation hook; can be continued later (recommended 1)
+   - `short` — 2-5 chapters, complete arc (recommended 3; default campaign format)
+   - `short-cliffhanger` — 2-5 chapters ending on a continuation hook (recommended 3)
+   - `long` — 6-12 chapters, multi-arc (recommended 8)
+3. Brief idea?
+4. Player level range?
+5. Desired tone?
+6. Optional chapter count inside the format range (defaults to the recommended target)
 
 Then it generates everything automatically:
 - Lore, NPCs, bestiary, encounters, maps
@@ -62,8 +68,8 @@ You can also pre-fill the answers with a template: Urban Fantasy, Gothic Horror,
 
 ### One-Shot Mode
 
-Answer "one-shot" (or "one session") at intake and Grimorio switches to the
-compact one-shot mode (`create_campaign(..., mode="oneshot")`):
+Pick format `oneshot` or `oneshot-continuable` at intake and Grimorio switches
+to the compact one-shot mode (`create_campaign(..., format="oneshot"|"oneshot-continuable")`):
 
 - **One self-contained chapter** (`chapters/chapter_01.md`): 5-8 areas, 100-300
   words per area, 1200-3500 words total.
@@ -75,14 +81,38 @@ compact one-shot mode (`create_campaign(..., mode="oneshot")`):
   (success/partial/failure), consequences, rewards & advancement and an
   epilogue. `finalize_chapter` and `check_oneshot` reject a missing or too-short
   closing.
+- **Continuation hook**: `oneshot-continuable` additionally requires a
+  continuation hook section in the closing part saved last (`## Continuation
+  Hook` / `## Gancho de continuación`, level 2 or 3, >=50 words) so
+  `continue_campaign` can extend it into `short`, `short-cliffhanger` or
+  `long` later.
 - **Optional pre-gens**: only generated if you ask for them.
-- **One blocking gate**: `check_oneshot` must report `ready: true`; then export
+- **One blocking gate**: `check_oneshot` must report `ready: true`
+  (`check_campaign_format` delegates to it for one-shot formats); then export
   to PDF, Markdown or EPUB as usual.
 
 No world bible (introduction, setting guide, lore), name pools, prologue, extra
 chapters, backgrounds, art batch, maps, random tables, handouts, consolidation
 or health dashboard are generated in one-shot mode. Full details in the
-[One-Shot Mode Roadmap](oneshot-mode-roadmap.md).
+[One-Shot Mode Roadmap](oneshot-mode-roadmap.md) and the
+[Campaign Formats Roadmap](campaign-formats-roadmap.md).
+
+### Campaign Formats
+
+Campaign formats use the full chapter-sequential pipeline, with the chapter
+loop driven by the format's range instead of a fixed count:
+
+- `short` (2-5 chapters, recommended 3, default): complete arc.
+- `short-cliffhanger` (2-5 chapters, recommended 3): ends on an explicit
+  continuation hook and can be continued into `long` with `continue_campaign`.
+- `long` (6-12 chapters, recommended 8): multi-arc campaign with milestones
+  every 2-3 chapters.
+
+`oneshot-continuable` can also be continued with `continue_campaign` into
+`short`, `short-cliffhanger` or `long`. Before export, campaign formats pass
+the blocking `check_campaign_format` gate (chapter count in range, cliffhanger
+hook when required, consistency). See the
+[Campaign Formats Roadmap](campaign-formats-roadmap.md).
 
 ## Story Brief Template
 
@@ -91,7 +121,7 @@ or health dashboard are generated in one-shot mode. Full details in the
 **Setting:** (one-sentence premise)
 **Tone:** (heroic, dark, humorous, political, horror, mystery)
 **Level Range:** (1-3, 4-6, 7-10, 11-15, 16-20)
-**Duration:** (one-shot, 3-5 sessions, long campaign)
+**Format:** (oneshot, oneshot-continuable, short, short-cliffhanger, long)
 **Themes:** (comma-separated)
 **Villain Type:** (optional)
 **McGuffin:** (optional)
@@ -223,13 +253,19 @@ Una vez instalado, escribe en el chat de tu asistente IA:
 /grimorio Una ciudad hundida donde los nobles son vampiros acuáticos
 ```
 
-El agente `grimorio-architect` primero te preguntará el idioma (inglés o español), luego te hará 6 preguntas más:
+El agente `grimorio-architect` primero te preguntará el idioma (inglés o español), luego te hará un intake compacto:
 0. **Idioma** (inglés o español, default inglés)
 1. Nombre de campaña (kebab-case, ej. "ciudad-hundida")
-2. ¿One-shot o campaña completa?
-3. ¿Rango de nivel de jugadores?
-4. ¿Tono deseado?
-5. ¿Duración?
+2. **Formato** — uno de:
+   - `oneshot` — 1 capítulo compacto autocontenido (recomendado 1)
+   - `oneshot-continuable` — 1 capítulo compacto + gancho de continuación; se puede continuar luego (recomendado 1)
+   - `short` — 2-5 capítulos, arco completo (recomendado 3; formato de campaña por defecto)
+   - `short-cliffhanger` — 2-5 capítulos que terminan en un gancho de continuación (recomendado 3)
+   - `long` — 6-12 capítulos, multi-arco (recomendado 8)
+3. ¿Idea breve?
+4. ¿Rango de nivel de jugadores?
+5. ¿Tono deseado?
+6. Capítulos opcionales dentro del rango (por defecto el objetivo recomendado)
 
 Luego genera todo automáticamente:
 - Trasfondo, NPCs, bestiario, encuentros, mapas
@@ -244,8 +280,8 @@ También podés pre-rellenar las respuestas con un template: Urban Fantasy, Goth
 
 ### Modo One-Shot
 
-Si respondés "one-shot" (o "una sesión") en el intake, Grimorio cambia al modo
-one-shot compacto (`create_campaign(..., mode="oneshot")`):
+Si elegís el formato `oneshot` o `oneshot-continuable` en el intake, Grimorio
+cambia al modo one-shot compacto (`create_campaign(..., format="oneshot"|"oneshot-continuable")`):
 
 - **Un solo capítulo autocontenido** (`chapters/chapter_01.md`): 5-8 áreas,
   100-300 palabras por área, 1200-3500 palabras en total.
@@ -257,14 +293,39 @@ one-shot compacto (`create_campaign(..., mode="oneshot")`):
   resolución (éxito/parcial/fracaso), consecuencias, recompensas y avance, y
   epílogo. `finalize_chapter` y `check_oneshot` rechazan un cierre ausente o
   demasiado corto.
+- **Gancho de continuación**: `oneshot-continuable` además requiere una sección
+  de continuación en la parte `closing` guardada al final (`## Gancho de
+  continuación` / `## Continuation Hook`, nivel 2 o 3, >=50 palabras) para
+  poder continuar la campaña con `continue_campaign` a `short`,
+  `short-cliffhanger` o `long`.
 - **PJs pre-generados opcionales**: solo si los pedís.
-- **Un gate bloqueante**: `check_oneshot` debe devolver `ready: true`; después
+- **Un gate bloqueante**: `check_oneshot` debe devolver `ready: true`
+  (`check_campaign_format` delega en él para formatos one-shot); después
   exportás a PDF, Markdown o EPUB como siempre.
 
 En modo one-shot no se generan biblia del mundo (introducción, guía de
 ambientación, lore), pools de nombres, prólogo, capítulos extra, trasfondos,
 batch de arte, mapas, tablas aleatorias, handouts, consolidación ni health
-dashboard. Detalles completos en el [Roadmap de Modo One-Shot](oneshot-mode-roadmap.md).
+dashboard. Detalles completos en el [Roadmap de Modo One-Shot](oneshot-mode-roadmap.md)
+y el [Roadmap de Formatos de Campaña](campaign-formats-roadmap.md).
+
+### Formatos de Campaña
+
+Los formatos de campaña usan el pipeline secuencial de capítulos completo, con
+el loop de capítulos determinado por el rango del formato en vez de una
+cantidad fija:
+
+- `short` (2-5 capítulos, recomendado 3, por defecto): arco completo.
+- `short-cliffhanger` (2-5 capítulos, recomendado 3): termina en un gancho de
+  continuación y se puede continuar a `long` con `continue_campaign`.
+- `long` (6-12 capítulos, recomendado 8): campaña multi-arco con hitos cada
+  2-3 capítulos.
+
+`oneshot-continuable` también se puede continuar con `continue_campaign` a
+`short`, `short-cliffhanger` o `long`. Antes de exportar, los formatos de
+campaña pasan el gate bloqueante `check_campaign_format` (cantidad de capítulos
+en rango, gancho de cliffhanger cuando corresponde, consistencia). Ver el
+[Roadmap de Formatos de Campaña](campaign-formats-roadmap.md).
 
 ## Plantilla de Brief de Historia
 
@@ -273,7 +334,7 @@ dashboard. Detalles completos en el [Roadmap de Modo One-Shot](oneshot-mode-road
 **Ambientación:** (premisa de una oración)
 **Tono:** (heroico, oscuro, humorístico, político, terror, misterio)
 **Rango de Nivel:** (1-3, 4-6, 7-10, 11-15, 16-20)
-**Duración:** (one-shot, 3-5 sesiones, campaña larga)
+**Formato:** (oneshot, oneshot-continuable, short, short-cliffhanger, long)
 **Temas:** (separados por comas)
 **Tipo de Villano:** (opcional)
 **McGuffin:** (opcional)

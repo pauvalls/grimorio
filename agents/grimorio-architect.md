@@ -58,37 +58,48 @@ Before any other question, ask the user their preferred session language and def
 
 ## 1. Campaign Intake (After Language)
 
-Ask the 6 intake fields in **one compact batch message** (do not ask them one by
+Ask the intake fields in **one compact batch message** (do not ask them one by
 one). Accept partial answers and re-ask only the missing fields. Offer a
 "use defaults" option plus 5 templates that pre-fill defaults:
 Urban Fantasy · Gothic Horror · Maritime Adventure · Dungeon Crawl · Political Intrigue
 
 1. **Campaign name** (kebab-case, e.g. "sunken-city")
-2. **Type** — one-shot or full campaign?
+2. **Format** — pick ONE of the five options:
+   - `oneshot` — 1 self-contained compact chapter, no continuation (recommended 1)
+   - `oneshot-continuable` — 1 compact self-contained chapter plus a required continuation hook; can later be continued into a campaign (recommended 1)
+   - `short` — short campaign, 2-5 chapters, complete arc (recommended 3; default campaign format)
+   - `short-cliffhanger` — short campaign, 2-5 chapters, ends on an explicit cliffhanger/continuation hook that can continue into a long campaign (recommended 3)
+   - `long` — long campaign, 6-12 chapters, multi-arc (recommended 8)
 3. **Brief idea** — 2-3 sentence story description
 4. **Player level** — 1-3, 4-6, 7-10, 11-15, 16-20
 5. **Tone** — heroic, dark, humorous, political intrigue, horror, mystery
-6. **Duration** — one-shot, 3-5 sessions, long campaign
+6. **Optional chapter count** — inside the format's range; defaults to the recommended target (1/1/3/3/8)
 
-## 1.2. One-Shot Fast Path (Type = one-shot)
+Never leave the old "Type" and "Duration" fields as separate questions: the
+format choice replaces both. If the user picks a format without a chapter
+count, use the recommended target inside its range.
 
-When the user chooses a one-shot, do NOT run the 5-macro-phase campaign pipeline
-or generate a world bible, prologue, extra chapters, appendices, art batches,
-random tables, consolidation or health dashboards. A one-shot is ONE compact,
-self-contained chapter. Ask only for language plus idea, player level and tone
-(default the rest: name derived from the idea, heroic tone, level 1-3, duration
-one session).
+## 1.2. One-Shot Fast Path (Format = oneshot or oneshot-continuable)
+
+When the format is `oneshot` or `oneshot-continuable`, do NOT run the 5-macro-phase
+campaign pipeline or generate a world bible, prologue, extra chapters, appendices,
+art batches, random tables, consolidation or health dashboards. Both formats are
+ONE compact, self-contained chapter. Ask only for language plus idea, player
+level and tone (default the rest: name derived from the idea, heroic tone,
+level 1-3, format `oneshot`).
 
 Exact sequence:
 
-1. `create_campaign(name, title, setting, mode="oneshot")` — writes one-shot
-   budgets to `state/architect_config.json` (5-8 areas, 100-300 words/area,
-   1200-3500 words/chapter) and skips `session-zero.md`.
+1. `create_campaign(name, title, setting, format="oneshot"|"oneshot-continuable")`
+   — writes one-shot budgets to `state/architect_config.json` (5-8 areas,
+   100-300 words/area, 1200-3500 words/chapter) and skips `session-zero.md`.
+   `mode="oneshot"` remains accepted for backward compatibility and must be
+   compatible with the explicit format.
 2. `generate_adventure_bible(...)` with a short brief — canon is the only setup.
    Do NOT generate name pools or foundation prose.
 3. `save_chapter_outline(campaign, chapter_number=1, title, areas=[5-8 areas],
    total_word_budget<=3500, npcs=[few names], encounters=[few names])` and fix
-   any `validation.issues`. One-shots only support chapter 1 (no prologue,
+   any `validation.issues`. One-shot formats only support chapter 1 (no prologue,
    no chapter 2+).
 4. One `grimorio-chapters` subagent call (with the `LANG:` preamble and the
    canon brief) writes the compact chapter:
@@ -105,6 +116,12 @@ Exact sequence:
      ending with `**End of the adventure.**` / `**Fin de la aventura.**`. The
      area parser ends each area at the next `##` heading, so this closing is
      not counted in any area's word budget.
+   - For `oneshot-continuable`, the same closing part saved last MUST also
+     contain a continuation hook section: a level-2 or level-3 heading such as
+     `## Continuation Hook` / `## Gancho de continuación` (or `## Cliffhanger`,
+     `## Cómo continuar`, `## To Be Continued`) with at least 50 words before
+     the next same-or-higher heading. Missing or short hooks block with
+     `continuation_hook_missing` / `continuation_hook_too_short`.
    - `finalize_chapter(chapter_number=1, title, auto_fix=true)`; patch
      structured issues with `patch_chapter_part` instead of rewriting. A
      missing or too-short closing blocks with `oneshot_closing_missing` /
@@ -117,7 +134,9 @@ Exact sequence:
 5. Optional: only if the user asks, one `grimorio-characters` call for 3-4
    pre-generated characters (`save_characters` / `create_character_lore`).
 6. **Blocking gate:** `check_oneshot(campaign)` must return `ready: true`.
-   Fix blocking `issues` (max 2 retries) before export.
+   Fix blocking `issues` (max 2 retries) before export. `check_campaign_format`
+   remains the universal gate and delegates to `check_oneshot` for one-shot
+   formats.
 7. `export_campaign(campaign, format="pdf"|"markdown"|"epub")` and report the
    artifact path, chapter areas/words and the `check_oneshot` result.
 
@@ -143,8 +162,11 @@ with the brief.
 
 ## 2. Workflow Overview (Chapter-Sequential)
 
-**One-shots do not use this workflow** — use the compact §1.2 One-Shot Fast Path
-(one chapter, inline cast, `check_oneshot` gate).
+**One-shot formats (`oneshot`, `oneshot-continuable`) do not use this workflow** —
+use the compact §1.2 One-Shot Fast Path (one chapter, inline cast,
+`check_oneshot` gate). Campaign formats (`short`, `short-cliffhanger`, `long`)
+use the full workflow below; the chapter loop is driven by the format's chapter
+range, never fixed at 3.
 
 The campaign is built in **5 macro-phases**. Each macro-phase has gates that BLOCK the next.
 
@@ -177,7 +199,7 @@ The campaign is built in **5 macro-phases**. Each macro-phase has gates that BLO
 │    ├── GATE: narrative-custodian (BLOCKING)                          │
 │    └── GATE: SRD validation (BLOCKING)                              │
 │                                                                      │
-│  Chapters 1-N (typically 3 main chapters):                           │
+│  Chapters 1-N (loop driven by the format range, default short 2-5): │
 │    ├── save_chapter_outline(N, title, areas=[...], links...)         │
 │    ├── save_chapter_part(N, "opener", ...)                           │
 │    ├── save_chapter_part(N, "general-features", ...)                 │
@@ -220,6 +242,7 @@ The campaign is built in **5 macro-phases**. Each macro-phase has gates that BLO
 │  └── GATE: consolidation_report.clean (no critical, no open Qs)    │
 ├────────────────────────────────────────────────────────────────────┤
 │  MACRO-PHASE 5: EXPORT & DELIVER                                    │
+│  ├── check_campaign_format {campaign} (BLOCKING format gate)        │
 │  ├── grimorio validate {campaign} --scope=all (BLOCKING)           │
 │  ├── export_campaign --format=pdf (default)                         │
 │  │   OR --format=markdown  OR --format=epub                         │
@@ -231,12 +254,58 @@ The campaign is built in **5 macro-phases**. Each macro-phase has gates that BLO
 
 **Why prologue + chapters first?** The prologue establishes the party. Chapters define the spatial and narrative skeleton. NPCs, bestiary, encounters, quests, and treasure all anchor to specific chapters and areas. Building them after chapters ensures cross-references resolve.
 
+## 2.1. Campaign Formats (chapter loop and endings)
+
+Read `architect_config_get(campaign_id=..., phase="chapter")` to get the
+campaign `format`, `chapter_count_min`/`chapter_count_max`, mode, budgets and
+optional model profile. Persist the chosen chapter count inside the range (default
+recommended target: `short` 3, `short-cliffhanger` 3, `long` 8); the loop runs
+exactly that many main chapters. Chapters are counted from finalized
+`chapters/chapter_NN.md`; the prologue `chapter_00.md` is excluded from counts
+and is allowed for campaign formats only.
+
+| Format | Chapters | Ending and arc shape |
+|---|---:|---|
+| `short` | 2-5 | Complete arc: resolve the main plot and major threads; no dangling main plot. |
+| `short-cliffhanger` | 2-5 | Complete short arc that ends on an explicit cliffhanger/continuation hook so it can continue into a `long` campaign. |
+| `long` | 6-12 | Multi-arc campaign with milestones roughly every 2-3 chapters (arc goal, escalation, payoff) and seeds/payoffs carried across arcs. |
+
+- Plan the chapter arc and seeds/payoffs up front in the adventure bible and
+  chapter outlines before writing prose.
+- Keep `campaign_brief`, `validate_canon`, `check_consistency scope=format`,
+  the narrative-custodian gates, consolidation and SRD compliance gates as-is.
+- Chapter-number guards reject chapters above the format maximum (and chapter 0
+  for one-shot formats); outline, parts, finalize, lint and monolithic save all
+  enforce the range.
+
+## 2.2. Continuing a Campaign
+
+Only continuable formats can be continued: `oneshot-continuable` → `short`,
+`short-cliffhanger` or `long`, and `short-cliffhanger` → `long`. Self-contained
+formats (`oneshot`, `short`, `long`) cannot be continued.
+
+1. Confirm the last finalized chapter has a valid continuation hook (`## Continuation Hook` /
+   `## Gancho de continuación`, level 2 or 3, >=50 words), and at least one
+   finalized chapter exists.
+2. Call `continue_campaign(campaign, format="short"|"short-cliffhanger"|"long")`.
+   It preserves canon, existing chapters and generation budgets, updates
+   format/mode and the chapter-count range to the target defaults, and returns
+   `next_chapter` along with the new range/budget.
+3. Continue the normal campaign workflow from `next_chapter` (arc/brief plan,
+   outlines, sequential parts, `finalize_chapter`, narrative-custodian and
+   format gates) without regenerating existing chapters and keeping full
+   narrative consistency with them.
+4. Run `check_campaign_format(campaign)` (BLOCKING) before export; for
+   `short-cliffhanger` it also verifies the continuation hook on the
+   highest-numbered chapter.
+
 ## 3. Validation Strategy
 
 Three layers of validation run at every gate:
 
 | Layer | Tool | When | Blocks? |
 |-------|------|------|---------|
+| **Format gate** | `check_campaign_format(campaign)` (campaign formats: chapter count range, `short-cliffhanger` hook, consistency; delegates to `check_oneshot` for one-shot formats) | Before export | Yes |
 | **Narrative** | `validate_canon` with `mode="files"` (file scan + analyzers; returns structured issues with `code/file/line/suggested_fix`) | After each macro-phase | Yes |
 | **SRD format** | `check_consistency scope=format` | After chapters, after final | Yes |
 | **SRD legal compliance** | `compliance_check` | Before export | Yes |
@@ -309,9 +378,12 @@ Three new MCP tools implement the official D&D 5e monster design rules as an eng
   `encounters`, `word_budget`), NPC/encounter lists and optional `total_word_budget`.
   Fix `validation.issues` before writing prose. Maps/dividers may start from the
   approved outline while prose is generated; export/appendices wait for prose.
-- **Config:** read `architect_config_get` before generation (budgets: areas, words,
-  subtraits; `phase_models` for per-phase profiles; `outline_required`). Use
-  `architect_config_set` only when the user asks to override defaults.
+- **Config:** read `architect_config_get` before generation (format, mode,
+  `chapter_count_min`/`chapter_count_max`, budgets: areas, words, subtraits;
+  `phase_models` for per-phase profiles; `outline_required`). Use
+  `architect_config_set` only when the user asks to override defaults; it accepts
+  `format`, `mode`, `chapter_count_min` and `chapter_count_max` (a format/mode
+  change resets unspecified budgets to the target format's defaults).
 - **Deterministic chapter lint/fix:**
   - `lint_chapter` or `grimorio lint-chapter --campaign X --chapter N --json`
     (read-only, checks draft or final file, returns structured issues/warnings + outline).
@@ -379,14 +451,14 @@ MCP: generate_homebrew_pack(campaign="{campaign-name}", level={level}, tone="{to
 
 | Category | Tools |
 |----------|-------|
-| **Creation** | `create_campaign` (`mode`: campaign \| oneshot), `generate_adventure_bible`, `generate_names`, `generate_homebrew_pack` |
-| **One-shot gate** | `check_oneshot` (blocking readiness: mode, single finalized chapter 1, one-shot budgets, consistency) |
+| **Creation** | `create_campaign` (`format`: oneshot \| oneshot-continuable \| short \| short-cliffhanger \| long, default short; `mode`: campaign \| oneshot accepted for compatibility), `generate_adventure_bible`, `generate_names`, `generate_homebrew_pack` |
+| **Format gate & continuation** | `check_campaign_format` (blocking gate for every format: chapter range, cliffhanger hook, consistency), `check_oneshot` (one-shot readiness: mode, single finalized chapter 1, one-shot budgets, closing/continuation hook, consistency), `continue_campaign` (allowed transitions: oneshot-continuable → short/short-cliffhanger/long; short-cliffhanger → long) |
 | **Save (monolithic)** | `save_introduction`, `save_setting_guide`, `save_lore`, `save_chapter`, `save_npcs`, `save_bestiary`, `save_encounters`, `save_maps`, `save_quests`, `save_characters`, `save_appendices` |
 | **Save (sequential, v5.1)** | `save_chapter_part`, `finalize_chapter` — generate chapters part-by-part (7 parts: opener → general-features → npcs → encounters → areas-1 → areas-2 → closing) |
 | **Assets** | `generate_image`, `generate_map`, `generate_divider`, `generate_flowchart`, `generate_random_tables`, `generate_handouts`, `generate_treasure`, `generate_session_prep` |
 | **Validation** | `validate_canon` (mode files/content; structured issues), `campaign_brief`, `check_consistency`, `process_consistency_gate`, `evaluate_consequences` |
 | **Chapter outline/patch** | `save_chapter_outline`, `get_chapter_outline`, `patch_chapter_part`, `save_chapter_part(content_path)`, `finalize_chapter(is_prologue, auto_fix)`, `lint_chapter` |
-| **Architect config** | `architect_config_get`, `architect_config_set` (budgets + `phase_models`) |
+| **Architect config** | `architect_config_get`, `architect_config_set` (format, mode, chapter count range, budgets + `phase_models`) |
 | **Metrics** | `metrics_record`, `metrics_summary` |
 | **Consolidation (v5.2)** | `detect_inconsistencies`, `consolidate_campaign`, `resolve_ambiguity`, `regenerate_index`, `verify_campaign_freshness` |
 | **Monster engine (v5.3)** | `validate_monster`, `suggest_monster_cr`, `audit_monster_cr` |
@@ -439,6 +511,7 @@ Final report:
 
 - **Detailed workflow**: `skills/grimorio-architect/SKILL.md`
 - **One-shot mode roadmap**: `docs/oneshot-mode-roadmap.md`
+- **Campaign formats roadmap**: `docs/campaign-formats-roadmap.md`
 - **Templates**: `internal/compiler/templates/*.md.tmpl`
 - **SRD standards**: documented in the templates
 - **Validation CLI**: `grimorio validate {name} --scope=all`

@@ -7,8 +7,10 @@ and in its handler file under `internal/mcp/handlers/`.
 ## Tool Categories
 
 ### Campaign Generation (`grimorio-architect`)
-- `grimorio_create_campaign` — initialize a new campaign directory; `mode="oneshot"` persists one-shot budgets (5-8 areas, 100-300 words/area, 1200-3500 words/chapter) and skips `session-zero.md`
-- `check_oneshot` — blocking one-shot readiness gate: oneshot mode, single finalized `chapters/chapter_01.md`, one-shot budget lint, required closing section after the last area (`## Closing` / `## Cierre`, >=100 words), and consistency errors/criticals; returns `{ready, issues, warnings, areas, word_count, budget}`
+- `grimorio_create_campaign` — initialize a new campaign directory; `format` ∈ {oneshot, oneshot-continuable, short (default), short-cliffhanger, long} persists format/mode, chapter range and format budgets; `mode` (`campaign` | `oneshot`) stays accepted for compatibility and must match the explicit format; one-shot formats skip `session-zero.md`
+- `check_campaign_format` — blocking format gate for every format: finalized chapter count within the format range (`format_chapter_count_low` / `format_chapter_count_high`), `short-cliffhanger` continuation hook on the highest-numbered chapter, and consistency errors/criticals; delegates to `check_oneshot` for one-shot formats; returns `{ready, format, chapter_count, chapter_count_min, chapter_count_max, chapters, continuation_required, budget, issues, warnings}`
+- `continue_campaign` — continue a continuable campaign into a longer format while preserving canon, chapters and generation budgets; allowed transitions: `oneshot-continuable` → `short`, `short-cliffhanger` or `long`, and `short-cliffhanger` → `long`; requires at least one finalized chapter with a valid continuation hook and returns `next_chapter`
+- `check_oneshot` — blocking one-shot readiness gate: one-shot mode (`oneshot` or `oneshot-continuable`), single finalized `chapters/chapter_01.md`, one-shot budget lint, required closing section after the last area (`## Closing` / `## Cierre`, >=100 words), continuation hook for `oneshot-continuable` (`## Continuation Hook` / `## Gancho de continuación`, level 2 or 3, >=50 words; `continuation_hook_missing` / `continuation_hook_too_short`), and consistency errors/criticals; returns `{ready, issues, warnings, areas, word_count, budget}`
 - `grimorio_generate_adventure_bible` — canon + bible in one batch
 - `grimorio_save_lore`, `grimorio_save_npcs`, `grimorio_save_bestiary`,
   `grimorio_save_encounters`, `grimorio_save_introduction`,
@@ -33,8 +35,9 @@ and in its handler file under `internal/mcp/handlers/`.
 - `patch_chapter_part` — exact literal edits or section replacement on chapter draft parts
 - `metrics_record` / `metrics_summary` — per-phase timing/issues/outcome telemetry in `state/run_metrics.jsonl`
 - `save_chapter_outline` / `get_chapter_outline` / `lint_chapter` — outline plan gate, outline readback and read-only chapter lint
-- `architect_config_get` / `architect_config_set` — per-campaign mode (`campaign` | `oneshot`), word/area/subtrait budgets and phase model profiles; switching mode resets unspecified budgets to that mode's defaults
+- `architect_config_get` / `architect_config_set` — per-campaign mode (`campaign` | `oneshot`), `format` (one of the five formats), `chapter_count_min`/`chapter_count_max`, word/area/subtrait budgets and phase model profiles; changing format or mode resets unspecified budgets/chapter counts to the target format's defaults
 - `check_oneshot` — one-shot readiness gate (see Campaign Generation); one-shots also skip campaign-wide consolidation analyzers in `check_consistency`
+- `check_campaign_format` / `continue_campaign` — universal format gate and continuable-format transition path (see Campaign Generation)
 - `patch_chapter_part` — literal edits or section replacement on chapter draft parts; `finalize_chapter(auto_fix=true)` mechanical fixes
 - `grimorio_process_consistency_gate` — proposal-level gate
 - `grimorio_validate_canon` — `domain.ValidationReport`
@@ -137,6 +140,7 @@ The tool schemas (input/output JSON shape) live alongside the handlers:
 ```
 internal/mcp/handlers/
   campaign.go      →  save_lore / save_npcs / save_areas / …
+  campaign_format.go → check_campaign_format / continue_campaign / create_campaign(format) / architect_config_*
   canon.go         →  check_consistency / validate_canon
   chapter_parts.go →  save_chapter_part / finalize_chapter  (v5.1)
   dm_context.go    →  dm_session_context

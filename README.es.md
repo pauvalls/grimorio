@@ -48,16 +48,17 @@ skills `grimorio-*` y el comando `/grimorio`.
 /grimorio Una ciudad hundida donde los nobles son vampiros acuáticos
 ```
 
-El arquitecto pregunta el idioma, luego seis cosas (nombre, one-shot o campaña, rango de nivel,
-tono, duración) y genera la campaña capítulo por capítulo. Todo queda en
-`~/campaigns/<nombre-campaña>/` y termina en un PDF.
+El arquitecto pregunta el idioma, luego hace un intake compacto (nombre, formato, idea breve, rango de nivel, tono y capítulos opcionales dentro del rango), y genera la campaña capítulo por capítulo. Los cinco formatos son `oneshot` (1 capítulo), `oneshot-continuable` (1 capítulo + gancho de continuación), `short` (2-5 capítulos, por defecto), `short-cliffhanger` (2-5 capítulos terminando en un gancho) y `long` (6-12 capítulos, multi-arco). Todo queda en `~/campaigns/<nombre-campaña>/` y termina en un PDF. Ver el
+[Roadmap de Formatos de Campaña](docs/campaign-formats-roadmap.md).
 
-**Modo one-shot** — si elegís one-shot en el intake, Grimorio cambia a un camino compacto para una
+**Modo one-shot** — si elegís el formato `oneshot` o `oneshot-continuable` en el intake, Grimorio cambia a un camino compacto para una
 sola sesión: un capítulo autocontenido (5-8 áreas, 1200-3500 palabras) con NPCs, criaturas,
 encuentros, pistas y tesoro inline, cierre después de las áreas con resolución/consecuencias/
 recompensas/epílogo (>=100 palabras), PJs pre-generados opcionales y un gate `check_oneshot` antes
-de exportar. Sin biblia del mundo, prólogo, capítulos extra, apéndices, batch de arte ni fase de
-consolidación. Ver el [Roadmap de Modo One-Shot](docs/oneshot-mode-roadmap.md).
+de exportar. `oneshot-continuable` además requiere un gancho de continuación para poder crecer
+más tarde a `short`, `short-cliffhanger` o `long` con `continue_campaign`. Sin biblia del mundo, prólogo, capítulos extra, apéndices, batch de arte ni fase de
+consolidación. Ver el [Roadmap de Modo One-Shot](docs/oneshot-mode-roadmap.md) y el
+[Roadmap de Formatos de Campaña](docs/campaign-formats-roadmap.md).
 
 **Dirigir una sesión en vivo** — cambia al agente `grimorio-dm` dentro del directorio de la campaña.
 Carga canon, áreas, NPCs y bestiario, lleva el estado de la sesión, oculta HP/CA de los enemigos y
@@ -103,6 +104,8 @@ con `sh -s -- --update`.
 | Documento | Qué cubre |
 |-----------|-----------|
 | [Referencia de herramientas MCP](docs/features/mcp-tools.md) | Todas las herramientas, agrupadas por tarea |
+| [Roadmap de Formatos de Campaña](docs/campaign-formats-roadmap.md) | Cinco formatos, guards, gates y continuación |
+| [Roadmap de Modo One-Shot](docs/oneshot-mode-roadmap.md) | Modo compacto de un capítulo, presupuestos y gate de cierre |
 | [Compilador PDF](docs/features/pdf-compiler.md) | Layout, CSS, secciones, control de salida |
 | [Mejoras del compilador PDF](docs/pdf-compiler-enhancements.md) | Funciones de layout más recientes |
 | [Formato de comandos save](docs/SAVE_COMMANDS_FORMAT.md) | Markdown que espera cada herramienta `save_*` |
